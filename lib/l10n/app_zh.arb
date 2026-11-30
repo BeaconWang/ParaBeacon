@@ -1718,6 +1718,7 @@
   "replay3dTitle": "3D 回放",
   "replay3dMapSource": "3D 回放地图源",
   "replay3dResetView": "重置视角",
+  "replay3dFollowCursor": "保持当前位置居中",
   "replay3dStatAlt": "海拔",
   "replay3dStatSpd": "速度",
   "replay3dStatVario": "升降",

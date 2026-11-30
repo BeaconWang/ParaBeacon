@@ -25,6 +25,35 @@ class Track3DGeometryCache {
   final List<FlightSample> samples;
   _Track3DGeometry? _cached;
 
+  /// Screen-space offset of the projected sample at [index] from the canvas
+  /// centre, ignoring [panOffset] — so the pan that centres it is the negation
+  /// of this value. Returns null when the track cannot be projected yet.
+  Offset? offsetFromCenter({
+    required double yaw,
+    required double pitch,
+    required double zScale,
+    required double zoom,
+    required Offset panOffset,
+    required Size size,
+    required int index,
+  }) {
+    if (samples.isEmpty || size.isEmpty) return null;
+    final geometry = _geometry(
+      yaw: yaw,
+      pitch: pitch,
+      zScale: zScale,
+      zoom: zoom,
+      panOffset: panOffset,
+      size: size,
+    );
+    if (index < 0 || index >= geometry.projected.length) return null;
+    final point = geometry.projected[index];
+    return Offset(
+      (point.dx - geometry.centerX) * geometry.scale,
+      (point.dy - geometry.centerY) * geometry.scale,
+    );
+  }
+
   _Track3DGeometry _geometry({
     required double yaw,
     required double pitch,
@@ -39,9 +68,11 @@ class Track3DGeometryCache {
         cached.pitch == pitch &&
         cached.zScale == zScale &&
         cached.zoom == zoom &&
-        cached.panOffset == panOffset &&
         cached.size == size) {
-      return cached;
+      // Panning only shifts the projected points, so a pan change reuses the
+      // cached projection instead of re-projecting the whole track.
+      if (cached.panOffset == panOffset) return cached;
+      return _cached = cached.withPanOffset(panOffset);
     }
 
     var latitudeSum = 0.0;
@@ -193,6 +224,24 @@ class _Track3DGeometry implements Track3DGroundProjector {
   final double scale;
   final double centerX;
   final double centerY;
+
+  /// Same projected points with a different pan offset — panning is applied
+  /// when points are mapped to the screen, so nothing has to be re-projected.
+  _Track3DGeometry withPanOffset(Offset panOffset) => _Track3DGeometry(
+    yaw: yaw,
+    pitch: pitch,
+    zScale: zScale,
+    zoom: zoom,
+    panOffset: panOffset,
+    cameraDistance: cameraDistance,
+    size: size,
+    projected: projected,
+    groundProjected: groundProjected,
+    gridSegments: gridSegments,
+    scale: scale,
+    centerX: centerX,
+    centerY: centerY,
+  );
 
   Offset toScreen(Offset point) => Offset(
     size.width / 2 + (point.dx - centerX) * scale + panOffset.dx,

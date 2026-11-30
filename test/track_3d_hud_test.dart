@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:parabeacon/controls/track_3d_sheet.dart';
+import 'package:parabeacon/controls/track_3d_painter.dart';
 import 'package:parabeacon/data/flight_data.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/data/track_3d_settings.dart';
@@ -12,6 +13,7 @@ const _pitchKey = ValueKey<String>('track3d-pitch-slider');
 const _zoomKey = ValueKey<String>('track3d-zoom-slider');
 const _spinKey = ValueKey<String>('track3d-spin-slider');
 const _padKey = ValueKey<String>('track3d-pan-pad');
+const _followKey = ValueKey<String>('track3d-follow-toggle');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -69,11 +71,63 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.drag(find.byKey(_padKey), const Offset(24, -18));
-    await tester.pump(const Duration(milliseconds: 100));
+    final before = _painter(tester).panOffset;
+    await _dragPad(tester, const Offset(60, 0));
+    expect(_painter(tester).panOffset.dx, greaterThan(before.dx + 1));
     // The pad releases its knob when the drag ends; the scene keeps the pan.
     expect(find.byKey(_padKey), findsOneWidget);
   });
+
+  testWidgets('follow option centres the position and cancels on manual pan', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_testApp(_track()));
+    await tester.tap(find.text('Open 3D'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final toggle = find.byKey(_followKey);
+    expect(tester.widget<IconButton>(toggle).isSelected, isFalse);
+    expect(_painter(tester).panOffset, Offset.zero);
+
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(tester.widget<IconButton>(toggle).isSelected, isTrue);
+
+    // Seeking away from the track centre re-centres the view.
+    final timeline = tester.widget<Slider>(
+      find.byKey(const ValueKey<String>('replay-timeline-slider')),
+    );
+    timeline.onChanged!(timeline.max * 0.9);
+    await tester.pump();
+    expect(_painter(tester).panOffset.distance, greaterThan(1));
+
+    // Panning by hand clears the option again.
+    await _dragPad(tester, const Offset(60, 0));
+    expect(tester.widget<IconButton>(toggle).isSelected, isFalse);
+  });
+}
+
+/// Drags the pan pad in small, pumped steps so the pan recogniser accepts.
+Future<void> _dragPad(WidgetTester tester, Offset offset) async {
+  final gesture = await tester.startGesture(
+    tester.getCenter(find.byKey(_padKey)),
+  );
+  await tester.pump();
+  for (var i = 0; i < 3; i++) {
+    await gesture.moveBy(offset / 3);
+    await tester.pump();
+  }
+  await gesture.up();
+  await tester.pump();
+}
+
+Track3DPainter _painter(WidgetTester tester) {
+  return tester
+      .widgetList<CustomPaint>(find.byType(CustomPaint))
+      .map((paint) => paint.painter)
+      .whereType<Track3DPainter>()
+      .single;
 }
 
 double _hudOpacity(WidgetTester tester) {

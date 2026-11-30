@@ -4964,6 +4964,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get replay3dResetView => 'Reset view';
 
   @override
+  String get replay3dFollowCursor => 'Keep current position centered';
+
+  @override
   String get replay3dStatAlt => 'ALT';
 
   @override

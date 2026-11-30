@@ -4756,6 +4756,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get replay3dResetView => '重置视角';
 
   @override
+  String get replay3dFollowCursor => '保持当前位置居中';
+
+  @override
   String get replay3dStatAlt => '海拔';
 
   @override

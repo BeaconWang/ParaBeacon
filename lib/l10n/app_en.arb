@@ -1920,6 +1920,7 @@
   "replay3dTitle": "3D Replay",
   "replay3dMapSource": "3D replay map source",
   "replay3dResetView": "Reset view",
+  "replay3dFollowCursor": "Keep current position centered",
   "replay3dStatAlt": "ALT",
   "replay3dStatSpd": "SPD",
   "replay3dStatVario": "VARIO",

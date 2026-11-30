@@ -9140,6 +9140,12 @@ abstract class AppLocalizations {
   /// **'Reset view'**
   String get replay3dResetView;
 
+  /// No description provided for @replay3dFollowCursor.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current position centered'**
+  String get replay3dFollowCursor;
+
   /// No description provided for @replay3dStatAlt.
   ///
   /// In en, this message translates to:

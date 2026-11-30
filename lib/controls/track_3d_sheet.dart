@@ -35,9 +35,10 @@ const Duration _kHudIdleTimeout = Duration(seconds: 3);
 /// controls over the canvas offer the same camera moves on screen: a vertical
 /// tilt slider on the left, a vertical zoom slider on the right, a pan pad and
 /// a left/right spin slider along the bottom. Those controls sit at half
-/// opacity and fade out after three seconds of inactivity. A playback cursor
-/// animates along the track with optional vario-audio sync, mirroring
-/// [showFlightReplaySheet].
+/// opacity and fade out after three seconds of inactivity. A header toggle can
+/// keep the current playback position centred while the view moves; panning by
+/// hand clears that option again. A playback cursor animates along the track
+/// with optional vario-audio sync, mirroring [showFlightReplaySheet].
 ///
 /// Only flights that still carry per-sample data can be replayed; the caller
 /// should gate the entry point on [FlightTrack.hasSamples].
@@ -87,6 +88,14 @@ class _Track3DSheetState extends State<_Track3DSheet>
   bool _hudVisible = true;
   Timer? _hudIdleTimer;
   final Set<int> _activePointers = <int>{};
+
+  /// When enabled the pan offset is derived from the playback cursor so the
+  /// current position stays at the centre of the canvas. Any manual pan turns
+  /// it off again.
+  bool _followCursor = false;
+
+  /// Size of the 3D canvas, captured on layout; needed to centre the cursor.
+  Size _canvasSize = Size.zero;
 
   // Playback.
   double _cursorMs = 0.0;
@@ -206,13 +215,37 @@ class _Track3DSheetState extends State<_Track3DSheet>
     if (!zoom.isFinite || zoom <= 0) return;
     final clamped = zoom.clamp(_kMinZoom, _kMaxZoom);
     if (_zoom == clamped) return;
-    setState(() => _zoom = clamped);
+    setState(() {
+      _zoom = clamped;
+      _applyFollowPan(_cursorMs);
+    });
     _ensureGroundMapResolution();
+  }
+
+  void _setPitch(double pitch) {
+    final clamped = pitch.clamp(_kMinPitch, _kMaxPitch);
+    if (_pitch == clamped) return;
+    setState(() {
+      _pitch = clamped;
+      _applyFollowPan(_cursorMs);
+    });
+  }
+
+  void _setYaw(double yaw) {
+    if (_yaw == yaw) return;
+    setState(() {
+      _yaw = yaw;
+      _applyFollowPan(_cursorMs);
+    });
   }
 
   void _panScene(double dx, double dy) {
     if (dx == 0 && dy == 0) return;
-    setState(() => _panOffset += Offset(dx, dy));
+    setState(() {
+      _panOffset += Offset(dx, dy);
+      // Panning by hand takes over from the automatic centring.
+      _followCursor = false;
+    });
   }
 
   void _orbitScene(double dx, double dy) {
@@ -220,6 +253,48 @@ class _Track3DSheetState extends State<_Track3DSheet>
     setState(() {
       _yaw = _wrapRadians(_yaw + dx * 0.01);
       _pitch = (_pitch + dy * 0.01).clamp(_kMinPitch, _kMaxPitch);
+      _applyFollowPan(_cursorMs);
+    });
+  }
+
+  // ── Cursor following ─────────────────────────────────────────────────────
+
+  void _toggleFollowCursor() {
+    setState(() {
+      _followCursor = !_followCursor;
+      if (_followCursor) {
+        _panOffset = _followPanFor(_cursorMs) ?? _panOffset;
+      }
+    });
+  }
+
+  /// Pan offset that puts the sample at [ms] at the centre of the canvas.
+  Offset? _followPanFor(double ms) {
+    if (_canvasSize.isEmpty) return null;
+    final offset = _geometryCache.offsetFromCenter(
+      yaw: _yaw,
+      pitch: _pitch,
+      zScale: _zScale,
+      zoom: _zoom,
+      panOffset: _panOffset,
+      size: _canvasSize,
+      index: _indexAt(ms),
+    );
+    return offset == null ? null : -offset;
+  }
+
+  /// Re-centres the current position when the option is checked.
+  void _applyFollowPan(double ms) {
+    if (!_followCursor) return;
+    final pan = _followPanFor(ms);
+    if (pan != null) _panOffset = pan;
+  }
+
+  void _scheduleFollowRecentre() {
+    if (!_followCursor) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_followCursor) return;
+      setState(() => _applyFollowPan(_cursorMs));
     });
   }
 
@@ -286,6 +361,7 @@ class _Track3DSheetState extends State<_Track3DSheet>
       _zScale = 1.0;
       _zoom = 1.0;
       _panOffset = Offset.zero;
+      _applyFollowPan(_cursorMs);
     });
     _ensureGroundMapResolution();
   }
@@ -342,7 +418,11 @@ class _Track3DSheetState extends State<_Track3DSheet>
   }
 
   void _setCursor(double ms) {
-    setState(() => _cursorMs = ms.clamp(0.0, _spanMs));
+    final next = ms.clamp(0.0, _spanMs);
+    setState(() {
+      _cursorMs = next;
+      _applyFollowPan(next);
+    });
     if (_audioSync && _playing) {
       VarioAudioService.instance.setPreviewSpeed(
         replayGapAt(_gaps, _cursorMs) != null
@@ -364,13 +444,15 @@ class _Track3DSheetState extends State<_Track3DSheet>
     return _samples[_currentIndex()];
   }
 
-  int _currentIndex() {
+  int _currentIndex() => _indexAt(_cursorMs);
+
+  int _indexAt(double ms) {
     if (_samples.isEmpty) return 0;
     var low = 0;
     var high = _sampleOffsetsMs.length;
     while (low < high) {
       final mid = low + ((high - low) >> 1);
-      if (_sampleOffsetsMs[mid] <= _cursorMs) {
+      if (_sampleOffsetsMs[mid] <= ms) {
         low = mid + 1;
       } else {
         high = mid;
@@ -424,7 +506,18 @@ class _Track3DSheetState extends State<_Track3DSheet>
                     child: Text(
                       l10n.replay3dTitle,
                       style: theme.textTheme.titleLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+                  ),
+                  IconButton(
+                    key: const ValueKey<String>('track3d-follow-toggle'),
+                    icon: const Icon(Icons.location_searching),
+                    selectedIcon: const Icon(Icons.my_location),
+                    isSelected: _followCursor,
+                    color: _followCursor ? theme.colorScheme.primary : null,
+                    tooltip: l10n.replay3dFollowCursor,
+                    onPressed: _toggleFollowCursor,
                   ),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.map_outlined),
@@ -458,37 +551,49 @@ class _Track3DSheetState extends State<_Track3DSheet>
             ),
             const Divider(height: 1),
             Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: _GestureCanvas(
-                      yaw: _yaw,
-                      pitch: _pitch,
-                      zScale: _zScale,
-                      zoom: _zoom,
-                      panOffset: _panOffset,
-                      groundMap: _groundMap,
-                      samples: _samples,
-                      cursorIndex: _currentIndex(),
-                      geometryCache: _geometryCache,
-                      gapAfterIndices: _gapAfterIndices,
-                      cursorInGap: activeGap != null,
-                      onOrbit: _orbitScene,
-                      onZoom: (factor) => _setSceneZoom(_zoom * factor),
-                      onPan: _panScene,
-                    ),
-                  ),
-                  _buildCameraHud(theme),
-                  if (activeGap != null)
-                    Positioned(
-                      top: 8,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        child: Center(child: ReplayGapBanner(gap: activeGap)),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final canvasSize = constraints.biggest;
+                  if (canvasSize != _canvasSize) {
+                    _canvasSize = canvasSize;
+                    // Re-centre once the new canvas size has been laid out.
+                    _scheduleFollowRecentre();
+                  }
+                  return Stack(
+                    children: [
+                      Positioned.fill(
+                        child: _GestureCanvas(
+                          yaw: _yaw,
+                          pitch: _pitch,
+                          zScale: _zScale,
+                          zoom: _zoom,
+                          panOffset: _panOffset,
+                          groundMap: _groundMap,
+                          samples: _samples,
+                          cursorIndex: _currentIndex(),
+                          geometryCache: _geometryCache,
+                          gapAfterIndices: _gapAfterIndices,
+                          cursorInGap: activeGap != null,
+                          onOrbit: _orbitScene,
+                          onZoom: (factor) => _setSceneZoom(_zoom * factor),
+                          onPan: _panScene,
+                        ),
                       ),
-                    ),
-                ],
+                      _buildCameraHud(theme),
+                      if (activeGap != null)
+                        Positioned(
+                          top: 8,
+                          left: 0,
+                          right: 0,
+                          child: IgnorePointer(
+                            child: Center(
+                              child: ReplayGapBanner(gap: activeGap),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
             const Divider(height: 1),
@@ -531,7 +636,7 @@ class _Track3DSheetState extends State<_Track3DSheet>
                   value: _pitch,
                   min: _kMinPitch,
                   max: _kMaxPitch,
-                  onChanged: (value) => setState(() => _pitch = value),
+                  onChanged: _setPitch,
                 ),
               ),
               // Zoom the whole scene in / out.
@@ -650,7 +755,7 @@ class _Track3DSheetState extends State<_Track3DSheet>
                   value: _yaw,
                   min: -math.pi,
                   max: math.pi,
-                  onChanged: (value) => setState(() => _yaw = value),
+                  onChanged: _setYaw,
                 ),
               ),
             ),

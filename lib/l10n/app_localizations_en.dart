@@ -5045,6 +5045,59 @@ class AppLocalizationsEn extends AppLocalizations {
       'When off, pressure comes from a connected Bluetooth sensor';
 
   @override
+  String get altimeterQnhFetchOnline => 'Fetch online QNH';
+
+  @override
+  String get altimeterQnhFetching => 'Fetching QNH…';
+
+  @override
+  String get altimeterQnhAutoCalibrate => 'Auto-calibrate';
+
+  @override
+  String get altimeterQnhAutoCalibrateDescription =>
+      'Use the nearest weather station\'s QNH automatically (hourly, retrying every 2 minutes while offline)';
+
+  @override
+  String get altimeterQnhNeverSynced => 'Not synced yet';
+
+  @override
+  String altimeterQnhLastSync(Object time) {
+    return 'last sync $time';
+  }
+
+  @override
+  String get altimeterQnhFetchFailedNetwork =>
+      'QNH lookup failed — check your connection';
+
+  @override
+  String get altimeterQnhFetchFailedNoFix =>
+      'No GPS fix — cannot locate the nearest station';
+
+  @override
+  String get altimeterQnhFetchFailedBadResponse =>
+      'The QNH service returned an unusable value';
+
+  @override
+  String get altimeterQnhFetchFailedNoStation =>
+      'No QNH station found near this position';
+
+  @override
+  String get altimeterQnhFetchedHint => 'Fetched — tap Apply to use this value';
+
+  @override
+  String altimeterQnhPendingInFlight(Object qnh) {
+    return 'Fetched $qnh hPa — not applied because the change is large for an active flight';
+  }
+
+  @override
+  String altimeterQnhApplied(Object qnh, Object station) {
+    return 'Applied $qnh hPa from $station';
+  }
+
+  @override
+  String get altimeterQnhApply => 'Apply';
+
+  @override
   String get sensorTitle => 'Sensor';
 
   @override

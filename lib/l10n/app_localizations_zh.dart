@@ -4833,6 +4833,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get altimeterQnhUseDeviceBarometerDescription => '关闭后，气压数据来自已连接的蓝牙传感器';
 
   @override
+  String get altimeterQnhFetchOnline => '获取在线 QNH';
+
+  @override
+  String get altimeterQnhFetching => '正在获取 QNH…';
+
+  @override
+  String get altimeterQnhAutoCalibrate => '自动校准';
+
+  @override
+  String get altimeterQnhAutoCalibrateDescription =>
+      '自动使用最近气象站的 QNH（每小时刷新，离线时每 2 分钟重试）';
+
+  @override
+  String get altimeterQnhNeverSynced => '尚未同步';
+
+  @override
+  String altimeterQnhLastSync(Object time) {
+    return '上次同步 $time';
+  }
+
+  @override
+  String get altimeterQnhFetchFailedNetwork => 'QNH 获取失败——请检查网络连接';
+
+  @override
+  String get altimeterQnhFetchFailedNoFix => '无 GPS 定位——无法查找最近气象站';
+
+  @override
+  String get altimeterQnhFetchFailedBadResponse => 'QNH 服务返回了不可用的数值';
+
+  @override
+  String get altimeterQnhFetchFailedNoStation => '该位置附近没有可用的 QNH 气象站';
+
+  @override
+  String get altimeterQnhFetchedHint => '已获取——点击“应用”后生效';
+
+  @override
+  String altimeterQnhPendingInFlight(Object qnh) {
+    return '已获取 $qnh hPa——飞行中变化过大，暂未应用';
+  }
+
+  @override
+  String altimeterQnhApplied(Object qnh, Object station) {
+    return '已应用 $station 的 $qnh hPa';
+  }
+
+  @override
+  String get altimeterQnhApply => '应用';
+
+  @override
   String get sensorTitle => '传感器';
 
   @override

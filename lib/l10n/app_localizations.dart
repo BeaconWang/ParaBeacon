@@ -9290,6 +9290,90 @@ abstract class AppLocalizations {
   /// **'When off, pressure comes from a connected Bluetooth sensor'**
   String get altimeterQnhUseDeviceBarometerDescription;
 
+  /// No description provided for @altimeterQnhFetchOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch online QNH'**
+  String get altimeterQnhFetchOnline;
+
+  /// No description provided for @altimeterQnhFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching QNH…'**
+  String get altimeterQnhFetching;
+
+  /// No description provided for @altimeterQnhAutoCalibrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-calibrate'**
+  String get altimeterQnhAutoCalibrate;
+
+  /// No description provided for @altimeterQnhAutoCalibrateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the nearest weather station\'s QNH automatically (hourly, retrying every 2 minutes while offline)'**
+  String get altimeterQnhAutoCalibrateDescription;
+
+  /// No description provided for @altimeterQnhNeverSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get altimeterQnhNeverSynced;
+
+  /// No description provided for @altimeterQnhLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'last sync {time}'**
+  String altimeterQnhLastSync(Object time);
+
+  /// No description provided for @altimeterQnhFetchFailedNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'QNH lookup failed — check your connection'**
+  String get altimeterQnhFetchFailedNetwork;
+
+  /// No description provided for @altimeterQnhFetchFailedNoFix.
+  ///
+  /// In en, this message translates to:
+  /// **'No GPS fix — cannot locate the nearest station'**
+  String get altimeterQnhFetchFailedNoFix;
+
+  /// No description provided for @altimeterQnhFetchFailedBadResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The QNH service returned an unusable value'**
+  String get altimeterQnhFetchFailedBadResponse;
+
+  /// No description provided for @altimeterQnhFetchFailedNoStation.
+  ///
+  /// In en, this message translates to:
+  /// **'No QNH station found near this position'**
+  String get altimeterQnhFetchFailedNoStation;
+
+  /// No description provided for @altimeterQnhFetchedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetched — tap Apply to use this value'**
+  String get altimeterQnhFetchedHint;
+
+  /// No description provided for @altimeterQnhPendingInFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetched {qnh} hPa — not applied because the change is large for an active flight'**
+  String altimeterQnhPendingInFlight(Object qnh);
+
+  /// No description provided for @altimeterQnhApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {qnh} hPa from {station}'**
+  String altimeterQnhApplied(Object qnh, Object station);
+
+  /// No description provided for @altimeterQnhApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get altimeterQnhApply;
+
   /// No description provided for @sensorTitle.
   ///
   /// In en, this message translates to:

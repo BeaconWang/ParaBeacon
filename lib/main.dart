@@ -50,6 +50,7 @@ import 'data/raw_flight_data_source.dart';
 import 'data/recording_settings.dart';
 import 'data/sensors/internal_sensor_bridge.dart';
 import 'data/sensors/internal_sensor_service.dart';
+import 'data/sensors/qnh_auto_calibration_service.dart';
 import 'data/share_card_settings.dart';
 import 'data/track_3d_settings.dart';
 import 'data/user_agent_settings.dart';
@@ -244,6 +245,14 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // sensor — "use the internal sensor first".
     InternalSensorService.instance.init();
     _internalBridge = InternalSensorBridge(source: _dataSource)..attach();
+
+    // Automatic QNH from the nearest METAR station (XCTrack's "QNH from
+    // network"): restores the saved Auto-calibrate preference, fetches a QNH
+    // as soon as a position is available and then refreshes it hourly, retrying
+    // every couple of minutes while offline. Turning Auto-calibrate off in the
+    // Altimeter/QNH settings stops the updater and leaves the active reference
+    // untouched. Failures never change the active QNH.
+    unawaited(QnhAutoCalibrationService.instance.start());
 
     // Bring up the device battery monitor (best-effort). Powers the charging /
     // level indicator on the Status Line widget.

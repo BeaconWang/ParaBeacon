@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../data/ble/ble_sensor_service.dart';
+import '../data/flight_data_provider.dart';
 import '../data/sensors/barometer_source.dart';
 import '../data/sensors/internal_sensor_service.dart';
+import '../data/sensors/qnh_auto_calibration_service.dart';
 import '../l10n/app_localizations.dart';
 import 'app_notice.dart';
+import 'qnh_online_controls.dart';
 import 'sheet_notice_host.dart';
 
 /// Opens the altimeter/QNH settings screen.
@@ -33,12 +39,16 @@ class _AltimeterQnhSettingsSheetState
     extends State<_AltimeterQnhSettingsSheet> {
   final InternalSensorService _internal = InternalSensorService.instance;
   final BleSensorService _ble = BleSensorService.instance;
+  final QnhAutoCalibrationService _qnh = QnhAutoCalibrationService.instance;
 
   @override
   void initState() {
     super.initState();
     _internal.init();
     _ble.init();
+    // Idempotent: the app starts the updater at launch; this only makes the
+    // sheet self-sufficient (e.g. when opened before the first sync ran).
+    unawaited(_qnh.load());
   }
 
   @override
@@ -117,6 +127,12 @@ class _AltimeterQnhSettingsSheetState
                 _sectionLabel(theme, l10n.altimeterQnhCalibration),
                 const SizedBox(height: 8),
                 _card(theme, [
+                  QnhOnlineControls(
+                    service: _qnh,
+                    positionResolver: _resolveFix,
+                  ),
+                  const SizedBox(height: 4),
+                  const Divider(height: 1),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.edit_outlined),
@@ -275,6 +291,37 @@ class _AltimeterQnhSettingsSheetState
         ],
       ),
     );
+  }
+
+  /// Live GPS fix for the online QNH lookup: the dashboard's current position
+  /// when it already has one, otherwise a one-shot device fix. Null when no
+  /// position is available (the service then reports a "no fix" error instead
+  /// of silently keeping the old QNH).
+  Future<({double latitude, double longitude})?> _resolveFix() async {
+    final data = FlightDataProvider.transformerOf(context).data;
+    if (data.hasFix && (data.latitude != 0.0 || data.longitude != 0.0)) {
+      return (latitude: data.latitude, longitude: data.longitude);
+    }
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return null;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+      return (latitude: position.latitude, longitude: position.longitude);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _editQnh(AppLocalizations l10n) async {

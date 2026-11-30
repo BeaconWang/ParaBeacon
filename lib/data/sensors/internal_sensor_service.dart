@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../altitude/isa_altitude.dart';
 import '../ble/sensor_readings.dart';
 
 /// Internal (on-device) barometric sensor service — a single shared instance.
@@ -251,9 +251,16 @@ class InternalSensorService extends ChangeNotifier {
 
   /// International Standard Atmosphere altitude from pressure, using the
   /// calibrated [referencePressurePa] as the sea-level reference.
+  ///
+  /// Delegates to the shared [IsaAltitude] model so a QNH coming from the
+  /// network, from the manual entry or from a "calibrate to altitude" action
+  /// always produces identical altitudes.
   double _pressureToAltitude(double pressurePa) {
-    return 44330.0 *
-        (1.0 - math.pow(pressurePa / _referencePressurePa, 0.1903).toDouble());
+    return IsaAltitude.altitudeMeters(
+          pressureHpa: pressurePa / 100.0,
+          qnhHpa: _referencePressurePa / 100.0,
+        ) ??
+        double.nan;
   }
 
   /// Public ISA altitude (metres) for an arbitrary pressure sample (Pa), using
@@ -296,13 +303,14 @@ class InternalSensorService extends ChangeNotifier {
     if (!altitudeM.isFinite) return false;
 
     // Invert the ISA formula: solve for the sea-level reference pressure P0
-    // such that _pressureToAltitude(pressurePa) == altitudeM.
-    //   altitude = 44330 * (1 - (P / P0)^0.1903)
-    //   => P0 = P / (1 - altitude / 44330)^(1 / 0.1903)
-    final ratio = 1.0 - altitudeM / 44330.0;
-    if (ratio <= 0) return false;
-    final referencePa = pressurePa / math.pow(ratio, 1.0 / 0.1903).toDouble();
-    return _applyReference(referencePa);
+    // such that _pressureToAltitude(pressurePa) == altitudeM, i.e.
+    //   P0 = P / (1 - altitude / 44330)^(1 / 0.190295)
+    final qnhHpa = IsaAltitude.qnhHpaFor(
+      pressureHpa: pressurePa / 100.0,
+      altitudeMeters: altitudeM,
+    );
+    if (qnhHpa == null) return false;
+    return _applyReference(qnhHpa * 100.0);
   }
 
   /// Sets the reference sea-level pressure (QNH) directly, in hectopascals.

@@ -1110,6 +1110,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                     gaps: _gaps,
                     spanMs: _spanMs,
                     slider: Slider(
+                      key: const ValueKey<String>('replay-timeline-slider'),
                       value: _spanMs <= 0 ? 0 : _cursorMs.clamp(0.0, _spanMs),
                       max: _spanMs,
                       // Scrubbing keeps the current play/pause state.

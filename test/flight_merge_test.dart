@@ -354,7 +354,9 @@ void main() {
 }
 
 Future<void> _seekToFraction(WidgetTester tester, double fraction) async {
-  final slider = tester.widget<Slider>(find.byType(Slider));
+  final slider = tester.widget<Slider>(
+    find.byKey(const ValueKey<String>('replay-timeline-slider')),
+  );
   slider.onChanged!(slider.max * fraction);
   await tester.pump();
 }

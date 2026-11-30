@@ -15,13 +15,29 @@ import 'replay_gaps.dart';
 import 'track_3d_map.dart';
 import 'track_3d_painter.dart';
 
+/// Camera limits shared by the gesture input and the on-canvas HUD controls.
+const double _kMinPitch = 0.15;
+const double _kMaxPitch = 1.45;
+const double _kMinZoom = 0.25;
+const double _kMaxZoom = 8.0;
+
+/// Opacity of the floating camera controls while they are shown.
+const double _kHudOpacity = 0.5;
+
+/// How long the camera controls stay visible after the last interaction.
+const Duration _kHudIdleTimeout = Duration(seconds: 3);
+
 /// Opens a 3D replay of a completed [track] as a full-screen sheet.
 ///
 /// The track is rendered as a projected 3D polyline (X/Y ground plane, Z =
 /// altitude) that the user can orbit (single-finger drag), pan (two-finger or
-/// secondary/middle mouse drag), and zoom (pinch or mouse wheel). A playback
-/// cursor animates along the track with optional
-/// vario-audio sync, mirroring [showFlightReplaySheet].
+/// secondary/middle mouse drag), and zoom (pinch or mouse wheel). Floating
+/// controls over the canvas offer the same camera moves on screen: a vertical
+/// tilt slider on the left, a vertical zoom slider on the right, a pan pad and
+/// a left/right spin slider along the bottom. Those controls sit at half
+/// opacity and fade out after three seconds of inactivity. A playback cursor
+/// animates along the track with optional vario-audio sync, mirroring
+/// [showFlightReplaySheet].
 ///
 /// Only flights that still carry per-sample data can be replayed; the caller
 /// should gate the entry point on [FlightTrack.hasSamples].
@@ -67,6 +83,11 @@ class _Track3DSheetState extends State<_Track3DSheet>
   double _zoom = 1.0; // uniform scene zoom
   Offset _panOffset = Offset.zero;
 
+  // Floating camera controls: shown on any interaction, hidden when idle.
+  bool _hudVisible = true;
+  Timer? _hudIdleTimer;
+  final Set<int> _activePointers = <int>{};
+
   // Playback.
   double _cursorMs = 0.0;
   late final double _spanMs;
@@ -92,6 +113,7 @@ class _Track3DSheetState extends State<_Track3DSheet>
     _gaps = replayGapsFor(widget.track, _samples);
     _gapAfterIndices = {for (final gap in _gaps) gap.afterIndex};
     _ticker = createTicker(_onTick);
+    _scheduleHudIdleHide();
     Track3DSettings.instance.addListener(_onTrack3DSettingsChanged);
     final mapSourceId = Track3DSettings.instance.mapSourceId;
     if (mapSourceId != 'none') {
@@ -101,6 +123,7 @@ class _Track3DSheetState extends State<_Track3DSheet>
 
   @override
   void dispose() {
+    _hudIdleTimer?.cancel();
     Track3DSettings.instance.removeListener(_onTrack3DSettingsChanged);
     _groundMap?.dispose();
     _stopAudio();
@@ -180,14 +203,67 @@ class _Track3DSheetState extends State<_Track3DSheet>
   }
 
   void _setSceneZoom(double zoom) {
-    if (!zoom.isFinite || zoom <= 0 || _zoom == zoom) return;
-    setState(() => _zoom = zoom);
+    if (!zoom.isFinite || zoom <= 0) return;
+    final clamped = zoom.clamp(_kMinZoom, _kMaxZoom);
+    if (_zoom == clamped) return;
+    setState(() => _zoom = clamped);
     _ensureGroundMapResolution();
   }
 
   void _panScene(double dx, double dy) {
     if (dx == 0 && dy == 0) return;
     setState(() => _panOffset += Offset(dx, dy));
+  }
+
+  void _orbitScene(double dx, double dy) {
+    if (dx == 0 && dy == 0) return;
+    setState(() {
+      _yaw = _wrapRadians(_yaw + dx * 0.01);
+      _pitch = (_pitch + dy * 0.01).clamp(_kMinPitch, _kMaxPitch);
+    });
+  }
+
+  /// Keeps a horizontal angle in `[-π, π]` so the spin slider stays in range.
+  static double _wrapRadians(double radians) {
+    const twoPi = 2 * math.pi;
+    var wrapped = radians % twoPi;
+    if (wrapped > math.pi) wrapped -= twoPi;
+    if (wrapped < -math.pi) wrapped += twoPi;
+    return wrapped;
+  }
+
+  // ── Floating camera controls ─────────────────────────────────────────────
+
+  /// Shows the camera controls and restarts the idle countdown.
+  void _showHud() {
+    _hudIdleTimer?.cancel();
+    if (!_hudVisible) setState(() => _hudVisible = true);
+    _scheduleHudIdleHide();
+  }
+
+  void _scheduleHudIdleHide() {
+    _hudIdleTimer?.cancel();
+    _hudIdleTimer = Timer(_kHudIdleTimeout, _hideHudIfIdle);
+  }
+
+  void _hideHudIfIdle() {
+    if (!mounted) return;
+    // A finger/mouse button still held down counts as ongoing interaction.
+    if (_activePointers.isNotEmpty) {
+      _scheduleHudIdleHide();
+      return;
+    }
+    if (_hudVisible) setState(() => _hudVisible = false);
+  }
+
+  void _onHudPointerDown(PointerDownEvent event) {
+    _activePointers.add(event.pointer);
+    _showHud();
+  }
+
+  void _onHudPointerUp(PointerEvent event) {
+    if (!_activePointers.remove(event.pointer)) return;
+    if (_activePointers.isEmpty) _scheduleHudIdleHide();
   }
 
   void _ensureGroundMapResolution() {
@@ -328,92 +404,284 @@ class _Track3DSheetState extends State<_Track3DSheet>
     final cur = _currentSample();
     final activeGap = replayGapAt(_gaps, _cursorMs);
 
-    return SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Row(
-              children: [
-                Icon(Icons.threed_rotation, color: theme.colorScheme.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.replay3dTitle,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.map_outlined),
-                  tooltip: l10n.replay3dMapSource,
-                  initialValue: Track3DSettings.instance.mapSourceId,
-                  onSelected: Track3DSettings.instance.setMapSourceId,
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: 'none',
-                      child: Text(l10n.settingMapSourceNone),
+    // Any pointer activity in the sheet brings the camera controls back.
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onHudPointerDown,
+      onPointerUp: _onHudPointerUp,
+      onPointerCancel: _onHudPointerUp,
+      onPointerMove: (_) => _showHud(),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.threed_rotation, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.replay3dTitle,
+                      style: theme.textTheme.titleLarge,
                     ),
-                    for (final source in MapSourceCatalog.secureRasterSources)
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.map_outlined),
+                    tooltip: l10n.replay3dMapSource,
+                    initialValue: Track3DSettings.instance.mapSourceId,
+                    onSelected: Track3DSettings.instance.setMapSourceId,
+                    itemBuilder: (context) => [
                       PopupMenuItem(
-                        value: source.id,
-                        child: Text(_mapSourceLabel(l10n, source.id)),
+                        value: 'none',
+                        child: Text(l10n.settingMapSourceNone),
                       ),
-                  ],
-                ),
-                IconButton(
-                  icon: const Icon(Icons.center_focus_strong),
-                  tooltip: l10n.replay3dResetView,
-                  onPressed: _resetView,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: l10n.close,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: _GestureCanvas(
-                    yaw: _yaw,
-                    pitch: _pitch,
-                    zScale: _zScale,
-                    zoom: _zoom,
-                    panOffset: _panOffset,
-                    groundMap: _groundMap,
-                    samples: _samples,
-                    cursorIndex: _currentIndex(),
-                    geometryCache: _geometryCache,
-                    gapAfterIndices: _gapAfterIndices,
-                    cursorInGap: activeGap != null,
-                    onOrbit: (dx, dy) => setState(() {
-                      _yaw += dx * 0.01;
-                      _pitch = (_pitch + dy * 0.01).clamp(0.15, 1.45);
-                    }),
-                    onZoom: (factor) => _setSceneZoom(_zoom * factor),
-                    onPan: _panScene,
+                      for (final source in MapSourceCatalog.secureRasterSources)
+                        PopupMenuItem(
+                          value: source.id,
+                          child: Text(_mapSourceLabel(l10n, source.id)),
+                        ),
+                    ],
                   ),
-                ),
-                if (activeGap != null)
-                  Positioned(
-                    top: 8,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(child: ReplayGapBanner(gap: activeGap)),
+                  IconButton(
+                    icon: const Icon(Icons.center_focus_strong),
+                    tooltip: l10n.replay3dResetView,
+                    onPressed: _resetView,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: l10n.close,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: _GestureCanvas(
+                      yaw: _yaw,
+                      pitch: _pitch,
+                      zScale: _zScale,
+                      zoom: _zoom,
+                      panOffset: _panOffset,
+                      groundMap: _groundMap,
+                      samples: _samples,
+                      cursorIndex: _currentIndex(),
+                      geometryCache: _geometryCache,
+                      gapAfterIndices: _gapAfterIndices,
+                      cursorInGap: activeGap != null,
+                      onOrbit: _orbitScene,
+                      onZoom: (factor) => _setSceneZoom(_zoom * factor),
+                      onPan: _panScene,
                     ),
                   ),
-              ],
+                  _buildCameraHud(theme),
+                  if (activeGap != null)
+                    Positioned(
+                      top: 8,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: Center(child: ReplayGapBanner(gap: activeGap)),
+                      ),
+                    ),
+                ],
+              ),
             ),
+            const Divider(height: 1),
+            _readout(theme, cur, inGap: activeGap != null),
+            _controls(theme, canReplay),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Floating camera controls ─────────────────────────────────────────────
+
+  /// Camera controls floating over the 3D canvas: tilt up/down on the left,
+  /// zoom on the right, a pan pad above the spin slider and left/right spin
+  /// along the bottom.
+  ///
+  /// The HUD is painted at [_kHudOpacity] and hides itself once the sheet has
+  /// been idle for [_kHudIdleTimeout]; any pointer activity brings it back.
+  Widget _buildCameraHud(ThemeData theme) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        ignoring: !_hudVisible,
+        child: AnimatedOpacity(
+          key: const ValueKey<String>('track3d-camera-hud'),
+          opacity: _hudVisible ? _kHudOpacity : 0.0,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: Stack(
+            children: [
+              // Tilt the view up / down.
+              Positioned(
+                left: 8,
+                top: 12,
+                bottom: 12,
+                child: _hudVerticalSlider(
+                  theme,
+                  key: const ValueKey<String>('track3d-pitch-slider'),
+                  icon: Icons.unfold_more,
+                  value: _pitch,
+                  min: _kMinPitch,
+                  max: _kMaxPitch,
+                  onChanged: (value) => setState(() => _pitch = value),
+                ),
+              ),
+              // Zoom the whole scene in / out.
+              Positioned(
+                right: 8,
+                top: 12,
+                bottom: 12,
+                child: _hudVerticalSlider(
+                  theme,
+                  key: const ValueKey<String>('track3d-zoom-slider'),
+                  icon: Icons.zoom_in,
+                  value: _zoom,
+                  min: _kMinZoom,
+                  max: _kMaxZoom,
+                  onChanged: _setSceneZoom,
+                ),
+              ),
+              // Pan the scene up / down / left / right.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 58,
+                child: Center(
+                  child: _PanPad(
+                    key: const ValueKey<String>('track3d-pan-pad'),
+                    background: theme.colorScheme.surfaceContainerHighest
+                        .withAlpha(210),
+                    foreground: theme.colorScheme.onSurfaceVariant,
+                    accent: theme.colorScheme.primary,
+                    onPan: (dx, dy) => _panScene(dx * 1.6, dy * 1.6),
+                  ),
+                ),
+              ),
+              // Spin the view left / right.
+              Positioned(
+                left: 52,
+                right: 52,
+                bottom: 6,
+                child: _hudSpinSlider(theme),
+              ),
+            ],
           ),
-          const Divider(height: 1),
-          _readout(theme, cur, inGap: activeGap != null),
-          _controls(theme, canReplay),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hudSurface(ThemeData theme, Widget child) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withAlpha(210),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withAlpha(140),
+        ),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _hudVerticalSlider(
+    ThemeData theme, {
+    Key? key,
+    required IconData icon,
+    required double value,
+    required double min,
+    required double max,
+    required ValueChanged<double> onChanged,
+  }) {
+    return _hudSurface(
+      theme,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+        child: Column(
+          children: [
+            Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(height: 2),
+            // Expanded keeps the fader inside the canvas on short screens.
+            Expanded(
+              child: RotatedBox(
+                quarterTurns: 3,
+                child: SizedBox(
+                  height: 40,
+                  child: _hudSlider(
+                    theme,
+                    key: key,
+                    value: value,
+                    min: min,
+                    max: max,
+                    onChanged: onChanged,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hudSpinSlider(ThemeData theme) {
+    final iconColor = theme.colorScheme.onSurfaceVariant;
+    return _hudSurface(
+      theme,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            Icon(Icons.rotate_left, size: 18, color: iconColor),
+            Expanded(
+              child: SizedBox(
+                height: 40,
+                child: _hudSlider(
+                  theme,
+                  key: const ValueKey<String>('track3d-spin-slider'),
+                  value: _yaw,
+                  min: -math.pi,
+                  max: math.pi,
+                  onChanged: (value) => setState(() => _yaw = value),
+                ),
+              ),
+            ),
+            Icon(Icons.rotate_right, size: 18, color: iconColor),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hudSlider(
+    ThemeData theme, {
+    Key? key,
+    required double value,
+    required double min,
+    required double max,
+    required ValueChanged<double> onChanged,
+  }) {
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: 2,
+        activeTrackColor: theme.colorScheme.primary,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+      ),
+      child: Slider(
+        key: key,
+        value: value.clamp(min, max),
+        min: min,
+        max: max,
+        onChanged: onChanged,
       ),
     );
   }
@@ -481,6 +749,7 @@ class _Track3DSheetState extends State<_Track3DSheet>
                   gaps: _gaps,
                   spanMs: _spanMs,
                   slider: Slider(
+                    key: const ValueKey<String>('replay-timeline-slider'),
                     value: _spanMs <= 0 ? 0 : _cursorMs.clamp(0.0, _spanMs),
                     max: _spanMs,
                     // Scrubbing keeps the current play/pause state.
@@ -668,6 +937,104 @@ class _GestureCanvasState extends State<_GestureCanvas> {
             background: theme.colorScheme.surface,
           ),
           size: Size.infinite,
+        ),
+      ),
+    );
+  }
+}
+
+/// A round pad that translates the 3D scene: dragging inside it pans the view
+/// in the drag direction (up / down / left / right), and the knob follows the
+/// finger within the pad to show the current displacement.
+class _PanPad extends StatefulWidget {
+  const _PanPad({
+    super.key,
+    required this.background,
+    required this.foreground,
+    required this.accent,
+    required this.onPan,
+  });
+
+  final Color background;
+  final Color foreground;
+  final Color accent;
+  final void Function(double dx, double dy) onPan;
+
+  @override
+  State<_PanPad> createState() => _PanPadState();
+}
+
+class _PanPadState extends State<_PanPad> {
+  static const double _diameter = 88;
+  static const double _knobRadius = 13;
+  static const double _maxTravel = _diameter / 2 - _knobRadius - 12;
+
+  Offset _knob = Offset.zero;
+
+  void _onPanUpdate(DragUpdateDetails details) {
+    final delta = details.delta;
+    final next = _knob + delta;
+    final distance = next.distance;
+    setState(() {
+      _knob = distance > _maxTravel ? next * (_maxTravel / distance) : next;
+    });
+    widget.onPan(delta.dx, delta.dy);
+  }
+
+  void _release() {
+    if (_knob == Offset.zero) return;
+    setState(() => _knob = Offset.zero);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanStart: (_) => _release(),
+      onPanUpdate: _onPanUpdate,
+      onPanEnd: (_) => _release(),
+      onPanCancel: _release,
+      child: SizedBox(
+        width: _diameter,
+        height: _diameter,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: widget.background,
+                border: Border.all(color: widget.foreground.withAlpha(120)),
+              ),
+              child: const SizedBox.expand(),
+            ),
+            for (final entry in const [
+              (Alignment.topCenter, Icons.keyboard_arrow_up),
+              (Alignment.bottomCenter, Icons.keyboard_arrow_down),
+              (Alignment.centerLeft, Icons.keyboard_arrow_left),
+              (Alignment.centerRight, Icons.keyboard_arrow_right),
+            ])
+              Align(
+                alignment: entry.$1,
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Icon(entry.$2, size: 16, color: widget.foreground),
+                ),
+              ),
+            Transform.translate(
+              offset: _knob,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.accent.withAlpha(190),
+                ),
+                child: const SizedBox(
+                  width: _knobRadius * 2,
+                  height: _knobRadius * 2,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -678,96 +678,102 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                                             0.26)
                                         .clamp(64.0, 96.0)
                                         .toDouble();
-                                return Stack(
-                                  children: [
-                                    Positioned(
-                                      top: 8,
-                                      left: 8,
-                                      child: SpeedGauge(
-                                        key: const ValueKey<String>(
-                                          'replay-basic-data-speed',
-                                        ),
-                                        groundSpeed: cur.data.groundSpeed,
-                                        label: l10n.replay3dStatSpd,
-                                        hasData: !inGap,
-                                        size: instrumentSize,
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: _basicDataBadge(
-                                        theme,
-                                        key: const ValueKey<String>(
-                                          'replay-basic-data-glide',
-                                        ),
-                                        label: l10n.dataMonitorGlideRatio,
-                                        value: basicGlide,
-                                        alignEnd: true,
-                                        accent: basicGlideAccent,
-                                      ),
-                                    ),
-                                    Positioned(
-                                      bottom: 8,
-                                      left: 8,
-                                      child: AltitudeWheel(
-                                        key: const ValueKey<String>(
-                                          'replay-basic-data-altitude',
-                                        ),
-                                        altitude: cur.data.altitude,
-                                        label: l10n.replay3dStatAlt,
-                                        hasData: !inGap,
-                                        size: instrumentSize,
-                                      ),
-                                    ),
-                                    // The vario is docked into the bottom-right
-                                    // corner instead of floating with a margin.
-                                    Positioned(
-                                      right: 0,
-                                      bottom: 0,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: theme.colorScheme.surface
-                                              .withAlpha(232),
-                                          borderRadius: const BorderRadius.only(
-                                            topLeft: Radius.circular(10),
+                                // Slightly see-through so the map stays
+                                // readable underneath the instruments.
+                                return Opacity(
+                                  opacity: 0.7,
+                                  child: Stack(
+                                    children: [
+                                      Positioned(
+                                        top: 8,
+                                        left: 8,
+                                        child: SpeedGauge(
+                                          key: const ValueKey<String>(
+                                            'replay-basic-data-speed',
                                           ),
-                                          border: Border(
-                                            left: BorderSide(
-                                              color: theme
-                                                  .colorScheme
-                                                  .outlineVariant
-                                                  .withAlpha(140),
+                                          groundSpeed: cur.data.groundSpeed,
+                                          label: l10n.replay3dStatSpd,
+                                          hasData: !inGap,
+                                          size: instrumentSize,
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 8,
+                                        right: 8,
+                                        child: _basicDataBadge(
+                                          theme,
+                                          key: const ValueKey<String>(
+                                            'replay-basic-data-glide',
+                                          ),
+                                          label: l10n.dataMonitorGlideRatio,
+                                          value: basicGlide,
+                                          alignEnd: true,
+                                          accent: basicGlideAccent,
+                                        ),
+                                      ),
+                                      Positioned(
+                                        bottom: 8,
+                                        left: 8,
+                                        child: AltitudeWheel(
+                                          key: const ValueKey<String>(
+                                            'replay-basic-data-altitude',
+                                          ),
+                                          altitude: cur.data.altitude,
+                                          label: l10n.replay3dStatAlt,
+                                          hasData: !inGap,
+                                          size: instrumentSize,
+                                        ),
+                                      ),
+                                      // The vario is docked into the bottom-right
+                                      // corner instead of floating with a margin.
+                                      Positioned(
+                                        right: 0,
+                                        bottom: 0,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: theme.colorScheme.surface
+                                                .withAlpha(232),
+                                            borderRadius:
+                                                const BorderRadius.only(
+                                                  topLeft: Radius.circular(10),
+                                                ),
+                                            border: Border(
+                                              left: BorderSide(
+                                                color: theme
+                                                    .colorScheme
+                                                    .outlineVariant
+                                                    .withAlpha(140),
+                                              ),
+                                              top: BorderSide(
+                                                color: theme
+                                                    .colorScheme
+                                                    .outlineVariant
+                                                    .withAlpha(140),
+                                              ),
                                             ),
-                                            top: BorderSide(
-                                              color: theme
-                                                  .colorScheme
-                                                  .outlineVariant
-                                                  .withAlpha(140),
-                                            ),
                                           ),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            8,
-                                            6,
-                                            6,
-                                            8,
-                                          ),
-                                          child: VarioGauge(
-                                            key: const ValueKey<String>(
-                                              'replay-basic-data-vario',
+                                          child: Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              8,
+                                              6,
+                                              6,
+                                              8,
                                             ),
-                                            verticalSpeed:
-                                                cur.data.verticalSpeed,
-                                            label: l10n.replay3dStatVario,
-                                            hasData: !inGap,
-                                            size: instrumentSize,
+                                            child: VarioGauge(
+                                              key: const ValueKey<String>(
+                                                'replay-basic-data-vario',
+                                              ),
+                                              verticalSpeed:
+                                                  cur.data.verticalSpeed,
+                                              label: l10n.replay3dStatVario,
+                                              hasData: !inGap,
+                                              size: instrumentSize,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 );
                               },
                             ),

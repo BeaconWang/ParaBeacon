@@ -5192,7 +5192,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorCalibrateDescription =>
-      'Enter the current known altitude. The reference pressure (QNH) is adjusted so the barometric altitude matches.';
+      'Enter the sea-level pressure (QNH) or the current altitude — the other value is calculated from the live pressure.';
+
+  @override
+  String sensorCalibrateLivePressure(String pressure) {
+    return 'Live pressure $pressure hPa';
+  }
 
   @override
   String get sensorCalibrateAltitudeLabel => 'Current altitude';

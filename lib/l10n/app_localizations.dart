@@ -9551,8 +9551,14 @@ abstract class AppLocalizations {
   /// No description provided for @sensorCalibrateDescription.
   ///
   /// In en, this message translates to:
-  /// **'Enter the current known altitude. The reference pressure (QNH) is adjusted so the barometric altitude matches.'**
+  /// **'Enter the sea-level pressure (QNH) or the current altitude — the other value is calculated from the live pressure.'**
   String get sensorCalibrateDescription;
+
+  /// No description provided for @sensorCalibrateLivePressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Live pressure {pressure} hPa'**
+  String sensorCalibrateLivePressure(String pressure);
 
   /// No description provided for @sensorCalibrateAltitudeLabel.
   ///

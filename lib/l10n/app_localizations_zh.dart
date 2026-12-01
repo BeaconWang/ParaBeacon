@@ -4972,8 +4972,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorCalibrateTitle => '校准海拔';
 
   @override
-  String get sensorCalibrateDescription =>
-      '输入当前的已知海拔，将自动调整基准气压（QNH），使气压海拔与之匹配。';
+  String get sensorCalibrateDescription => '输入海平面气压（QNH）或当前海拔，另一项会根据当前气压实时换算。';
+
+  @override
+  String sensorCalibrateLivePressure(String pressure) {
+    return '当前气压 $pressure hPa';
+  }
 
   @override
   String get sensorCalibrateAltitudeLabel => '当前海拔';

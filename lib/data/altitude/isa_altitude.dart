@@ -74,6 +74,26 @@ abstract final class IsaAltitude {
     return qnh.isFinite ? qnh : null;
   }
 
+  /// Forward ISA reduction solved for the station pressure: the pressure (hPa)
+  /// that reads as [altitudeMeters] on an altimeter set to [qnhHpa].
+  ///
+  /// Exact inverse of [qnhHpaFor]. Needed when a sensor only reports an
+  /// altitude and no pressure sample, so a QNH can still be applied to it.
+  static double? pressureHpaFor({
+    required double altitudeMeters,
+    required double qnhHpa,
+  }) {
+    if (!altitudeMeters.isFinite || !qnhHpa.isFinite || qnhHpa <= 0) {
+      return null;
+    }
+
+    final ratio = 1.0 - altitudeMeters / 44330.0;
+    if (ratio <= 0) return null;
+
+    final pressure = qnhHpa * math.pow(ratio, 1.0 / lapseExponent).toDouble();
+    return pressure.isFinite && pressure > 0 ? pressure : null;
+  }
+
   /// Whether [hpa] is a QNH value an altimeter can actually be set to.
   static bool isPlausibleQnh(double hpa) =>
       hpa.isFinite && hpa >= minPlausibleQnhHpa && hpa <= maxPlausibleQnhHpa;

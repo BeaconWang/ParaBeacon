@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import '../data/altitude/isa_altitude.dart';
 import '../data/ble/ble_sensor_service.dart';
 import '../data/ble/sensor_readings.dart';
 import '../data/sensors/internal_sensor_service.dart';
 import '../l10n/app_localizations.dart';
+import 'altitude_calibration_dialog.dart';
 import 'app_notice.dart';
 import 'sheet_notice_host.dart';
 
@@ -289,11 +291,7 @@ class _BluetoothSensorSheetState extends State<_BluetoothSensorSheet> {
           FilledButton.tonalIcon(
             onPressed: _internal.lastPressureHpa == null
                 ? null
-                : () => _openCalibrateDialog(
-                    l10n,
-                    currentAltitude: _internal.readings.altitudeM,
-                    calibrate: _internal.calibrateToAltitude,
-                  ),
+                : () => _calibrateInternal(l10n),
             icon: const Icon(Icons.tune, size: 18),
             label: Text(l10n.sensorCalibrate),
           ),
@@ -302,85 +300,56 @@ class _BluetoothSensorSheetState extends State<_BluetoothSensorSheet> {
     );
   }
 
-  /// Opens the "calibrate to a known altitude" dialog. [currentAltitude]
-  /// pre-fills the field; [calibrate] applies the entered altitude to the
-  /// relevant sensor and returns whether it succeeded.
-  Future<void> _openCalibrateDialog(
-    AppLocalizations l10n, {
-    required double? currentAltitude,
-    required Future<bool> Function(double altitudeM) calibrate,
-  }) async {
-    final controller = TextEditingController(
-      text: currentAltitude == null ? '' : currentAltitude.toStringAsFixed(0),
-    );
-    final result = await showDialog<double>(
-      context: context,
-      builder: (context) {
-        String? errorText;
-        return StatefulBuilder(
-          builder: (context, setLocalState) {
-            return AlertDialog(
-              title: Text(l10n.sensorCalibrateTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.sensorCalibrateDescription,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      signed: true,
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: l10n.sensorCalibrateAltitudeLabel,
-                      suffixText: 'm',
-                      errorText: errorText,
-                      border: const OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) {
-                      final value = double.tryParse(controller.text.trim());
-                      if (value != null) Navigator.of(context).pop(value);
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final value = double.tryParse(controller.text.trim());
-                    if (value == null) {
-                      setLocalState(
-                        () => errorText = l10n.sensorCalibrateInvalid,
-                      );
-                      return;
-                    }
-                    Navigator.of(context).pop(value);
-                  },
-                  child: Text(l10n.save),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+  /// Calibrates the device barometer from a QNH or an altitude, converted
+  /// against the barometer's live pressure.
+  Future<void> _calibrateInternal(AppLocalizations l10n) async {
+    final pressureHpa = _internal.lastPressureHpa;
+    if (pressureHpa == null) return;
 
-    controller.dispose();
+    final result = await showAltitudeCalibrationDialog(
+      context,
+      l10n: l10n,
+      pressureHpa: pressureHpa,
+      qnhHpa: _internal.referencePressureHpa,
+      altitudeM: _internal.readings.altitudeM,
+      basis: l10n.sensorCalibrateLivePressure(pressureHpa.toStringAsFixed(1)),
+    );
     if (result == null || !mounted) return;
 
-    final ok = await calibrate(result);
-    if (!mounted) return;
-    if (!ok) {
+    final ok = await _internal.setReferencePressureHpa(result.qnhHpa);
+    if (mounted && !ok) AppNotice.show(l10n.sensorCalibrateFailed);
+  }
+
+  /// Calibrates the Bluetooth sensor from a QNH or an altitude.
+  ///
+  /// External varios report an altitude rather than a pressure, so the QNH
+  /// typed by the user is converted against the pressure implied by that
+  /// altitude under the reference currently in use. The result is applied as
+  /// the additive offset the service already supports, and the reference QNH
+  /// is updated too so both sensors agree on the sea-level pressure.
+  Future<void> _calibrateExternal(AppLocalizations l10n) async {
+    final displayed = _svc.calibratedAltitudeM;
+    if (displayed == null) return;
+
+    final qnhHpa = _internal.referencePressureHpa;
+    final pressureHpa = IsaAltitude.pressureHpaFor(
+      altitudeMeters: displayed,
+      qnhHpa: qnhHpa,
+    );
+    if (pressureHpa == null) return;
+
+    final result = await showAltitudeCalibrationDialog(
+      context,
+      l10n: l10n,
+      pressureHpa: pressureHpa,
+      qnhHpa: qnhHpa,
+      altitudeM: displayed,
+    );
+    if (result == null || !mounted) return;
+
+    final qnhOk = await _internal.setReferencePressureHpa(result.qnhHpa);
+    final altOk = await _svc.calibrateToAltitude(result.altitudeM);
+    if (mounted && (!qnhOk || !altOk)) {
       AppNotice.show(l10n.sensorCalibrateFailed);
     }
   }
@@ -435,13 +404,7 @@ class _BluetoothSensorSheetState extends State<_BluetoothSensorSheet> {
                 child: Text(l10n.sensorCalibrationReset),
               ),
             FilledButton.tonalIcon(
-              onPressed: !hasAltitude
-                  ? null
-                  : () => _openCalibrateDialog(
-                      l10n,
-                      currentAltitude: _svc.calibratedAltitudeM,
-                      calibrate: _svc.calibrateToAltitude,
-                    ),
+              onPressed: !hasAltitude ? null : () => _calibrateExternal(l10n),
               icon: const Icon(Icons.tune, size: 18),
               label: Text(l10n.sensorCalibrate),
             ),

@@ -9,6 +9,7 @@ import '../data/sensors/barometer_source.dart';
 import '../data/sensors/internal_sensor_service.dart';
 import '../data/sensors/qnh_auto_calibration_service.dart';
 import '../l10n/app_localizations.dart';
+import 'altitude_calibration_dialog.dart';
 import 'app_notice.dart';
 import 'qnh_online_controls.dart';
 import 'sheet_notice_host.dart';
@@ -101,7 +102,7 @@ class _AltimeterQnhSettingsSheetState
                   _valueRow(
                     theme,
                     Icons.adjust,
-                    l10n.altimeterQnhManual,
+                    l10n.sensorFieldQnh,
                     '${_internal.referencePressureHpa.toStringAsFixed(2)} hPa',
                   ),
                   const Divider(height: 1),
@@ -135,22 +136,13 @@ class _AltimeterQnhSettingsSheetState
                   const Divider(height: 1),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.edit_outlined),
-                    title: Text(l10n.altimeterQnhManual),
-                    subtitle: Text(l10n.altimeterQnhManualDescription),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _editQnh(l10n),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.tune),
                     title: Text(l10n.sensorCalibrateTitle),
                     subtitle: Text(l10n.sensorCalibrateDescription),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: source.hasPressure
-                        ? () => _calibrateToAltitude(l10n, source, altitudeM)
-                        : null,
+                    onTap: pressureHpa == null
+                        ? null
+                        : () => _calibrate(l10n, pressureHpa, altitudeM),
                   ),
                   if (_internal.isCalibrated) ...[
                     const Divider(height: 1),
@@ -324,126 +316,24 @@ class _AltimeterQnhSettingsSheetState
     }
   }
 
-  Future<void> _editQnh(AppLocalizations l10n) async {
-    final controller = TextEditingController(
-      text: _internal.referencePressureHpa.toStringAsFixed(2),
-    );
-    String? error;
-    final value = await showDialog<double>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text(l10n.altimeterQnhManualTitle),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: l10n.altimeterQnhManualLabel,
-              suffixText: 'hPa',
-              errorText: error,
-              border: const OutlineInputBorder(),
-            ),
-            onSubmitted: (_) {
-              final parsed = _parseQnh(controller.text);
-              if (parsed == null) {
-                setState(() => error = l10n.altimeterQnhManualInvalid);
-              } else {
-                Navigator.of(context).pop(parsed);
-              }
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () {
-                final parsed = _parseQnh(controller.text);
-                if (parsed == null) {
-                  setState(() => error = l10n.altimeterQnhManualInvalid);
-                } else {
-                  Navigator.of(context).pop(parsed);
-                }
-              },
-              child: Text(l10n.save),
-            ),
-          ],
-        ),
-      ),
-    );
-    controller.dispose();
-    if (value == null || !mounted) return;
-
-    final accepted = await _internal.setReferencePressureHpa(value);
-    if (!accepted && mounted) {
-      AppNotice.show(l10n.altimeterQnhManualInvalid);
-    }
-  }
-
-  double? _parseQnh(String text) {
-    final value = double.tryParse(text.trim());
-    if (value == null || !value.isFinite || value < 870 || value > 1085) {
-      return null;
-    }
-    return value;
-  }
-
-  Future<void> _calibrateToAltitude(
+  /// Calibrates the shared QNH reference from either a QNH or an altitude,
+  /// converted against the active source's current pressure.
+  Future<void> _calibrate(
     AppLocalizations l10n,
-    BarometerSource source,
+    double pressureHpa,
     double? currentAltitudeM,
   ) async {
-    final pressurePa = source.pressurePa;
-    if (pressurePa == null) return;
+    final result = await showAltitudeCalibrationDialog(
+      context,
+      l10n: l10n,
+      pressureHpa: pressureHpa,
+      qnhHpa: _internal.referencePressureHpa,
+      altitudeM: currentAltitudeM,
+      basis: l10n.sensorCalibrateLivePressure(pressureHpa.toStringAsFixed(1)),
+    );
+    if (result == null || !mounted) return;
 
-    final controller = TextEditingController(
-      text: currentAltitudeM?.toStringAsFixed(0) ?? '',
-    );
-    final value = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.sensorCalibrateTitle),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(
-            signed: true,
-            decimal: true,
-          ),
-          decoration: InputDecoration(
-            labelText: l10n.sensorCalibrateAltitudeLabel,
-            suffixText: 'm',
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = double.tryParse(controller.text.trim());
-              if (parsed != null && parsed.isFinite) {
-                Navigator.of(context).pop(parsed);
-              }
-            },
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (value == null || !mounted) return;
-
-    // Calibrate the shared QNH reference against the active source's pressure
-    // (device barometer or Bluetooth sensor).
-    final accepted = await _internal.calibrateToAltitudeFromPressure(
-      pressurePa,
-      value,
-    );
+    final accepted = await _internal.setReferencePressureHpa(result.qnhHpa);
     if (!accepted && mounted) {
       AppNotice.show(l10n.sensorCalibrateFailed);
     }

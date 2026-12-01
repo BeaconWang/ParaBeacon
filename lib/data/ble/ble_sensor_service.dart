@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../altitude/isa_altitude.dart';
+import '../sensors/internal_sensor_service.dart';
 import 'ble_permissions.dart';
 import 'ble_support.dart';
 import 'ble_uuids.dart';
@@ -37,7 +39,6 @@ class BleSensorService extends ChangeNotifier {
   static const _spDeviceId = 'pb.ble.sensor.device_id';
   static const _spDeviceName = 'pb.ble.sensor.device_name';
   static const _spEnabled = 'pb.ble.sensor.enabled';
-  static const _spAltitudeOffset = 'pb.ble.sensor.altitude_offset_m';
 
   static const _maxReconnectAttempts = 5;
   static const _reconnectBaseDelayMs = 1000;
@@ -77,38 +78,41 @@ class BleSensorService extends ChangeNotifier {
 
   BluetoothConnectionState connectionState =
       BluetoothConnectionState.disconnected;
-  bool get isConnected =>
-      connectionState == BluetoothConnectionState.connected;
+  bool get isConnected => connectionState == BluetoothConnectionState.connected;
 
   /// Latest aggregated readings.
   SensorReadings readings = SensorReadings.empty();
 
-  /// Altitude calibration offset in meters, added to the sensor's reported
-  /// barometric altitude before it is used by the app. Persisted.
+  /// The sensor's barometric altitude (metres), corrected with the current QNH.
   ///
-  /// External varios report an altitude derived from their own pressure sensor
-  /// against a fixed sea-level reference, which can read high or low versus a
-  /// known field elevation. Rather than re-deriving it (the sensor may report
-  /// altitude without pressure), the app applies this additive offset — set by
-  /// calibrating to a known altitude — on top of whatever the sensor reports.
-  double _altitudeOffsetM = 0.0;
+  /// External varios report either a pressure (LK8EX1) or an altitude they
+  /// derived from their own fixed sea-level reference. Both are converted
+  /// through the shared [IsaAltitude] model here, so the external sensor and
+  /// the device barometer read the same height for the same air pressure: a
+  /// pressure sample is reduced directly, and a device that only reports an
+  /// altitude is treated as an ISA altitude at the standard 1013.25 hPa and
+  /// re-referenced to the current QNH. Returns null without a reading.
+  double? get altitudeM {
+    final qnhHpa = InternalSensorService.instance.referencePressureHpa;
+    final pressureHpa = readings.pressureHpa;
+    if (pressureHpa != null) {
+      return IsaAltitude.altitudeMeters(
+        pressureHpa: pressureHpa,
+        qnhHpa: qnhHpa,
+      );
+    }
 
-  /// The current altitude calibration offset (meters) applied to the external
-  /// sensor's reported altitude.
-  double get altitudeOffsetM => _altitudeOffsetM;
-
-  /// Whether a non-zero altitude calibration offset is currently applied.
-  bool get isAltitudeCalibrated => _altitudeOffsetM.abs() > 0.05;
-
-  /// The sensor's latest reported barometric altitude *before* calibration
-  /// (meters), or null when the sensor has not reported one.
-  double? get rawAltitudeM => readings.altitudeM;
-
-  /// The sensor's latest altitude *after* applying [altitudeOffsetM] (meters),
-  /// or null when the sensor has not reported one.
-  double? get calibratedAltitudeM {
-    final a = readings.altitudeM;
-    return a == null ? null : a + _altitudeOffsetM;
+    final deviceAltitude = readings.altitudeM;
+    if (deviceAltitude == null) return null;
+    final impliedPressure = IsaAltitude.pressureHpaFor(
+      altitudeMeters: deviceAltitude,
+      qnhHpa: IsaAltitude.standardSeaLevelHpa,
+    );
+    if (impliedPressure == null) return null;
+    return IsaAltitude.altitudeMeters(
+      pressureHpa: impliedPressure,
+      qnhHpa: qnhHpa,
+    );
   }
 
   /// User-facing error (scan/connect failures, unsupported platform, ...).
@@ -160,8 +164,6 @@ class BleSensorService extends ChangeNotifier {
       _enabled = sp.getBool(_spEnabled) ?? false;
       selectedId = sp.getString(_spDeviceId);
       selectedName = sp.getString(_spDeviceName);
-      final offset = sp.getDouble(_spAltitudeOffset);
-      if (offset != null && offset.isFinite) _altitudeOffsetM = offset;
     } catch (_) {}
 
     _adapterSub = FlutterBluePlus.adapterState.listen((s) {
@@ -203,55 +205,6 @@ class BleSensorService extends ChangeNotifier {
     }
   }
 
-  // ── Altitude calibration ────────────────────────────────────────────────
-  /// Largest plausible calibration offset (meters). Guards against bogus input
-  /// (a 2 km correction already far exceeds any real sensor drift).
-  static const double _maxAltitudeOffsetM = 2000.0;
-
-  /// Calibrates the external sensor so its *current* reported altitude reads as
-  /// the given known [altitudeM] (e.g. the elevation of your takeoff). Stores
-  /// the resulting additive offset and persists it.
-  ///
-  /// Returns false when the sensor has not reported an altitude yet or the
-  /// resulting offset is implausibly large.
-  Future<bool> calibrateToAltitude(double altitudeM) async {
-    final raw = readings.altitudeM;
-    if (raw == null || !raw.isFinite || !altitudeM.isFinite) return false;
-    return setAltitudeOffset(altitudeM - raw);
-  }
-
-  /// Sets the additive altitude calibration offset directly (meters).
-  ///
-  /// Returns false when the value is not finite or exceeds the plausible range.
-  Future<bool> setAltitudeOffset(double offsetM) async {
-    if (!offsetM.isFinite || offsetM.abs() > _maxAltitudeOffsetM) return false;
-    if ((offsetM - _altitudeOffsetM).abs() < 1e-6) return true;
-    _altitudeOffsetM = offsetM;
-    await _persistAltitudeOffset();
-    // Re-emit the latest readings so the data bridge re-forwards the altitude
-    // with the new offset immediately (offset changes don't produce a new
-    // sensor sample on their own).
-    if (!_readingsCtrl.isClosed) _readingsCtrl.add(readings);
-    notifyListeners();
-    return true;
-  }
-
-  /// Clears any altitude calibration, reverting to the sensor's raw altitude.
-  Future<void> resetAltitudeCalibration() async {
-    if (_altitudeOffsetM == 0.0) return;
-    _altitudeOffsetM = 0.0;
-    await _persistAltitudeOffset();
-    if (!_readingsCtrl.isClosed) _readingsCtrl.add(readings);
-    notifyListeners();
-  }
-
-  Future<void> _persistAltitudeOffset() async {
-    try {
-      final sp = await SharedPreferences.getInstance();
-      await sp.setDouble(_spAltitudeOffset, _altitudeOffsetM);
-    } catch (_) {}
-  }
-
   // ── Scan ──────────────────────────────────────────────────────────────────
   Future<bool> startScan() async {
     if (!_guard()) return false;
@@ -284,8 +237,7 @@ class BleSensorService extends ChangeNotifier {
             ? r.advertisementData.advName
             : r.device.platformName;
         return name.trim().isNotEmpty;
-      }).toList()
-        ..sort((a, b) => b.rssi.compareTo(a.rssi));
+      }).toList()..sort((a, b) => b.rssi.compareTo(a.rssi));
       scanResults = filtered;
       notifyListeners();
     });
@@ -328,7 +280,8 @@ class BleSensorService extends ChangeNotifier {
 
     _device = dev;
     selectedId = dev.remoteId.str;
-    selectedName = name ??
+    selectedName =
+        name ??
         (dev.platformName.isNotEmpty ? dev.platformName : dev.remoteId.str);
     _reconnectAttempts = 0;
     error = null;
@@ -404,13 +357,16 @@ class BleSensorService extends ChangeNotifier {
           if (props.notify || props.indicate) {
             notifyCount++;
             try {
-              final sub =
-                  c.onValueReceived.listen((value) => _handleValue(c, value));
+              final sub = c.onValueReceived.listen(
+                (value) => _handleValue(c, value),
+              );
               _valueSubs.add(sub);
               await c.setNotifyValue(true);
               subscribed++;
             } catch (e) {
-              debugPrint('BleSensorService: subscribe ${c.uuid.str} failed: $e');
+              debugPrint(
+                'BleSensorService: subscribe ${c.uuid.str} failed: $e',
+              );
             }
           } else if (props.read &&
               BleUuids.same(c.uuid, BleUuids.batteryLevel)) {
@@ -518,8 +474,10 @@ class BleSensorService extends ChangeNotifier {
 
     if (_silentResubscribes < _maxSilentResubscribes) {
       _silentResubscribes++;
-      debugPrint('BleSensorService: connected but no data — re-arming '
-          'notifications (attempt $_silentResubscribes).');
+      debugPrint(
+        'BleSensorService: connected but no data — re-arming '
+        'notifications (attempt $_silentResubscribes).',
+      );
       // Re-discover + re-subscribe without dropping the link; this also
       // re-kicks the watchdog so we keep checking.
       await _onConnected();
@@ -527,8 +485,10 @@ class BleSensorService extends ChangeNotifier {
     }
 
     // Still silent after re-arming: force a full reconnect.
-    debugPrint('BleSensorService: still no data after re-arming — '
-        'forcing a reconnect.');
+    debugPrint(
+      'BleSensorService: still no data after re-arming — '
+      'forcing a reconnect.',
+    );
     _silentResubscribes = 0;
     // Dropping the link makes the connectionState listener observe the
     // disconnect and trigger the normal reconnect path.

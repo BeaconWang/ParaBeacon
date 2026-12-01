@@ -142,19 +142,16 @@ class _AltimeterQnhSettingsSheetState
                     trailing: const Icon(Icons.chevron_right),
                     onTap: pressureHpa == null
                         ? null
-                        : () =>
-                              _calibrate(l10n, source, pressureHpa, altitudeM),
+                        : () => _calibrate(l10n, pressureHpa, altitudeM),
                   ),
-                  if (_internal.isCalibrated ||
-                      (source.kind == BarometerSourceKind.bluetooth &&
-                          _ble.isAltitudeCalibrated)) ...[
+                  if (_internal.isCalibrated) ...[
                     const Divider(height: 1),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.restart_alt),
                       title: Text(l10n.altimeterQnhReset),
                       subtitle: Text(l10n.sensorCalibrationStandard),
-                      onTap: () => _reset(source),
+                      onTap: () => _internal.resetCalibration(),
                     ),
                   ],
                 ]),
@@ -319,15 +316,14 @@ class _AltimeterQnhSettingsSheetState
     }
   }
 
-  /// Calibrates the active barometer from either a QNH or an altitude,
-  /// converted against the source's current pressure.
+  /// Calibrates the altimeter from either a QNH or an altitude, converted
+  /// against the active source's current pressure.
   ///
-  /// The QNH reference is always updated; a Bluetooth vario additionally needs
-  /// its additive altitude offset realigned, because it reports an altitude
-  /// rather than a pressure.
+  /// Setting the shared QNH is enough for both barometers: the device barometer
+  /// derives its altitude from its pressure and an external sensor's altitude
+  /// is re-referenced to the same QNH.
   Future<void> _calibrate(
     AppLocalizations l10n,
-    BarometerSource source,
     double pressureHpa,
     double? currentAltitudeM,
   ) async {
@@ -342,21 +338,6 @@ class _AltimeterQnhSettingsSheetState
     if (result == null || !mounted) return;
 
     final accepted = await _internal.setReferencePressureHpa(result.qnhHpa);
-    var sourceAccepted = true;
-    if (source.kind == BarometerSourceKind.bluetooth) {
-      sourceAccepted = await _ble.calibrateToAltitude(result.altitudeM);
-    }
-    if (!accepted || !sourceAccepted) {
-      if (!mounted) return;
-      AppNotice.show(l10n.sensorCalibrateFailed);
-    }
-  }
-
-  /// Reverts the active barometer to the standard reference.
-  Future<void> _reset(BarometerSource source) async {
-    await _internal.resetCalibration();
-    if (source.kind == BarometerSourceKind.bluetooth) {
-      await _ble.resetAltitudeCalibration();
-    }
+    if (!accepted && mounted) AppNotice.show(l10n.sensorCalibrateFailed);
   }
 }

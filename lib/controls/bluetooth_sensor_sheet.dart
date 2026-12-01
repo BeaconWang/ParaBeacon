@@ -101,13 +101,13 @@ class _BluetoothSensorSheetState extends State<_BluetoothSensorSheet> {
                   const SizedBox(height: 20),
                   _sectionLabel(theme, l10n.sensorLiveDataFields),
                   const SizedBox(height: 8),
-                  // Altitude is shown after the calibration offset, matching
-                  // what the altimeter and the recorder use.
+                  // Altitude is corrected with the current QNH, matching what
+                  // the altimeter and the recorder use.
                   _readingsCard(
                     theme,
                     l10n,
                     _svc.readings,
-                    altitudeM: _svc.calibratedAltitudeM,
+                    altitudeM: _svc.altitudeM,
                   ),
                   const SizedBox(height: 20),
                   _sectionLabel(theme, l10n.sensorNearbyDevices),

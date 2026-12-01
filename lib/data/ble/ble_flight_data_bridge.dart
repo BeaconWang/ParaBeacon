@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../raw_flight_data_source.dart';
+import '../sensors/internal_sensor_service.dart';
 import 'ble_sensor_service.dart';
 import 'sensor_readings.dart';
 
@@ -30,10 +31,11 @@ class BleFlightDataBridge {
   /// transitions (the service notifies via [ChangeNotifier], not a stream).
   bool _wasConnected = false;
 
-  BleFlightDataBridge({
-    required this.source,
-    BleSensorService? service,
-  }) : service = service ?? BleSensorService.instance;
+  /// Last reference pressure (QNH) the forwarded altitude was derived with.
+  double _lastQnhHpa = 0;
+
+  BleFlightDataBridge({required this.source, BleSensorService? service})
+    : service = service ?? BleSensorService.instance;
 
   bool _attached = false;
 
@@ -45,9 +47,13 @@ class BleFlightDataBridge {
     _attached = true;
 
     _wasConnected = service.isConnected;
+    _lastQnhHpa = InternalSensorService.instance.referencePressureHpa;
 
     // React to connect/disconnect transitions.
     service.addListener(_onServiceChanged);
+
+    // Re-derive the altitude as soon as the QNH reference is calibrated.
+    InternalSensorService.instance.addListener(_onAltimeterChanged);
 
     // Forward every decoded readings snapshot.
     _readingsSub = service.readingsStream.listen(_onReadings);
@@ -56,6 +62,16 @@ class BleFlightDataBridge {
     if (service.isConnected) {
       _onReadings(service.readings);
     }
+  }
+
+  /// The sensor altitude is QNH-referenced, so a calibration changes it without
+  /// a new sensor packet — push the current snapshot again right away.
+  void _onAltimeterChanged() {
+    final qnhHpa = InternalSensorService.instance.referencePressureHpa;
+    if (qnhHpa == _lastQnhHpa) return;
+    _lastQnhHpa = qnhHpa;
+    if (!service.isConnected) return;
+    _onReadings(service.readings);
   }
 
   void _onServiceChanged() {
@@ -87,12 +103,11 @@ class BleFlightDataBridge {
     // Vertical speed is the primary field the vario audio consumes.
     final vario = internalOwns ? null : r.varioMs;
 
-    // The sensor's altitude is barometric (derived from pressure by the
-    // parser). Apply the user's altitude calibration offset (set by
-    // calibrating to a known elevation) before feeding it into both the
-    // barometric-specific field and the effective [altitude] convenience value.
-    final rawAlt = internalOwns ? null : r.altitudeM;
-    final baroAlt = rawAlt == null ? null : rawAlt + service.altitudeOffsetM;
+    // The sensor's altitude is barometric and always reduced with the current
+    // QNH (see [BleSensorService.altitudeM]), so the external vario and the
+    // device barometer report the same height for the same pressure. It feeds
+    // both the barometric-specific field and the effective [altitude] value.
+    final baroAlt = internalOwns ? null : service.altitudeM;
 
     // Build a snapshot preserving previously-known fields, updating only the
     // ones this sensor reports (all maintenance fields are forwarded so the
@@ -119,6 +134,7 @@ class BleFlightDataBridge {
     if (!_attached) return;
     _attached = false;
     service.removeListener(_onServiceChanged);
+    InternalSensorService.instance.removeListener(_onAltimeterChanged);
     _readingsSub?.cancel();
     _readingsSub = null;
   }

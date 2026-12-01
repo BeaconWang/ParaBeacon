@@ -147,7 +147,7 @@ void main() {
     expect(find.text('10.0'), findsOneWidget);
     expect(tester.widget<AltitudeWheel>(_badge('altitude')).altitude, 500);
     expect(
-      find.descendant(of: _badge('altitude'), matching: find.text('5')),
+      find.descendant(of: _badge('altitude'), matching: find.text('500 m')),
       findsOneWidget,
     );
     expect(

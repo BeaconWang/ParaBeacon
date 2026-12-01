@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Altitude as an aircraft-style altimeter: a round face with a 360° tick
-/// ring, a long hundreds hand, a short thousands hand and a rolling digit drum
-/// showing the altitude in metres.
+/// Altitude as a rolling ball: a sphere with a scale printed on it that rolls
+/// up as the aircraft climbs, and a fixed pointer in the middle marking the
+/// altitude under it.
 ///
-/// The last drum digit scrolls between whole metres, so the instrument keeps
-/// moving smoothly while the replay cursor advances.
+/// The ball turns like a drum: every [_stepMeters] of altitude is [_stepAngle]
+/// of rotation, so the printed numbers slide past the pointer and foreshorten
+/// towards the edges of the sphere.
 class AltitudeWheel extends StatelessWidget {
   const AltitudeWheel({
     super.key,
@@ -20,11 +21,11 @@ class AltitudeWheel extends StatelessWidget {
   /// Altitude in metres.
   final double altitude;
 
-  /// Short caption printed above the dial (e.g. "ALT").
+  /// Short caption printed above the instrument (e.g. "ALT").
   final String label;
 
-  /// When false (e.g. inside a data gap) the hands rest at zero and the drum
-  /// shows a dash.
+  /// When false (e.g. inside a data gap) the ball stops rolling and the value
+  /// is replaced by a dash.
   final bool hasData;
 
   final double size;
@@ -34,163 +35,73 @@ class AltitudeWheel extends StatelessWidget {
     final theme = Theme.of(context);
     final surface = theme.colorScheme.surface.withAlpha(232);
     final value = hasData && altitude.isFinite ? altitude : 0.0;
+    final readout = hasData ? '${altitude.round()} m' : '—';
+    final ballColor = theme.colorScheme.inverseSurface;
+    final ballHighlight = Color.lerp(
+      theme.colorScheme.inverseSurface,
+      theme.colorScheme.onInverseSurface,
+      0.28,
+    )!;
+
     return Semantics(
       label: '$label ${hasData ? altitude.round() : '—'} m',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-              color: surface,
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: Text(
-              label,
-              maxLines: 1,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 8,
-                letterSpacing: 0.6,
-                color: theme.colorScheme.onSurfaceVariant,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 8,
+                    letterSpacing: 0.6,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
+              SizedBox(width: size * 0.045),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  readout,
+                  maxLines: 1,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: size * 0.12,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 2),
           SizedBox(
             width: size,
             height: size,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _AltimeterFacePainter(
-                      value: value,
-                      surfaceColor: surface,
-                      outlineColor: theme.colorScheme.outlineVariant.withAlpha(
-                        160,
-                      ),
-                      tickColor: theme.colorScheme.onSurface.withAlpha(150),
-                      handColor: theme.colorScheme.onSurface,
-                      hundredsColor: theme.colorScheme.primary,
-                    ),
-                  ),
-                ),
-                // Digital drum, sitting just below the hands' hub so it stays
-                // clear of the tick ring.
-                Align(
-                  alignment: const Alignment(0, 0.26),
-                  child: _AltitudeDrum(
-                    value: value,
-                    hasData: hasData,
-                    size: size,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The rolling digit window shared with the altimeter face.
-class _AltitudeDrum extends StatelessWidget {
-  const _AltitudeDrum({
-    required this.value,
-    required this.hasData,
-    required this.size,
-  });
-
-  final double value;
-  final bool hasData;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final digitHeight = size * 0.2;
-    final digitWidth = size * 0.105;
-    final digitStyle = TextStyle(
-      fontSize: size * 0.15,
-      height: 1,
-      fontWeight: FontWeight.w700,
-      color: theme.colorScheme.onInverseSurface,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-
-    Widget drumCell(String text) => SizedBox(
-      width: digitWidth,
-      height: digitHeight,
-      child: Center(child: Text(text, style: digitStyle)),
-    );
-
-    Widget rollingCell(int current, double fraction) => SizedBox(
-      width: digitWidth,
-      height: digitHeight,
-      child: ClipRect(
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              top: -fraction.clamp(0.0, 0.999) * digitHeight,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: digitHeight,
-                    child: Center(child: Text('$current', style: digitStyle)),
-                  ),
-                  SizedBox(
-                    height: digitHeight,
-                    child: Center(
-                      child: Text('${(current + 1) % 10}', style: digitStyle),
-                    ),
-                  ),
-                ],
+            child: CustomPaint(
+              painter: _AltitudeBallPainter(
+                altitude: value,
+                hasData: hasData,
+                faceColor: surface,
+                outlineColor: theme.colorScheme.outlineVariant.withAlpha(160),
+                ballColor: ballColor,
+                ballHighlight: ballHighlight,
+                digitColor: theme.colorScheme.onInverseSurface,
+                indexColor: theme.colorScheme.primary,
               ),
             ),
-          ],
-        ),
-      ),
-    );
-
-    final whole = hasData ? value.floor() : 0;
-    final fraction = hasData ? (value - whole).clamp(0.0, 0.999) : 0.0;
-    final digits = whole.toString().split('');
-    final lastDigit = int.tryParse(digits.last);
-
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: size * 0.045,
-        vertical: size * 0.012,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.inverseSurface.withAlpha(242),
-        borderRadius: BorderRadius.circular(size * 0.05),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (!hasData || lastDigit == null)
-            drumCell('—')
-          else ...[
-            for (final digit in digits.sublist(0, digits.length - 1))
-              drumCell(digit),
-            rollingCell(lastDigit, fraction),
-          ],
-          SizedBox(width: size * 0.028),
-          Text(
-            'm',
-            style: TextStyle(
-              fontSize: size * 0.095,
-              height: 1,
-              color: theme.colorScheme.onInverseSurface.withAlpha(210),
-            ),
           ),
         ],
       ),
@@ -198,34 +109,45 @@ class _AltitudeDrum extends StatelessWidget {
   }
 }
 
-class _AltimeterFacePainter extends CustomPainter {
-  const _AltimeterFacePainter({
-    required this.value,
-    required this.surfaceColor,
+class _AltitudeBallPainter extends CustomPainter {
+  const _AltitudeBallPainter({
+    required this.altitude,
+    required this.hasData,
+    required this.faceColor,
     required this.outlineColor,
-    required this.tickColor,
-    required this.handColor,
-    required this.hundredsColor,
+    required this.ballColor,
+    required this.ballHighlight,
+    required this.digitColor,
+    required this.indexColor,
   });
 
-  final double value;
-  final Color surfaceColor;
+  final double altitude;
+  final bool hasData;
+  final Color faceColor;
   final Color outlineColor;
-  final Color tickColor;
-  final Color handColor;
-  final Color hundredsColor;
+  final Color ballColor;
+  final Color ballHighlight;
+  final Color digitColor;
+  final Color indexColor;
 
-  /// Angle for [v] on a scale where one full turn covers [period] metres,
-  /// starting at 12 o'clock and running clockwise.
-  static double _angleFor(double v, double period) =>
-      -math.pi / 2 + (v % period) / period * 2 * math.pi;
+  /// Metres of altitude per number printed on the ball.
+  static const double _stepMeters = 10;
+
+  /// Rotation of the ball per printed step.
+  static const double _stepAngle = 0.42;
+
+  /// Half the visible arc of the front hemisphere, in radians.
+  static const double _visibleArc = 1.35;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2;
+    final ballRadius = radius * 0.68;
+    final ballRect = Rect.fromCircle(center: center, radius: ballRadius);
 
-    canvas.drawCircle(center, radius - 0.5, Paint()..color = surfaceColor);
+    // Dial face.
+    canvas.drawCircle(center, radius - 0.5, Paint()..color = faceColor);
     canvas.drawCircle(
       center,
       radius - 1,
@@ -235,61 +157,140 @@ class _AltimeterFacePainter extends CustomPainter {
         ..color = outlineColor,
     );
 
-    // 360° tick ring: 60 ticks, one major every 6.
-    for (var i = 0; i < 60; i++) {
-      final angle = -math.pi / 2 + i * 2 * math.pi / 60;
-      final direction = Offset(math.cos(angle), math.sin(angle));
-      final isMajor = i % 6 == 0;
-      final outer = radius * 0.9;
-      final inner = outer - (isMajor ? radius * 0.12 : radius * 0.06);
-      canvas.drawLine(
-        center + direction * inner,
-        center + direction * outer,
-        Paint()
-          ..color = tickColor
-          ..strokeWidth = isMajor ? 1.6 : 1,
-      );
-    }
-
-    // Thousands hand (short) under the hundreds hand (long).
-    void hand(double angle, double length, double width, Color color) {
-      final direction = Offset(math.cos(angle), math.sin(angle));
-      canvas.drawLine(
-        center,
-        center + direction * length,
-        Paint()
-          ..color = color
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-
-    hand(
-      _angleFor(value, 10000),
-      radius * 0.5,
-      math.max(3.0, radius * 0.07),
-      handColor,
-    );
-    hand(
-      _angleFor(value, 1000),
-      radius * 0.72,
-      math.max(1.4, radius * 0.03),
-      hundredsColor,
+    // The ball itself: a shaded sphere so it reads as a rolling drum.
+    canvas.drawCircle(
+      center,
+      ballRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [ballHighlight, ballColor],
+          center: const Alignment(-0.35, -0.45),
+          radius: 1.0,
+        ).createShader(ballRect),
     );
     canvas.drawCircle(
       center,
-      math.max(2.5, radius * 0.06),
-      Paint()..color = handColor,
+      ballRadius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = outlineColor,
+    );
+
+    // Scale printed on the ball. Values below the current altitude roll
+    // downwards, higher values sit above the pointer.
+    final fontSize = size.shortestSide * 0.115;
+    final firstIndex =
+        (altitude / _stepMeters).floor() -
+        (_visibleArc / _stepAngle).ceil() -
+        1;
+    final lastIndex =
+        (altitude / _stepMeters).floor() +
+        (_visibleArc / _stepAngle).ceil() +
+        1;
+    for (var index = firstIndex; hasData && index <= lastIndex; index++) {
+      final value = index * _stepMeters;
+      final theta = (altitude - value) / _stepMeters * _stepAngle;
+      if (theta.abs() >= _visibleArc) continue;
+      final cos = math.cos(theta);
+      if (cos <= 0.06) continue;
+      final y = center.dy + math.sin(theta) * ballRadius * 0.94;
+      final isCurrent =
+          (altitude - value).abs() <= _stepMeters / 2 &&
+          theta.abs() < _stepAngle / 2;
+      _paintNumber(
+        canvas,
+        '${value.toInt()}',
+        Offset(center.dx, y),
+        cos,
+        isCurrent
+            ? indexColor
+            : digitColor.withAlpha((70 + 185 * cos).round().clamp(0, 255)),
+        fontSize,
+        bold: isCurrent,
+      );
+    }
+
+    // Fixed pointer in the middle marking the altitude under it.
+    final indexY = center.dy;
+    final outer = ballRadius * 0.08;
+    final innerGap = ballRadius * 0.58;
+    final linePaint = Paint()
+      ..color = indexColor
+      ..strokeWidth = math.max(1.4, radius * 0.03)
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(center.dx - ballRadius + outer, indexY),
+      Offset(center.dx - innerGap, indexY),
+      linePaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx + ballRadius - outer, indexY),
+      Offset(center.dx + innerGap, indexY),
+      linePaint,
+    );
+
+    // Arrow heads pointing at the number under the pointer.
+    final head = radius * 0.075;
+    final headPaint = Paint()..color = indexColor;
+    canvas.drawPath(
+      Path()
+        ..moveTo(center.dx - innerGap + head, indexY)
+        ..lineTo(center.dx - innerGap, indexY - head * 0.62)
+        ..lineTo(center.dx - innerGap, indexY + head * 0.62)
+        ..close(),
+      headPaint,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(center.dx + innerGap - head, indexY)
+        ..lineTo(center.dx + innerGap, indexY - head * 0.62)
+        ..lineTo(center.dx + innerGap, indexY + head * 0.62)
+        ..close(),
+      headPaint,
     );
   }
 
+  /// Draws a number on the ball, squashed horizontally as it wraps away from
+  /// the front of the sphere.
+  void _paintNumber(
+    Canvas canvas,
+    String text,
+    Offset position,
+    double foreshortening,
+    Color color,
+    double fontSize, {
+    required bool bold,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: fontSize,
+          height: 1,
+          color: color,
+          fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    canvas.save();
+    canvas.translate(position.dx, position.dy);
+    canvas.scale(foreshortening.clamp(0.2, 1.0), 1.0);
+    painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+    canvas.restore();
+  }
+
   @override
-  bool shouldRepaint(covariant _AltimeterFacePainter old) {
-    return old.value != value ||
-        old.surfaceColor != surfaceColor ||
+  bool shouldRepaint(covariant _AltitudeBallPainter old) {
+    return old.altitude != altitude ||
+        old.hasData != hasData ||
+        old.faceColor != faceColor ||
         old.outlineColor != outlineColor ||
-        old.tickColor != tickColor ||
-        old.handColor != handColor ||
-        old.hundredsColor != hundredsColor;
+        old.ballColor != ballColor ||
+        old.ballHighlight != ballHighlight ||
+        old.digitColor != digitColor ||
+        old.indexColor != indexColor;
   }
 }

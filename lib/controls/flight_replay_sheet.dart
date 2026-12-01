@@ -13,11 +13,14 @@ import '../data/map_source.dart' show defaultMapSourceIdForLocale;
 import '../data/map_tile_cache.dart';
 import '../data/offline_tiles_service.dart';
 import '../l10n/app_localizations.dart';
+import 'altitude_wheel.dart';
 import 'app_notice.dart';
 import 'map_control.dart' show MapTileSources, MapTileSource;
+import 'speed_gauge.dart';
 import 'replay_gaps.dart';
 import 'replay_track_3d_view.dart';
 import 'sheet_notice_host.dart';
+import 'vario_gauge.dart';
 
 /// Opens the flight replay screen for a completed [track] as a full-screen
 /// sheet (feature 6: replay — animated playback on the map with optional
@@ -436,17 +439,8 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
         MediaQuery.of(context).orientation == Orientation.landscape;
 
     // Basic flight data overlay values (no data while inside a gap).
-    const dash = '—';
     final inGap = activeGap != null;
-    final basicSpeed = inGap
-        ? dash
-        : '${cur.data.groundSpeed.toStringAsFixed(0)} km/h';
-    final basicAltitude = inGap ? dash : '${cur.data.altitude.round()} m';
-    final basicVario = inGap
-        ? dash
-        : '${cur.data.verticalSpeed >= 0 ? '+' : ''}'
-              '${cur.data.verticalSpeed.toStringAsFixed(1)} m/s';
-    final basicGlide = inGap ? dash : _glideRatioText(cur.data);
+    final basicGlide = inGap ? '—' : _glideRatioText(cur.data);
 
     return SafeArea(
       child: Column(
@@ -667,63 +661,79 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                         ),
                       if (_dualView && !_showBasicData)
                         Positioned(top: 6, right: 6, child: _paneTag('2D')),
-                      // Basic flight data in the four corners of the replay.
+                      // Basic flight data in the four corners of the replay:
+                      // speedometer (speed), text (glide), altimeter wheel
+                      // (altitude) and vario dial (vertical speed).
                       if (_showBasicData)
                         Positioned.fill(
                           child: IgnorePointer(
-                            child: Stack(
-                              children: [
-                                Positioned(
-                                  top: 8,
-                                  left: 8,
-                                  child: _basicDataBadge(
-                                    theme,
-                                    key: const ValueKey<String>(
-                                      'replay-basic-data-speed',
+                            child: LayoutBuilder(
+                              builder: (context, bounds) {
+                                final instrumentSize =
+                                    (math.min(
+                                              bounds.maxWidth,
+                                              bounds.maxHeight,
+                                            ) *
+                                            0.26)
+                                        .clamp(64.0, 96.0)
+                                        .toDouble();
+                                return Stack(
+                                  children: [
+                                    Positioned(
+                                      top: 8,
+                                      left: 8,
+                                      child: SpeedGauge(
+                                        key: const ValueKey<String>(
+                                          'replay-basic-data-speed',
+                                        ),
+                                        groundSpeed: cur.data.groundSpeed,
+                                        label: l10n.replay3dStatSpd,
+                                        hasData: !inGap,
+                                        size: instrumentSize,
+                                      ),
                                     ),
-                                    label: l10n.replay3dStatSpd,
-                                    value: basicSpeed,
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: _basicDataBadge(
-                                    theme,
-                                    key: const ValueKey<String>(
-                                      'replay-basic-data-glide',
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: _basicDataBadge(
+                                        theme,
+                                        key: const ValueKey<String>(
+                                          'replay-basic-data-glide',
+                                        ),
+                                        label: l10n.dataMonitorGlideRatio,
+                                        value: basicGlide,
+                                        alignEnd: true,
+                                      ),
                                     ),
-                                    label: l10n.dataMonitorGlideRatio,
-                                    value: basicGlide,
-                                    alignEnd: true,
-                                  ),
-                                ),
-                                Positioned(
-                                  bottom: 8,
-                                  left: 8,
-                                  child: _basicDataBadge(
-                                    theme,
-                                    key: const ValueKey<String>(
-                                      'replay-basic-data-altitude',
+                                    Positioned(
+                                      bottom: 8,
+                                      left: 8,
+                                      child: AltitudeWheel(
+                                        key: const ValueKey<String>(
+                                          'replay-basic-data-altitude',
+                                        ),
+                                        altitude: cur.data.altitude,
+                                        label: l10n.replay3dStatAlt,
+                                        hasData: !inGap,
+                                        size: instrumentSize,
+                                      ),
                                     ),
-                                    label: l10n.replay3dStatAlt,
-                                    value: basicAltitude,
-                                  ),
-                                ),
-                                Positioned(
-                                  bottom: 8,
-                                  right: 8,
-                                  child: _basicDataBadge(
-                                    theme,
-                                    key: const ValueKey<String>(
-                                      'replay-basic-data-vario',
+                                    Positioned(
+                                      bottom: 8,
+                                      right: 8,
+                                      child: VarioGauge(
+                                        key: const ValueKey<String>(
+                                          'replay-basic-data-vario',
+                                        ),
+                                        verticalSpeed: cur.data.verticalSpeed,
+                                        label: l10n.replay3dStatVario,
+                                        hasData: !inGap,
+                                        size: instrumentSize,
+                                      ),
                                     ),
-                                    label: l10n.replay3dStatVario,
-                                    value: basicVario,
-                                    alignEnd: true,
-                                  ),
-                                ),
-                              ],
+                                  ],
+                                );
+                              },
                             ),
                           ),
                         ),

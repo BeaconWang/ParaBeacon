@@ -3,7 +3,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:parabeacon/controls/altitude_wheel.dart';
 import 'package:parabeacon/controls/flight_replay_sheet.dart';
+import 'package:parabeacon/controls/speed_gauge.dart';
 import 'package:parabeacon/controls/track_3d_painter.dart';
 import 'package:parabeacon/data/flight_data.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
@@ -131,15 +133,35 @@ void main() {
     final altitude = tester.getRect(_badge('altitude'));
     final vario = tester.getRect(_badge('vario'));
 
-    // Ground speed, glide ratio, altitude and vario, one per corner.
-    expect(find.text('36 km/h'), findsOneWidget);
+    // Ground speed and vertical speed are speedometer dials, altitude is an
+    // altimeter wheel and glide ratio stays a text badge.
+    expect(
+      find.descendant(of: _badge('speed'), matching: find.text('36')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _badge('speed'), matching: find.text('km/h')),
+      findsOneWidget,
+    );
+    expect(tester.widget<SpeedGauge>(_badge('speed')).groundSpeed, 36);
     expect(find.text('10.0'), findsOneWidget);
-    expect(find.text('500 m'), findsOneWidget);
-    expect(find.text('-1.0 m/s'), findsOneWidget);
+    expect(tester.widget<AltitudeWheel>(_badge('altitude')).altitude, 500);
+    expect(
+      find.descendant(of: _badge('altitude'), matching: find.text('5')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _badge('vario'), matching: find.text('-1.0')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _badge('vario'), matching: find.text('m/s')),
+      findsOneWidget,
+    );
     expect(speed.left, lessThan(glide.left));
     expect(altitude.left, lessThan(vario.left));
     expect((speed.top - glide.top).abs(), lessThan(2));
-    expect((altitude.top - vario.top).abs(), lessThan(2));
+    expect((altitude.bottom - vario.bottom).abs(), lessThan(2));
     expect(altitude.top, greaterThan(speed.bottom));
 
     // Toggling off hides the readouts again.

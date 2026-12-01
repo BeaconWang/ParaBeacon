@@ -540,249 +540,272 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
           ),
           const Divider(height: 1),
           Expanded(
-            // Dual view: 3D above the map in portrait, left of it in landscape.
-            // The two children are keyed so toggling keeps the map camera and
-            // the 3D scene state alive.
-            child: Flex(
-              direction: _dualView && landscape
-                  ? Axis.horizontal
-                  : Axis.vertical,
+            child: Stack(
               children: [
-                if (_dualView) ...[
-                  Expanded(
-                    key: const ValueKey<String>('replay-3d-pane'),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: ReplayTrack3DView(
-                            samples: _samples,
-                            cursorIndex: _currentIndex(),
-                            cursorInGap: activeGap != null,
-                            gapAfterIndices: _gapAfterIndices,
-                            followCursor: _follow3D,
-                            onToggleFollow: () =>
-                                setState(() => _follow3D = !_follow3D),
-                          ),
-                        ),
-                        // Centred so it doesn't sit under the tilt slider.
-                        Positioned(
-                          top: 6,
-                          left: 0,
-                          right: 0,
-                          child: Center(child: _paneTag('3D')),
-                        ),
-                      ],
-                    ),
-                  ),
-                  landscape
-                      ? const VerticalDivider(width: 1)
-                      : const Divider(height: 1),
-                ],
-                Expanded(
-                  key: const ValueKey<String>('replay-2d-pane'),
-                  child: Stack(
+                Positioned.fill(
+                  // Dual view: 3D above the map in portrait, left of it in
+                  // landscape. The two children are keyed so toggling keeps the
+                  // map camera and the 3D scene state alive.
+                  child: Flex(
+                    direction: _dualView && landscape
+                        ? Axis.horizontal
+                        : Axis.vertical,
                     children: [
-                      Positioned.fill(
-                        child: FlutterMap(
-                          mapController: _map,
-                          options: MapOptions(
-                            initialCenter: center,
-                            initialZoom: 13,
-                            minZoom: 2,
-                            maxZoom: _src.maxZoom,
-                            onMapReady: () {
-                              _ready = true;
-                              _fitTrack();
-                            },
-                          ),
-                          children: [
-                            if (offlineActive || !_src.isNone)
-                              TileLayer(
-                                key: ValueKey<String>(
-                                  'replay-$_tileSourceId-${offlineActive ? OfflineTilesService.instance.activeFileName : 'online'}-r${OfflineTilesService.instance.revision.value}',
-                                ),
-                                tileProvider: _tileProvider,
-                                urlTemplate: _src.isNone
-                                    ? null
-                                    : _src.urlTemplate,
-                                maxNativeZoom: offlineActive
-                                    ? 19
-                                    : _src.maxZoom.round(),
-                                // Provides a package identity fallback; the shared
-                                // map-cache client applies the configured UA.
-                                userAgentPackageName: 'com.beacon.parabeacon',
-                              ),
-                            PolylineLayer(polylines: _buildTrackPolylines()),
-                            if (hasFix)
-                              MarkerLayer(
-                                markers: [
-                                  Marker(
-                                    point: _shift(
-                                      LatLng(
-                                        cur.data.latitude,
-                                        cur.data.longitude,
-                                      ),
-                                    ),
-                                    width: 34,
-                                    height: 34,
-                                    child: _CursorMarker(
-                                      heading: cur.data.heading,
-                                      color: activeGap != null
-                                          ? replayGapColor
-                                          : theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (activeGap != null)
-                        Positioned(
-                          top: 8,
-                          left: 0,
-                          right: 0,
-                          child: IgnorePointer(
-                            child: Center(
-                              child: ReplayGapBanner(gap: activeGap),
-                            ),
-                          ),
-                        ),
-                      // Telemetry follows the current replay sample on every tick/seek.
-                      if (_showTelemetry)
-                        LayoutBuilder(
-                          builder: (context, bounds) => Stack(
+                      if (_dualView) ...[
+                        Expanded(
+                          key: const ValueKey<String>('replay-3d-pane'),
+                          child: Stack(
                             children: [
+                              Positioned.fill(
+                                child: ReplayTrack3DView(
+                                  samples: _samples,
+                                  cursorIndex: _currentIndex(),
+                                  cursorInGap: activeGap != null,
+                                  gapAfterIndices: _gapAfterIndices,
+                                  followCursor: _follow3D,
+                                  onToggleFollow: () =>
+                                      setState(() => _follow3D = !_follow3D),
+                                ),
+                              ),
+                              // Centred so it doesn't sit under the tilt slider.
                               Positioned(
-                                left: _telemetryOffset.dx,
-                                top: _telemetryOffset.dy,
-                                child: _telemetryPanel(theme, cur, bounds),
+                                top: 6,
+                                left: 0,
+                                right: 0,
+                                child: Center(child: _paneTag('3D')),
                               ),
                             ],
                           ),
                         ),
-                      if (_dualView && !_showBasicData)
-                        Positioned(top: 6, right: 6, child: _paneTag('2D')),
-                      // Basic flight data in the four corners of the replay:
-                      // speedometer (speed), text (glide), altimeter wheel
-                      // (altitude) and vario dial (vertical speed).
-                      if (_showBasicData)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: LayoutBuilder(
-                              builder: (context, bounds) {
-                                final instrumentSize =
-                                    (math.min(
-                                              bounds.maxWidth,
-                                              bounds.maxHeight,
-                                            ) *
-                                            0.26)
-                                        .clamp(64.0, 96.0)
-                                        .toDouble();
-                                // Slightly see-through so the map stays
-                                // readable underneath the instruments.
-                                return Opacity(
-                                  opacity: 0.7,
-                                  child: Stack(
-                                    children: [
-                                      Positioned(
-                                        top: 8,
-                                        left: 8,
-                                        child: SpeedGauge(
-                                          key: const ValueKey<String>(
-                                            'replay-basic-data-speed',
-                                          ),
-                                          groundSpeed: cur.data.groundSpeed,
-                                          label: l10n.replay3dStatSpd,
-                                          hasData: !inGap,
-                                          size: instrumentSize,
-                                        ),
+                        landscape
+                            ? const VerticalDivider(width: 1)
+                            : const Divider(height: 1),
+                      ],
+                      Expanded(
+                        key: const ValueKey<String>('replay-2d-pane'),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: FlutterMap(
+                                mapController: _map,
+                                options: MapOptions(
+                                  initialCenter: center,
+                                  initialZoom: 13,
+                                  minZoom: 2,
+                                  maxZoom: _src.maxZoom,
+                                  onMapReady: () {
+                                    _ready = true;
+                                    _fitTrack();
+                                  },
+                                ),
+                                children: [
+                                  if (offlineActive || !_src.isNone)
+                                    TileLayer(
+                                      key: ValueKey<String>(
+                                        'replay-$_tileSourceId-${offlineActive ? OfflineTilesService.instance.activeFileName : 'online'}-r${OfflineTilesService.instance.revision.value}',
                                       ),
-                                      Positioned(
-                                        top: 8,
-                                        right: 8,
-                                        child: _basicDataBadge(
-                                          theme,
-                                          key: const ValueKey<String>(
-                                            'replay-basic-data-glide',
-                                          ),
-                                          label: l10n.dataMonitorGlideRatio,
-                                          value: basicGlide,
-                                          alignEnd: true,
-                                          accent: basicGlideAccent,
-                                        ),
-                                      ),
-                                      Positioned(
-                                        bottom: 8,
-                                        left: 8,
-                                        child: AltitudeWheel(
-                                          key: const ValueKey<String>(
-                                            'replay-basic-data-altitude',
-                                          ),
-                                          altitude: cur.data.altitude,
-                                          label: l10n.replay3dStatAlt,
-                                          hasData: !inGap,
-                                          size: instrumentSize,
-                                        ),
-                                      ),
-                                      // The vario is docked into the bottom-right
-                                      // corner instead of floating with a margin.
-                                      Positioned(
-                                        right: 0,
-                                        bottom: 0,
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color: theme.colorScheme.surface
-                                                .withAlpha(232),
-                                            borderRadius:
-                                                const BorderRadius.only(
-                                                  topLeft: Radius.circular(10),
-                                                ),
-                                            border: Border(
-                                              left: BorderSide(
-                                                color: theme
-                                                    .colorScheme
-                                                    .outlineVariant
-                                                    .withAlpha(140),
-                                              ),
-                                              top: BorderSide(
-                                                color: theme
-                                                    .colorScheme
-                                                    .outlineVariant
-                                                    .withAlpha(140),
-                                              ),
-                                            ),
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.fromLTRB(
-                                              8,
-                                              6,
-                                              6,
-                                              8,
-                                            ),
-                                            child: VarioGauge(
-                                              key: const ValueKey<String>(
-                                                'replay-basic-data-vario',
-                                              ),
-                                              verticalSpeed:
-                                                  cur.data.verticalSpeed,
-                                              label: l10n.replay3dStatVario,
-                                              hasData: !inGap,
-                                              size: instrumentSize,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                      tileProvider: _tileProvider,
+                                      urlTemplate: _src.isNone
+                                          ? null
+                                          : _src.urlTemplate,
+                                      maxNativeZoom: offlineActive
+                                          ? 19
+                                          : _src.maxZoom.round(),
+                                      // Provides a package identity fallback; the shared
+                                      // map-cache client applies the configured UA.
+                                      userAgentPackageName:
+                                          'com.beacon.parabeacon',
+                                    ),
+                                  PolylineLayer(
+                                    polylines: _buildTrackPolylines(),
                                   ),
-                                );
-                              },
+                                  if (hasFix)
+                                    MarkerLayer(
+                                      markers: [
+                                        Marker(
+                                          point: _shift(
+                                            LatLng(
+                                              cur.data.latitude,
+                                              cur.data.longitude,
+                                            ),
+                                          ),
+                                          width: 34,
+                                          height: 34,
+                                          child: _CursorMarker(
+                                            heading: cur.data.heading,
+                                            color: activeGap != null
+                                                ? replayGapColor
+                                                : theme.colorScheme.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
+                            if (activeGap != null)
+                              Positioned(
+                                top: 8,
+                                left: 0,
+                                right: 0,
+                                child: IgnorePointer(
+                                  child: Center(
+                                    child: ReplayGapBanner(gap: activeGap),
+                                  ),
+                                ),
+                              ),
+                            if (_dualView && !_showBasicData)
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: _paneTag('2D'),
+                              ),
+                            // Basic flight data in the four corners of the replay:
+                            // speedometer (speed), text (glide), altimeter wheel
+                            // (altitude) and vario dial (vertical speed).
+                            if (_showBasicData)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: LayoutBuilder(
+                                    builder: (context, bounds) {
+                                      final instrumentSize =
+                                          (math.min(
+                                                    bounds.maxWidth,
+                                                    bounds.maxHeight,
+                                                  ) *
+                                                  0.26)
+                                              .clamp(64.0, 96.0)
+                                              .toDouble();
+                                      // Slightly see-through so the map stays
+                                      // readable underneath the instruments.
+                                      return Opacity(
+                                        opacity: 0.7,
+                                        child: Stack(
+                                          children: [
+                                            Positioned(
+                                              top: 8,
+                                              left: 8,
+                                              child: SpeedGauge(
+                                                key: const ValueKey<String>(
+                                                  'replay-basic-data-speed',
+                                                ),
+                                                groundSpeed:
+                                                    cur.data.groundSpeed,
+                                                label: l10n.replay3dStatSpd,
+                                                hasData: !inGap,
+                                                size: instrumentSize,
+                                              ),
+                                            ),
+                                            Positioned(
+                                              top: 8,
+                                              right: 8,
+                                              child: _basicDataBadge(
+                                                theme,
+                                                key: const ValueKey<String>(
+                                                  'replay-basic-data-glide',
+                                                ),
+                                                label:
+                                                    l10n.dataMonitorGlideRatio,
+                                                value: basicGlide,
+                                                alignEnd: true,
+                                                accent: basicGlideAccent,
+                                              ),
+                                            ),
+                                            Positioned(
+                                              bottom: 8,
+                                              left: 8,
+                                              child: AltitudeWheel(
+                                                key: const ValueKey<String>(
+                                                  'replay-basic-data-altitude',
+                                                ),
+                                                altitude: cur.data.altitude,
+                                                label: l10n.replay3dStatAlt,
+                                                hasData: !inGap,
+                                                size: instrumentSize,
+                                              ),
+                                            ),
+                                            // The vario is docked into the bottom-right
+                                            // corner instead of floating with a margin.
+                                            Positioned(
+                                              right: 0,
+                                              bottom: 0,
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .surface
+                                                      .withAlpha(232),
+                                                  borderRadius:
+                                                      const BorderRadius.only(
+                                                        topLeft:
+                                                            Radius.circular(10),
+                                                      ),
+                                                  border: Border(
+                                                    left: BorderSide(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .outlineVariant
+                                                          .withAlpha(140),
+                                                    ),
+                                                    top: BorderSide(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .outlineVariant
+                                                          .withAlpha(140),
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.fromLTRB(
+                                                        8,
+                                                        6,
+                                                        6,
+                                                        8,
+                                                      ),
+                                                  child: VarioGauge(
+                                                    key: const ValueKey<String>(
+                                                      'replay-basic-data-vario',
+                                                    ),
+                                                    verticalSpeed:
+                                                        cur.data.verticalSpeed,
+                                                    label:
+                                                        l10n.replay3dStatVario,
+                                                    hasData: !inGap,
+                                                    size: instrumentSize,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
                     ],
                   ),
                 ),
+                // Telemetry follows the sample on every tick/seek and floats freely
+                // over both panes instead of being clipped to the map.
+                if (_showTelemetry)
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, bounds) => Stack(
+                        children: [
+                          Positioned(
+                            left: _telemetryOffset.dx,
+                            top: _telemetryOffset.dy,
+                            child: _telemetryPanel(theme, cur, bounds),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1104,6 +1127,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     final panelHeight = _telemetryPanelMaxHeight(bounds, _telemetryMinimized);
 
     return SizedBox(
+      key: const ValueKey<String>('replay-telemetry-panel'),
       width: panelWidth,
       height: panelHeight,
       child: Card(

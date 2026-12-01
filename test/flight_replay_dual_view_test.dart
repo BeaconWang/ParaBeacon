@@ -15,6 +15,7 @@ import 'package:parabeacon/l10n/app_localizations.dart';
 const _toggleKey = ValueKey<String>('replay-dual-view-toggle');
 const _basicDataToggleKey = ValueKey<String>('replay-basic-data-toggle');
 const _pane3dKey = ValueKey<String>('replay-3d-pane');
+const _telemetryKey = ValueKey<String>('replay-telemetry-panel');
 const _pane2dKey = ValueKey<String>('replay-2d-pane');
 const _pitchKey = ValueKey<String>('replay3d-pitch-slider');
 const _zoomKey = ValueKey<String>('replay3d-zoom-slider');
@@ -150,6 +151,45 @@ void main() {
     await tester.tap(find.byKey(_basicDataToggleKey));
     await tester.pump();
     expect(_badge('speed'), findsNothing);
+  });
+
+  testWidgets('the data monitor floats over both panes', (tester) async {
+    _useScreen(tester, const Size(420, 900));
+    await _openReplay(tester);
+
+    expect(find.byKey(_telemetryKey), findsNothing);
+    await tester.tap(
+      find.widgetWithIcon(IconButton, Icons.monitor_heart_outlined),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // It is not clipped to the map pane: it opens over the 3D half.
+    final mapTop = tester.getRect(find.byKey(_pane2dKey)).top;
+    final initialTop = tester.getRect(find.byKey(_telemetryKey)).top;
+    expect(initialTop, lessThan(mapTop));
+
+    // Dragging down moves it across the replay area...
+    await tester.dragFrom(
+      tester.getTopLeft(find.byKey(_telemetryKey)) + const Offset(30, 18),
+      const Offset(0, 260),
+    );
+    await tester.pump();
+    expect(
+      tester.getRect(find.byKey(_telemetryKey)).top,
+      greaterThan(initialTop),
+    );
+
+    // ...and dragging back up returns it over the 3D half, clamped to the
+    // top of the replay area.
+    await tester.dragFrom(
+      tester.getTopLeft(find.byKey(_telemetryKey)) + const Offset(30, 18),
+      const Offset(0, -600),
+    );
+    await tester.pump();
+    final panel = tester.getRect(find.byKey(_telemetryKey));
+    expect(panel.top, lessThanOrEqualTo(initialTop + 1));
+    expect(panel.top, greaterThanOrEqualTo(0));
   });
 
   testWidgets('both views follow the same playback cursor', (tester) async {

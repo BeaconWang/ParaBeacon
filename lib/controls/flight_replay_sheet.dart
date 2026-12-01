@@ -718,17 +718,51 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                                         size: instrumentSize,
                                       ),
                                     ),
+                                    // The vario is docked into the bottom-right
+                                    // corner instead of floating with a margin.
                                     Positioned(
-                                      bottom: 8,
-                                      right: 8,
-                                      child: VarioGauge(
-                                        key: const ValueKey<String>(
-                                          'replay-basic-data-vario',
+                                      right: 0,
+                                      bottom: 0,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.surface
+                                              .withAlpha(232),
+                                          borderRadius: const BorderRadius.only(
+                                            topLeft: Radius.circular(10),
+                                          ),
+                                          border: Border(
+                                            left: BorderSide(
+                                              color: theme
+                                                  .colorScheme
+                                                  .outlineVariant
+                                                  .withAlpha(140),
+                                            ),
+                                            top: BorderSide(
+                                              color: theme
+                                                  .colorScheme
+                                                  .outlineVariant
+                                                  .withAlpha(140),
+                                            ),
+                                          ),
                                         ),
-                                        verticalSpeed: cur.data.verticalSpeed,
-                                        label: l10n.replay3dStatVario,
-                                        hasData: !inGap,
-                                        size: instrumentSize,
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            8,
+                                            6,
+                                            6,
+                                            8,
+                                          ),
+                                          child: VarioGauge(
+                                            key: const ValueKey<String>(
+                                              'replay-basic-data-vario',
+                                            ),
+                                            verticalSpeed:
+                                                cur.data.verticalSpeed,
+                                            label: l10n.replay3dStatVario,
+                                            hasData: !inGap,
+                                            size: instrumentSize,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],

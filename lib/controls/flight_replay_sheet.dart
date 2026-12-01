@@ -441,6 +441,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     // Basic flight data overlay values (no data while inside a gap).
     final inGap = activeGap != null;
     final basicGlide = inGap ? '—' : _glideRatioText(cur.data);
+    final basicGlideAccent = inGap ? null : _glideRatioColor(cur.data);
 
     return SafeArea(
       child: Column(
@@ -703,6 +704,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                                         label: l10n.dataMonitorGlideRatio,
                                         value: basicGlide,
                                         alignEnd: true,
+                                        accent: basicGlideAccent,
                                       ),
                                     ),
                                     Positioned(
@@ -855,15 +857,21 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     required String label,
     required String value,
     bool alignEnd = false,
+    Color? accent,
   }) {
     return Container(
       key: key,
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withAlpha(225),
+        color: accent == null
+            ? theme.colorScheme.surface.withAlpha(225)
+            : Color.alphaBlend(accent.withAlpha(30), theme.colorScheme.surface),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withAlpha(140),
+          color:
+              accent?.withAlpha(150) ??
+              theme.colorScheme.outlineVariant.withAlpha(140),
+          width: accent == null ? 1 : 1.5,
         ),
       ),
       child: Column(
@@ -876,7 +884,10 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
             label,
             maxLines: 1,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+              color: accent ?? theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 1),
@@ -884,7 +895,9 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
             value,
             maxLines: 1,
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: accent,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -893,12 +906,29 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     );
   }
 
-  /// Glide ratio (ground speed over sink rate); '—' when not gliding.
-  String _glideRatioText(FlightData data) {
-    if (!data.hasFix || data.verticalSpeed >= -0.1) return '—';
+  /// Glide ratio (ground speed over sink rate); null when not gliding.
+  double? _glideRatioValue(FlightData data) {
+    if (!data.hasFix || data.verticalSpeed >= -0.1) return null;
     final ratio = data.groundSpeed / 3.6 / -data.verticalSpeed;
-    if (!ratio.isFinite || ratio <= 0) return '—';
+    if (!ratio.isFinite || ratio <= 0) return null;
+    return ratio;
+  }
+
+  /// Glide ratio; '—' when not gliding.
+  String _glideRatioText(FlightData data) {
+    final ratio = _glideRatioValue(data);
+    if (ratio == null) return '—';
     return ratio >= 100 ? '99+' : ratio.toStringAsFixed(1);
+  }
+
+  /// Good glide ratios are green, poor ones amber and red.
+  Color? _glideRatioColor(FlightData data) {
+    final ratio = _glideRatioValue(data);
+    if (ratio == null) return null;
+    if (ratio >= 8) return const Color(0xFF0E9F6E);
+    if (ratio >= 5) return const Color(0xFF65A30D);
+    if (ratio >= 3) return const Color(0xFFD97706);
+    return const Color(0xFFDC2626);
   }
 
   double _telemetryPanelWidth(BoxConstraints bounds) {

@@ -2,6 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+/// Instrument palette: a blue glass ball with an amber pointer, so the
+/// instrument stands out against the map instead of following the theme.
+const Color _ballBase = Color(0xFF0E3550);
+const Color _ballHighlight = Color(0xFF3C7EA0);
+const Color _pointerColor = Color(0xFFFFC107);
+const Color _accentText = Color(0xFFB26500);
+
 /// Altitude as a rolling ball: a sphere with a scale printed on it that rolls
 /// up as the aircraft climbs, and a fixed pointer in the middle marking the
 /// altitude under it.
@@ -36,12 +43,6 @@ class AltitudeWheel extends StatelessWidget {
     final surface = theme.colorScheme.surface.withAlpha(232);
     final value = hasData && altitude.isFinite ? altitude : 0.0;
     final readout = hasData ? '${altitude.round()} m' : '—';
-    final ballColor = theme.colorScheme.inverseSurface;
-    final ballHighlight = Color.lerp(
-      theme.colorScheme.inverseSurface,
-      theme.colorScheme.onInverseSurface,
-      0.28,
-    )!;
 
     return Semantics(
       label: '$label ${hasData ? altitude.round() : '—'} m',
@@ -61,9 +62,10 @@ class AltitudeWheel extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 8,
+                    fontSize: (size * 0.1).clamp(9.0, 12.0),
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: _accentText,
                   ),
                 ),
               ),
@@ -78,8 +80,9 @@ class AltitudeWheel extends StatelessWidget {
                   readout,
                   maxLines: 1,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    fontSize: size * 0.12,
-                    fontWeight: FontWeight.w700,
+                    fontSize: size * 0.165,
+                    fontWeight: FontWeight.w800,
+                    color: _accentText,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -96,10 +99,11 @@ class AltitudeWheel extends StatelessWidget {
                 hasData: hasData,
                 faceColor: surface,
                 outlineColor: theme.colorScheme.outlineVariant.withAlpha(160),
-                ballColor: ballColor,
-                ballHighlight: ballHighlight,
-                digitColor: theme.colorScheme.onInverseSurface,
-                indexColor: theme.colorScheme.primary,
+                ballColor: _ballBase,
+                ballHighlight: _ballHighlight,
+                digitColor: Colors.white,
+                indexColor: Colors.white.withAlpha(205),
+                currentColor: _pointerColor,
               ),
             ),
           ),
@@ -119,6 +123,7 @@ class _AltitudeBallPainter extends CustomPainter {
     required this.ballHighlight,
     required this.digitColor,
     required this.indexColor,
+    required this.currentColor,
   });
 
   final double altitude;
@@ -129,12 +134,13 @@ class _AltitudeBallPainter extends CustomPainter {
   final Color ballHighlight;
   final Color digitColor;
   final Color indexColor;
+  final Color currentColor;
 
   /// Metres of altitude per number printed on the ball.
   static const double _stepMeters = 10;
 
   /// Rotation of the ball per printed step.
-  static const double _stepAngle = 0.42;
+  static const double _stepAngle = 0.52;
 
   /// Half the visible arc of the front hemisphere, in radians.
   static const double _visibleArc = 1.35;
@@ -143,7 +149,7 @@ class _AltitudeBallPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2;
-    final ballRadius = radius * 0.68;
+    final ballRadius = radius * 0.72;
     final ballRect = Rect.fromCircle(center: center, radius: ballRadius);
 
     // Dial face.
@@ -179,7 +185,7 @@ class _AltitudeBallPainter extends CustomPainter {
 
     // Scale printed on the ball. Values below the current altitude roll
     // downwards, higher values sit above the pointer.
-    final fontSize = size.shortestSide * 0.115;
+    final fontSize = size.shortestSide * 0.15;
     final firstIndex =
         (altitude / _stepMeters).floor() -
         (_visibleArc / _stepAngle).ceil() -
@@ -204,7 +210,7 @@ class _AltitudeBallPainter extends CustomPainter {
         Offset(center.dx, y),
         cos,
         isCurrent
-            ? indexColor
+            ? currentColor
             : digitColor.withAlpha((70 + 185 * cos).round().clamp(0, 255)),
         fontSize,
         bold: isCurrent,

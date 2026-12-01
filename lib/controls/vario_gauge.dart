@@ -13,6 +13,14 @@ const List<(double, double, Color)> _varioBands = [
   (3.0, 7.0, Color(0xFF13FF43)),
 ];
 
+/// Colour of [v] on the vario ramp.
+Color _varioColor(double v) {
+  for (final band in _varioBands) {
+    if (v < band.$2) return band.$3;
+  }
+  return _varioBands.last.$3;
+}
+
 /// Vertical speed as a left half-circle dial: a coloured scale along the arc
 /// (+7 m/s at the top, 0 on the left, -7 m/s at the bottom), tick marks and a
 /// pointer swinging from the centre, with the scale printed down the right
@@ -54,12 +62,18 @@ class VarioGauge extends StatelessWidget {
         ? '${value >= 0 ? '+' : ''}${value.toStringAsFixed(1)}'
         : '—';
     final radius = size / 2;
-    final labelFontSize = (size * 0.085).clamp(7.0, 10.0);
-    final labelWidth = size * 0.3;
+    final labelFontSize = (size * 0.115).clamp(8.0, 13.0);
+    final labelWidth = size * 0.34;
     final gap = size * 0.045;
+    final accent = Color.lerp(
+      _varioColor(hasData ? value : 0.0),
+      Colors.black,
+      0.3,
+    )!;
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
       fontSize: labelFontSize,
       height: 1,
+      fontWeight: FontWeight.w700,
       color: theme.colorScheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -82,9 +96,10 @@ class VarioGauge extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 8,
+                    fontSize: (size * 0.1).clamp(9.0, 12.0),
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: accent,
                   ),
                 ),
               ),
@@ -103,8 +118,9 @@ class VarioGauge extends StatelessWidget {
                     Text(
                       readout,
                       style: theme.textTheme.labelMedium?.copyWith(
-                        fontSize: size * 0.12,
-                        fontWeight: FontWeight.w700,
+                        fontSize: size * 0.165,
+                        fontWeight: FontWeight.w800,
+                        color: accent,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -112,8 +128,9 @@ class VarioGauge extends StatelessWidget {
                     Text(
                       'm/s',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: size * 0.08,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: size * 0.1,
+                        fontWeight: FontWeight.w600,
+                        color: accent,
                       ),
                     ),
                   ],
@@ -140,7 +157,7 @@ class VarioGauge extends StatelessWidget {
                         160,
                       ),
                       tickColor: theme.colorScheme.onSurface.withAlpha(160),
-                      needleColor: theme.colorScheme.onSurface,
+                      needleColor: accent,
                     ),
                   ),
                 ),

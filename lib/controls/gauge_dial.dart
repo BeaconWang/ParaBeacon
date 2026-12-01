@@ -32,6 +32,7 @@ class GaugeDial extends StatelessWidget {
     this.tickStep = 1,
     this.majorTickStep = 5,
     this.size = 96,
+    this.accentColor,
   });
 
   /// Needle position (clamped into [min]..[max]).
@@ -52,6 +53,9 @@ class GaugeDial extends StatelessWidget {
   final double majorTickStep;
   final double size;
 
+  /// Tints the caption and the digital readout (e.g. the speed zone colour).
+  final Color? accentColor;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -71,9 +75,10 @@ class GaugeDial extends StatelessWidget {
               caption,
               maxLines: 1,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 8,
+                fontSize: (size * 0.1).clamp(9.0, 12.0),
+                fontWeight: FontWeight.w700,
                 letterSpacing: 0.6,
-                color: theme.colorScheme.onSurfaceVariant,
+                color: accentColor ?? theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -104,7 +109,7 @@ class GaugeDial extends StatelessWidget {
                   ),
                 ),
                 Align(
-                  alignment: const Alignment(0, 0.66),
+                  alignment: const Alignment(0, 0.6),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 5,
@@ -122,8 +127,9 @@ class GaugeDial extends StatelessWidget {
                         Text(
                           readout,
                           style: theme.textTheme.labelMedium?.copyWith(
-                            fontSize: size * 0.13,
-                            fontWeight: FontWeight.w700,
+                            fontSize: size * 0.165,
+                            fontWeight: FontWeight.w800,
+                            color: accentColor,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -131,8 +137,11 @@ class GaugeDial extends StatelessWidget {
                         Text(
                           unit,
                           style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: size * 0.085,
-                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: size * 0.1,
+                            fontWeight: FontWeight.w600,
+                            color:
+                                accentColor ??
+                                theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],

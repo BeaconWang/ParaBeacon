@@ -91,14 +91,15 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
   double _speed = 1.0;
   bool _audioSync = false;
 
-  /// When on, the map is joined by the 3D replay: stacked above it in portrait,
-  /// beside it (to the left) in landscape. Both read the same playback cursor.
-  bool _dualView = false;
+  /// When on (the default), the map is joined by the 3D replay: stacked above
+  /// it in portrait, beside it (to the left) in landscape. Both read the same
+  /// playback cursor.
+  bool _dualView = true;
   bool _follow3D = false;
 
-  /// When on, the four basic flight readouts (speed, glide ratio, altitude and
-  /// vario) are shown in the corners of the replay.
-  bool _showBasicData = false;
+  /// When on (the default), the four basic flight readouts (speed, glide ratio,
+  /// altitude and vario) are shown in the corners of the replay.
+  bool _showBasicData = true;
 
   bool _showTelemetry = false;
   bool _telemetryMinimized = false;

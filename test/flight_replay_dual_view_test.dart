@@ -35,18 +35,14 @@ void main() {
     await Track3DSettings.instance.setMapSourceId('none');
   });
 
-  testWidgets('dual view toggle stacks the 3D replay above the map', (
+  testWidgets('dual view is on by default and stacks 3D above the map', (
     tester,
   ) async {
     _useScreen(tester, const Size(420, 900));
     await _openReplay(tester);
 
-    // The replay opens as the 2D map only.
-    expect(find.byKey(_pane3dKey), findsNothing);
-
-    await tester.tap(find.byKey(_toggleKey));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    // The replay opens in dual view.
+    expect(find.byKey(_pane3dKey), findsOneWidget);
 
     final scene = tester.getRect(find.byKey(_pane3dKey));
     final map = tester.getRect(find.byKey(_pane2dKey));
@@ -74,15 +70,9 @@ void main() {
     expect(find.byKey(_pane2dKey), findsOneWidget);
   });
 
-  testWidgets('dual view toggle splits left/right when landscape', (
-    tester,
-  ) async {
+  testWidgets('dual view splits left/right when landscape', (tester) async {
     _useScreen(tester, const Size(900, 420));
     await _openReplay(tester);
-
-    await tester.tap(find.byKey(_toggleKey));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
 
     final scene = tester.getRect(find.byKey(_pane3dKey));
     final map = tester.getRect(find.byKey(_pane2dKey));
@@ -97,9 +87,6 @@ void main() {
   ) async {
     _useScreen(tester, const Size(420, 900));
     await _openReplay(tester);
-    await tester.tap(find.byKey(_toggleKey));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
 
     // Half-transparent while active, like the standalone 3D replay.
     expect(_hudOpacity(tester), 0.5);
@@ -117,16 +104,11 @@ void main() {
     expect(_hudOpacity(tester), 0.5);
   });
 
-  testWidgets('basic flight data toggle shows four corner readouts', (
+  testWidgets('basic flight data is on by default with four corner readouts', (
     tester,
   ) async {
     _useScreen(tester, const Size(420, 900));
     await _openReplay(tester);
-    expect(_badge('speed'), findsNothing);
-
-    await tester.tap(find.byKey(_basicDataToggleKey));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
 
     final speed = tester.getRect(_badge('speed'));
     final glide = tester.getRect(_badge('glide'));
@@ -173,9 +155,6 @@ void main() {
   testWidgets('both views follow the same playback cursor', (tester) async {
     _useScreen(tester, const Size(420, 900));
     await _openReplay(tester);
-    await tester.tap(find.byKey(_toggleKey));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
 
     final markerBefore = _markerPoint(tester);
     expect(_painter(tester).cursorIndex, 0);

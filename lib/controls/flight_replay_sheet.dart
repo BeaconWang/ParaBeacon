@@ -93,6 +93,10 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
   bool _dualView = false;
   bool _follow3D = false;
 
+  /// When on, the four basic flight readouts (speed, glide ratio, altitude and
+  /// vario) are shown in the corners of the replay.
+  bool _showBasicData = false;
+
   bool _showTelemetry = false;
   bool _telemetryMinimized = false;
   Offset _telemetryOffset = const Offset(8, 8);
@@ -431,6 +435,19 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     final landscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
 
+    // Basic flight data overlay values (no data while inside a gap).
+    const dash = '—';
+    final inGap = activeGap != null;
+    final basicSpeed = inGap
+        ? dash
+        : '${cur.data.groundSpeed.toStringAsFixed(0)} km/h';
+    final basicAltitude = inGap ? dash : '${cur.data.altitude.round()} m';
+    final basicVario = inGap
+        ? dash
+        : '${cur.data.verticalSpeed >= 0 ? '+' : ''}'
+              '${cur.data.verticalSpeed.toStringAsFixed(1)} m/s';
+    final basicGlide = inGap ? dash : _glideRatioText(cur.data);
+
     return SafeArea(
       child: Column(
         children: [
@@ -448,23 +465,32 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                   child: Text(
                     l10n.replayTitle,
                     style: theme.textTheme.titleLarge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                IconButton(
+                _headerIconButton(
                   key: const ValueKey<String>('replay-dual-view-toggle'),
-                  icon: const Icon(Icons.splitscreen_outlined),
-                  selectedIcon: const Icon(Icons.splitscreen),
-                  isSelected: _dualView,
-                  color: _dualView ? theme.colorScheme.primary : null,
+                  icon: Icons.splitscreen_outlined,
+                  selectedIcon: Icons.splitscreen,
+                  selected: _dualView,
                   tooltip: l10n.replayDualView,
                   onPressed: _toggleDualView,
                 ),
-                IconButton(
-                  icon: Icon(
-                    _showTelemetry
-                        ? Icons.monitor_heart
-                        : Icons.monitor_heart_outlined,
-                  ),
+                _headerIconButton(
+                  key: const ValueKey<String>('replay-basic-data-toggle'),
+                  icon: Icons.speed_outlined,
+                  selectedIcon: Icons.speed,
+                  selected: _showBasicData,
+                  tooltip: l10n.replayBasicData,
+                  onPressed: () =>
+                      setState(() => _showBasicData = !_showBasicData),
+                ),
+                _headerIconButton(
+                  icon: _showTelemetry
+                      ? Icons.monitor_heart
+                      : Icons.monitor_heart_outlined,
+                  selected: _showTelemetry,
                   tooltip: _showTelemetry ? l10n.close : l10n.dataMonitorTitle,
                   onPressed: () =>
                       setState(() => _showTelemetry = !_showTelemetry),
@@ -507,8 +533,9 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                     ),
                   ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close),
+                _headerIconButton(
+                  icon: Icons.close,
+                  selected: false,
                   tooltip: l10n.close,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
@@ -638,8 +665,68 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                             ],
                           ),
                         ),
-                      if (_dualView)
+                      if (_dualView && !_showBasicData)
                         Positioned(top: 6, right: 6, child: _paneTag('2D')),
+                      // Basic flight data in the four corners of the replay.
+                      if (_showBasicData)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: _basicDataBadge(
+                                    theme,
+                                    key: const ValueKey<String>(
+                                      'replay-basic-data-speed',
+                                    ),
+                                    label: l10n.replay3dStatSpd,
+                                    value: basicSpeed,
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: _basicDataBadge(
+                                    theme,
+                                    key: const ValueKey<String>(
+                                      'replay-basic-data-glide',
+                                    ),
+                                    label: l10n.dataMonitorGlideRatio,
+                                    value: basicGlide,
+                                    alignEnd: true,
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 8,
+                                  left: 8,
+                                  child: _basicDataBadge(
+                                    theme,
+                                    key: const ValueKey<String>(
+                                      'replay-basic-data-altitude',
+                                    ),
+                                    label: l10n.replay3dStatAlt,
+                                    value: basicAltitude,
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 8,
+                                  right: 8,
+                                  child: _basicDataBadge(
+                                    theme,
+                                    key: const ValueKey<String>(
+                                      'replay-basic-data-vario',
+                                    ),
+                                    label: l10n.replay3dStatVario,
+                                    value: basicVario,
+                                    alignEnd: true,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -691,6 +778,83 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
         ),
       ),
     );
+  }
+
+  /// Small, compact header action so the replay title keeps its room even on
+  /// narrow phones (the header carries several view toggles).
+  Widget _headerIconButton({
+    Key? key,
+    required IconData icon,
+    IconData? selectedIcon,
+    required bool selected,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      key: key,
+      icon: Icon(icon),
+      selectedIcon: selectedIcon == null ? null : Icon(selectedIcon),
+      isSelected: selected,
+      color: selected ? Theme.of(context).colorScheme.primary : null,
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+      onPressed: onPressed,
+    );
+  }
+
+  /// Small corner badge used by the basic flight-data overlay.
+  Widget _basicDataBadge(
+    ThemeData theme, {
+    required Key key,
+    required String label,
+    required String value,
+    bool alignEnd = false,
+  }) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withAlpha(225),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withAlpha(140),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: alignEnd
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            value,
+            maxLines: 1,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Glide ratio (ground speed over sink rate); '—' when not gliding.
+  String _glideRatioText(FlightData data) {
+    if (!data.hasFix || data.verticalSpeed >= -0.1) return '—';
+    final ratio = data.groundSpeed / 3.6 / -data.verticalSpeed;
+    if (!ratio.isFinite || ratio <= 0) return '—';
+    return ratio >= 100 ? '99+' : ratio.toStringAsFixed(1);
   }
 
   double _telemetryPanelWidth(BoxConstraints bounds) {

@@ -4922,6 +4922,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get replayDualView => 'Dual view (3D + 2D)';
 
   @override
+  String get replayBasicData => 'Basic flight data';
+
+  @override
   String get replayColorBy => 'Color by';
 
   @override

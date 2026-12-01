@@ -11,6 +11,7 @@ import 'package:parabeacon/data/track_3d_settings.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 
 const _toggleKey = ValueKey<String>('replay-dual-view-toggle');
+const _basicDataToggleKey = ValueKey<String>('replay-basic-data-toggle');
 const _pane3dKey = ValueKey<String>('replay-3d-pane');
 const _pane2dKey = ValueKey<String>('replay-2d-pane');
 const _pitchKey = ValueKey<String>('replay3d-pitch-slider');
@@ -114,6 +115,39 @@ void main() {
     expect(_hudOpacity(tester), 0.5);
   });
 
+  testWidgets('basic flight data toggle shows four corner readouts', (
+    tester,
+  ) async {
+    _useScreen(tester, const Size(420, 900));
+    await _openReplay(tester);
+    expect(_badge('speed'), findsNothing);
+
+    await tester.tap(find.byKey(_basicDataToggleKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final speed = tester.getRect(_badge('speed'));
+    final glide = tester.getRect(_badge('glide'));
+    final altitude = tester.getRect(_badge('altitude'));
+    final vario = tester.getRect(_badge('vario'));
+
+    // Ground speed, glide ratio, altitude and vario, one per corner.
+    expect(find.text('36 km/h'), findsOneWidget);
+    expect(find.text('10.0'), findsOneWidget);
+    expect(find.text('500 m'), findsOneWidget);
+    expect(find.text('-1.0 m/s'), findsOneWidget);
+    expect(speed.left, lessThan(glide.left));
+    expect(altitude.left, lessThan(vario.left));
+    expect((speed.top - glide.top).abs(), lessThan(2));
+    expect((altitude.top - vario.top).abs(), lessThan(2));
+    expect(altitude.top, greaterThan(speed.bottom));
+
+    // Toggling off hides the readouts again.
+    await tester.tap(find.byKey(_basicDataToggleKey));
+    await tester.pump();
+    expect(_badge('speed'), findsNothing);
+  });
+
   testWidgets('both views follow the same playback cursor', (tester) async {
     _useScreen(tester, const Size(420, 900));
     await _openReplay(tester);
@@ -147,6 +181,9 @@ Future<void> _openReplay(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
+
+Finder _badge(String id) =>
+    find.byKey(ValueKey<String>('replay-basic-data-$id'));
 
 double _hudOpacity(WidgetTester tester) =>
     tester.widget<AnimatedOpacity>(find.byKey(_hudKey)).opacity;
@@ -185,6 +222,8 @@ FlightTrack _track() {
         data: FlightData(
           altitude: 500 + i * 10,
           gpsAltitude: 500 + i * 10,
+          groundSpeed: 36,
+          verticalSpeed: -1.0,
           latitude: 46.5 + i * 0.001,
           longitude: 6.6 + i * 0.001,
           hasFix: true,

@@ -9062,6 +9062,12 @@ abstract class AppLocalizations {
   /// **'Dual view (3D + 2D)'**
   String get replayDualView;
 
+  /// No description provided for @replayBasicData.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic flight data'**
+  String get replayBasicData;
+
   /// No description provided for @replayColorBy.
   ///
   /// In en, this message translates to:

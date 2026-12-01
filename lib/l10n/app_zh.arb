@@ -1704,6 +1704,7 @@
 
   "replayTitle": "回放",
   "replayDualView": "双视图（3D + 2D）",
+  "replayBasicData": "基本飞行数据",
   "replayColorBy": "着色依据",
   "replayColorVario": "着色：升降",
   "replayColorSpeed": "着色：速度",

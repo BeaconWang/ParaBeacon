@@ -4715,6 +4715,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get replayDualView => '双视图（3D + 2D）';
 
   @override
+  String get replayBasicData => '基本飞行数据';
+
+  @override
   String get replayColorBy => '着色依据';
 
   @override

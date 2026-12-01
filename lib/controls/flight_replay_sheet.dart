@@ -16,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import 'app_notice.dart';
 import 'map_control.dart' show MapTileSources, MapTileSource;
 import 'replay_gaps.dart';
+import 'replay_track_3d_view.dart';
 import 'sheet_notice_host.dart';
 
 /// Opens the flight replay screen for a completed [track] as a full-screen
@@ -86,6 +87,12 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
   bool _playing = false;
   double _speed = 1.0;
   bool _audioSync = false;
+
+  /// When on, the map is joined by the 3D replay: stacked above it in portrait,
+  /// beside it (to the left) in landscape. Both read the same playback cursor.
+  bool _dualView = false;
+  bool _follow3D = false;
+
   bool _showTelemetry = false;
   bool _telemetryMinimized = false;
   Offset _telemetryOffset = const Offset(8, 8);
@@ -251,6 +258,13 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     }
   }
 
+  /// Turns the dual 3D + 2D replay on or off without leaving the screen.
+  void _toggleDualView() {
+    setState(() => _dualView = !_dualView);
+    // The map pane changes size as the 3D view is split in, so re-fit it.
+    _fitTrack();
+  }
+
   void _toggleTrimMode() {
     if (_playing) _pause();
     if (_trimMode) {
@@ -414,6 +428,8 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     final cur = _currentSample();
     final hasFix = cur.data.hasFix;
     final activeGap = replayGapAt(_gaps, _cursorMs);
+    final landscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
 
     return SafeArea(
       child: Column(
@@ -433,6 +449,15 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                     l10n.replayTitle,
                     style: theme.textTheme.titleLarge,
                   ),
+                ),
+                IconButton(
+                  key: const ValueKey<String>('replay-dual-view-toggle'),
+                  icon: const Icon(Icons.splitscreen_outlined),
+                  selectedIcon: const Icon(Icons.splitscreen),
+                  isSelected: _dualView,
+                  color: _dualView ? theme.colorScheme.primary : null,
+                  tooltip: l10n.replayDualView,
+                  onPressed: _toggleDualView,
                 ),
                 IconButton(
                   icon: Icon(
@@ -492,80 +517,132 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
           ),
           const Divider(height: 1),
           Expanded(
-            child: Stack(
+            // Dual view: 3D above the map in portrait, left of it in landscape.
+            // The two children are keyed so toggling keeps the map camera and
+            // the 3D scene state alive.
+            child: Flex(
+              direction: _dualView && landscape
+                  ? Axis.horizontal
+                  : Axis.vertical,
               children: [
-                Positioned.fill(
-                  child: FlutterMap(
-                    mapController: _map,
-                    options: MapOptions(
-                      initialCenter: center,
-                      initialZoom: 13,
-                      minZoom: 2,
-                      maxZoom: _src.maxZoom,
-                      onMapReady: () {
-                        _ready = true;
-                        _fitTrack();
-                      },
-                    ),
-                    children: [
-                      if (offlineActive || !_src.isNone)
-                        TileLayer(
-                          key: ValueKey<String>(
-                            'replay-$_tileSourceId-${offlineActive ? OfflineTilesService.instance.activeFileName : 'online'}-r${OfflineTilesService.instance.revision.value}',
-                          ),
-                          tileProvider: _tileProvider,
-                          urlTemplate: _src.isNone ? null : _src.urlTemplate,
-                          maxNativeZoom: offlineActive
-                              ? 19
-                              : _src.maxZoom.round(),
-                          // Provides a package identity fallback; the shared
-                          // map-cache client applies the configured UA.
-                          userAgentPackageName: 'com.beacon.parabeacon',
-                        ),
-                      PolylineLayer(polylines: _buildTrackPolylines()),
-                      if (hasFix)
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: _shift(
-                                LatLng(cur.data.latitude, cur.data.longitude),
-                              ),
-                              width: 34,
-                              height: 34,
-                              child: _CursorMarker(
-                                heading: cur.data.heading,
-                                color: activeGap != null
-                                    ? replayGapColor
-                                    : theme.colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-                if (activeGap != null)
-                  Positioned(
-                    top: 8,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(child: ReplayGapBanner(gap: activeGap)),
-                    ),
-                  ),
-                // Telemetry follows the current replay sample on every tick/seek.
-                if (_showTelemetry)
-                  LayoutBuilder(
-                    builder: (context, bounds) => Stack(
+                if (_dualView) ...[
+                  Expanded(
+                    key: const ValueKey<String>('replay-3d-pane'),
+                    child: Stack(
                       children: [
+                        Positioned.fill(
+                          child: ReplayTrack3DView(
+                            samples: _samples,
+                            cursorIndex: _currentIndex(),
+                            cursorInGap: activeGap != null,
+                            gapAfterIndices: _gapAfterIndices,
+                            followCursor: _follow3D,
+                            onToggleFollow: () =>
+                                setState(() => _follow3D = !_follow3D),
+                          ),
+                        ),
+                        // Centred so it doesn't sit under the tilt slider.
                         Positioned(
-                          left: _telemetryOffset.dx,
-                          top: _telemetryOffset.dy,
-                          child: _telemetryPanel(theme, cur, bounds),
+                          top: 6,
+                          left: 0,
+                          right: 0,
+                          child: Center(child: _paneTag('3D')),
                         ),
                       ],
                     ),
                   ),
+                  landscape
+                      ? const VerticalDivider(width: 1)
+                      : const Divider(height: 1),
+                ],
+                Expanded(
+                  key: const ValueKey<String>('replay-2d-pane'),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: FlutterMap(
+                          mapController: _map,
+                          options: MapOptions(
+                            initialCenter: center,
+                            initialZoom: 13,
+                            minZoom: 2,
+                            maxZoom: _src.maxZoom,
+                            onMapReady: () {
+                              _ready = true;
+                              _fitTrack();
+                            },
+                          ),
+                          children: [
+                            if (offlineActive || !_src.isNone)
+                              TileLayer(
+                                key: ValueKey<String>(
+                                  'replay-$_tileSourceId-${offlineActive ? OfflineTilesService.instance.activeFileName : 'online'}-r${OfflineTilesService.instance.revision.value}',
+                                ),
+                                tileProvider: _tileProvider,
+                                urlTemplate: _src.isNone
+                                    ? null
+                                    : _src.urlTemplate,
+                                maxNativeZoom: offlineActive
+                                    ? 19
+                                    : _src.maxZoom.round(),
+                                // Provides a package identity fallback; the shared
+                                // map-cache client applies the configured UA.
+                                userAgentPackageName: 'com.beacon.parabeacon',
+                              ),
+                            PolylineLayer(polylines: _buildTrackPolylines()),
+                            if (hasFix)
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: _shift(
+                                      LatLng(
+                                        cur.data.latitude,
+                                        cur.data.longitude,
+                                      ),
+                                    ),
+                                    width: 34,
+                                    height: 34,
+                                    child: _CursorMarker(
+                                      heading: cur.data.heading,
+                                      color: activeGap != null
+                                          ? replayGapColor
+                                          : theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (activeGap != null)
+                        Positioned(
+                          top: 8,
+                          left: 0,
+                          right: 0,
+                          child: IgnorePointer(
+                            child: Center(
+                              child: ReplayGapBanner(gap: activeGap),
+                            ),
+                          ),
+                        ),
+                      // Telemetry follows the current replay sample on every tick/seek.
+                      if (_showTelemetry)
+                        LayoutBuilder(
+                          builder: (context, bounds) => Stack(
+                            children: [
+                              Positioned(
+                                left: _telemetryOffset.dx,
+                                top: _telemetryOffset.dy,
+                                child: _telemetryPanel(theme, cur, bounds),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (_dualView)
+                        Positioned(top: 6, right: 6, child: _paneTag('2D')),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -588,6 +665,30 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
             ),
           _buildControls(theme),
         ],
+      ),
+    );
+  }
+
+  /// Small corner tag that marks the 3D and 2D halves in dual view.
+  Widget _paneTag(String label) {
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.black.withAlpha(140),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ),
       ),
     );
   }

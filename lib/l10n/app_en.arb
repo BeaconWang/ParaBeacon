@@ -1898,6 +1898,7 @@
   "replayDataGapNoData": "No data",
 
   "replayTitle": "Replay",
+  "replayDualView": "Dual view (3D + 2D)",
   "replayColorBy": "Color by",
   "replayColorVario": "Color: Vario",
   "replayColorSpeed": "Color: Speed",

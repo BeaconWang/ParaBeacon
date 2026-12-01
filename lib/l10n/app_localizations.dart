@@ -9056,6 +9056,12 @@ abstract class AppLocalizations {
   /// **'Replay'**
   String get replayTitle;
 
+  /// No description provided for @replayDualView.
+  ///
+  /// In en, this message translates to:
+  /// **'Dual view (3D + 2D)'**
+  String get replayDualView;
+
   /// No description provided for @replayColorBy.
   ///
   /// In en, this message translates to:

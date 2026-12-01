@@ -4919,6 +4919,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get replayTitle => 'Replay';
 
   @override
+  String get replayDualView => 'Dual view (3D + 2D)';
+
+  @override
   String get replayColorBy => 'Color by';
 
   @override

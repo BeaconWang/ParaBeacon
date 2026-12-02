@@ -6182,6 +6182,12 @@ abstract class AppLocalizations {
   /// **'Text color'**
   String get settingTextColor;
 
+  /// No description provided for @settingTextOpacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Text opacity'**
+  String get settingTextOpacity;
+
   /// No description provided for @settingScaleMax.
   ///
   /// In en, this message translates to:

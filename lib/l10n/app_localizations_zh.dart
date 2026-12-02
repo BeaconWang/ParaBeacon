@@ -3154,6 +3154,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingTextColor => '文字颜色';
 
   @override
+  String get settingTextOpacity => '文字不透明度';
+
+  @override
   String get settingScaleMax => '量程（最大值）';
 
   @override

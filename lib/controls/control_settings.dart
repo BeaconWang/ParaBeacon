@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/map_source.dart';
 import '../data/unit_settings.dart';
 import '../l10n/app_localizations.dart';
+import 'control_catalog.dart';
 
 /// The kind of UI editor a setting uses.
 enum SettingKind { toggle, slider, choice, color, globalColor, decimalRange }
@@ -183,6 +184,8 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingBackgroundOpacity;
     case 'textColor':
       return l10n.settingTextColor;
+    case 'textOpacity':
+      return l10n.settingTextOpacity;
     case 'varioColorMinus10':
       return l10n.settingVarioColorMinus10;
     case 'varioColorMinus7':
@@ -635,7 +638,25 @@ const List<ControlSetting> _commonSettings = [
     label: 'Text color',
     defaultValue: 0, // 0 == automatic (theme onSurface)
   ),
+  // Fades the readout itself, independently of `backgroundOpacity`. Only
+  // offered for data controls, whose face is text; see [_isDataControl].
+  ControlSetting.slider(
+    key: 'textOpacity',
+    label: 'Text opacity',
+    defaultValue: 100.0,
+    min: 0.0,
+    max: 100.0,
+    divisions: 100,
+    unit: '%',
+  ),
 ];
+
+/// Whether [typeId] renders a data readout (title / value / unit) rather than
+/// graphics. Data controls fade their surface with `backgroundOpacity` and
+/// their readout with `textOpacity`, so they get neither the whole-control
+/// opacity slider nor anything that would dim the two independently-set layers.
+bool _isDataControl(String typeId) =>
+    ControlCatalog.byId(typeId)?.kind == ControlKind.data;
 
 ControlSetting _unitSetting(UnitDimension dimension) {
   final options = <Object, String>{
@@ -1526,9 +1547,15 @@ String defaultMapTileSourceId() => defaultMapSourceIdForLocale();
 List<ControlSetting> settingsSchemaFor(String typeId) {
   final hidesTitle = _controlsWithoutTitle.contains(typeId);
   final dimension = _unitDimensions[typeId];
+  final isDataControl = _isDataControl(typeId);
   return [
     for (final setting in _commonSettings)
-      if (!(hidesTitle && setting.key == 'showTitle')) setting,
+      if (!(hidesTitle && setting.key == 'showTitle') &&
+          // Data controls fade text and background separately instead of
+          // fading the whole control.
+          (setting.key != 'textOpacity' || isDataControl) &&
+          (setting.key != 'controlOpacity' || !isDataControl))
+        setting,
     for (final setting in (_typeSettings[typeId] ?? const []))
       // The map source default depends on the active language, so it is
       // resolved here instead of being baked statically into the schema.

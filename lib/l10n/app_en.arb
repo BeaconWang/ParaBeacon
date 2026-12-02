@@ -1201,6 +1201,7 @@
   "settingVerticalGraphStep": "Vertical step",
   "settingVerticalGraphDotSize": "Dot size",
   "settingTextColor": "Text color",
+  "settingTextOpacity": "Text opacity",
   "settingScaleMax": "Scale (max)",
   "settingVarioColorMinus10": "Color at −10 m/s",
   "settingVarioColorMinus7": "Color at −7 m/s",

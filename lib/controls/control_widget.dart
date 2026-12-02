@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/unit_settings.dart';
 import '../data/display_settings.dart';
 import 'climb_avg_control.dart';
+import 'control_catalog.dart';
 import 'takeoff_waypoint_control.dart';
 import 'landing_waypoint_control.dart';
 import '../l10n/app_localizations.dart';
@@ -188,12 +189,31 @@ class ControlWidget extends StatelessWidget {
     // entire control (background + border + face contents) together via a
     // single Opacity layer. The delete button stays outside this wrapper so
     // a user who fully hid a widget can still recover it in edit mode.
-    final userControlOpacity =
-        (control.doubleSetting('controlOpacity', fallback: 100.0) / 100.0)
-            .clamp(0.0, 1.0);
+    //
+    // Data controls fade their readout with `textOpacity` and their surface
+    // with `backgroundOpacity` instead, so the whole-control slider is gone
+    // from their settings; values left in layouts saved before that change are
+    // ignored rather than silently dimming the control.
+    final userControlOpacity = control.type.kind == ControlKind.data
+        ? 1.0
+        : (control.doubleSetting('controlOpacity', fallback: 100.0) / 100.0)
+              .clamp(0.0, 1.0);
     final effectiveControlOpacity = isEditMode
         ? userControlOpacity.clamp(editModeMinOpacity, 1.0)
         : userControlOpacity;
+
+    // Text (face) opacity, adjustable separately from the background: the
+    // readout inside the padding is faded on its own while the surface behind
+    // it keeps whatever `backgroundOpacity` asks for. Edit mode floors it like
+    // the other opacity settings so a faded-out readout can still be selected.
+    final userTextOpacity =
+        (control.doubleSetting('textOpacity', fallback: 100.0) / 100.0).clamp(
+          0.0,
+          1.0,
+        );
+    final effectiveTextOpacity = isEditMode
+        ? userTextOpacity.clamp(editModeMinOpacity, 1.0)
+        : userTextOpacity;
 
     // User-picked text color, stored as ARGB int; 0 == "automatic" (fall
     // back to the theme's on-surface color). We route this through a nested
@@ -232,8 +252,10 @@ class ControlWidget extends StatelessWidget {
                 child: Theme(
                   data: faceThemeData,
                   child: Builder(
-                    builder: (context) =>
-                        _buildFace(context, faceThemeData, innerRadius),
+                    builder: (context) => Opacity(
+                      opacity: effectiveTextOpacity.toDouble(),
+                      child: _buildFace(context, faceThemeData, innerRadius),
+                    ),
                   ),
                 ),
               ),

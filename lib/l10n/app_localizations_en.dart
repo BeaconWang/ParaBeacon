@@ -3315,6 +3315,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingTextColor => 'Text color';
 
   @override
+  String get settingTextOpacity => 'Text opacity';
+
+  @override
   String get settingScaleMax => 'Scale (max)';
 
   @override

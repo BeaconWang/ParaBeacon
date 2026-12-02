@@ -31,6 +31,7 @@ import 'controls/unit_settings_sheet.dart';
 import 'controls/dash_page.dart';
 import 'controls/placed_control.dart';
 import 'controls/vario_sound_settings_sheet.dart';
+import 'controls/view_mode_control.dart';
 import 'controls/altitude_announcement_settings_sheet.dart';
 import 'controls/other_settings_sheet.dart';
 import 'controls/landing_points_sheet.dart';
@@ -2616,21 +2617,18 @@ class _DashGridPageState extends State<DashGridPage> {
                   // layer above).
                   ? _verticalGraphPointerLayer(control, child)
                   // Default state: the widget is locked and fully static —
-                  // acts as a drawable readout only. IgnorePointer swallows
-                  // every internal pointer event so nothing inside the control
-                  // reacts to taps or drags. A long-press on the widget flips
-                  // it into the unlocked ("controlled") state.
-                  : GestureDetector(
-                      // Translucent so vertical drags starting on a locked
-                      // control still reach the fullscreen background gesture
-                      // layer that opens the top menu.
-                      behavior: HitTestBehavior.translucent,
-                      onLongPress: () {
+                  // acts as a drawable readout only. Data readouts take no
+                  // pointer events at all, so touches fall through to whatever
+                  // is drawn beneath them; widget controls keep the long-press
+                  // that flips them into the unlocked ("controlled") state.
+                  : ViewModeControl(
+                      control: control,
+                      onUnlock: () {
                         setState(() {
                           _activeControlId = control.instanceId;
                         });
                       },
-                      child: IgnorePointer(child: child),
+                      child: child,
                     )),
       );
     }).toList();

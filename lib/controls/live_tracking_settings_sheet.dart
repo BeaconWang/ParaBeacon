@@ -35,6 +35,7 @@ class _LiveTrackingSettingsSheetState
   bool _xcontestEnabled = LiveTrackingSettings.instance.xcontestEnabled;
   bool _parabeaconEnabled = LiveTrackingSettings.instance.parabeaconEnabled;
   bool _claimContest = LiveTrackingSettings.instance.claimContest;
+  bool _autoUploadFlights = LiveTrackingSettings.instance.autoUploadFlights;
   bool _showPublic = LiveTrackingSettings.instance.showPublic;
   bool _flightPublic = LiveTrackingSettings.instance.flightPublic;
   bool _shareLocationPublicly =
@@ -70,6 +71,7 @@ class _LiveTrackingSettingsSheetState
         _xcontestEnabled = settings.xcontestEnabled;
         _parabeaconEnabled = settings.parabeaconEnabled;
         _claimContest = settings.claimContest;
+        _autoUploadFlights = settings.autoUploadFlights;
         _showPublic = settings.showPublic;
         _flightPublic = settings.flightPublic;
         _shareLocationPublicly = settings.shareLocationPublicly;
@@ -126,6 +128,7 @@ class _LiveTrackingSettingsSheetState
       xcontestEnabled: _xcontestEnabled,
       parabeaconEnabled: _parabeaconEnabled,
       claimContest: _claimContest,
+      autoUploadFlights: _autoUploadFlights,
       showPublic: _showPublic,
       flightPublic: _flightPublic,
       shareLocationPublicly: _shareLocationPublicly,
@@ -411,6 +414,33 @@ class _LiveTrackingSettingsSheetState
                                   : (value) {
                                       setState(() => _xcontestEnabled = value);
                                       settings.setXContestEnabled(value);
+                                    },
+                            ),
+                            const Divider(height: 1),
+                            SwitchListTile(
+                              secondary: const Icon(Icons.upload_file_outlined),
+                              title: Text(l10n.liveTrackingXContestAutoUpload),
+                              subtitle: Text(
+                                !signedIn
+                                    ? l10n.liveTrackingXContestSignInRequired
+                                    : !_xcontestEnabled
+                                    ? l10n.liveTrackingXContestSyncSubtitle
+                                    : !auth.canUploadTracklogs
+                                    ? l10n.liveTrackingXContestUploadNeedsRelogin
+                                    : l10n.liveTrackingXContestAutoUploadSubtitle,
+                              ),
+                              value: _autoUploadFlights,
+                              onChanged:
+                                  _loading ||
+                                      !signedIn ||
+                                      !_xcontestEnabled ||
+                                      !auth.canUploadTracklogs
+                                  ? null
+                                  : (value) {
+                                      setState(
+                                        () => _autoUploadFlights = value,
+                                      );
+                                      settings.setAutoUploadFlights(value);
                                     },
                             ),
                             const Divider(height: 1),

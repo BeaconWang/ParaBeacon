@@ -163,6 +163,9 @@ class XContestLiveTrackingService extends ChangeNotifier {
   int _bindingEpoch = 0;
   Uri? _socketUri;
   http.Client? _httpClient;
+  DateTime? _sessionFlightStartTime;
+  DateTime? _lastLiveClaimStartTime;
+  bool _lastLiveClaimPublic = false;
 
   LiveTrackingConnectionState get state => _state;
   String? get lastErrorCode => _lastErrorCode;
@@ -172,6 +175,21 @@ class XContestLiveTrackingService extends ChangeNotifier {
   bool get isFlightSessionStarted => _starting || _client != null || _ending;
 
   bool get isConfigured => _configured;
+
+  /// Returns the visibility of a live claim matching [flightStart], or null if
+  /// the live session did not confirm a contest claim for that flight.
+  bool? liveClaimVisibilityFor(DateTime flightStart) {
+    final claimedStart = _lastLiveClaimStartTime;
+    if (claimedStart == null) {
+      return null;
+    }
+    if (claimedStart.difference(flightStart.toUtc()).inMilliseconds.abs() >
+        const Duration(seconds: 45).inMilliseconds) {
+      return null;
+    }
+    return _lastLiveClaimPublic;
+  }
+
   // `inflight` is a view into the front of `queue` (points stay queued until
   // acked), so the queue length alone is the true pending count.
   int get pendingPointCount => _client?.queue.length ?? 0;
@@ -301,6 +319,7 @@ class XContestLiveTrackingService extends ChangeNotifier {
     if (token == null || token.isEmpty || pilotId == null || pilotId.isEmpty) {
       throw const FormatException('xcontest_auth_missing');
     }
+    final flightStartedAt = (_flightState?.startedAt ?? fix.time).toUtc();
 
     // A mock feed is normally declared as a simulation; the debug-only
     // "report simulated as real" toggle suppresses that flag.
@@ -374,6 +393,7 @@ class XContestLiveTrackingService extends ChangeNotifier {
       _sessionId = declaration.flightId.isEmpty
           ? uri.toString()
           : declaration.flightId;
+      _sessionFlightStartTime = flightStartedAt;
 
       _log('socket open: ${uri.host}');
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -691,7 +711,17 @@ class XContestLiveTrackingService extends ChangeNotifier {
     _reconnectTimer = null;
     _gpsWaitTimer?.cancel();
     _gpsWaitTimer = null;
-    final ack = _client?.landingAck;
+    final client = _client;
+    final ack = client?.landingAck;
+    if (ack != null &&
+        ack.xcFlightId > 0 &&
+        client?.claimContest == true &&
+        _sessionFlightStartTime != null) {
+      _lastLiveClaimStartTime = _sessionFlightStartTime;
+      _lastLiveClaimPublic = client!.flightPublic;
+      _notify();
+    }
+    _sessionFlightStartTime = null;
     _log(
       ack != null
           ? 'landed: ack xcFlightId=${ack.xcFlightId}'

@@ -86,7 +86,7 @@ class FlightLibraryIO {
   /// Builds a maximally compressed one-flight `.flight.zip` package.
   List<int> buildFlightPackage(FlightTrack track) {
     final archive = Archive();
-    _addJson(archive, 'flight.json', track.toJson());
+    _addJson(archive, 'flight.json', track.toJson(includeLocalState: false));
     return ZipEncoder().encode(
           archive,
           level: Deflate.BEST_COMPRESSION,
@@ -112,7 +112,7 @@ class FlightLibraryIO {
 
     for (final t in tracks) {
       final id = flightId(t);
-      _addJson(archive, 'flights/$id.json', t.toJson());
+      _addJson(archive, 'flights/$id.json', t.toJson(includeLocalState: false));
     }
 
     final encoded = ZipEncoder().encode(archive);

@@ -884,6 +884,68 @@ class AppLocalizationsZh extends AppLocalizations {
       '实时追踪开始后，当前飞行的竞赛认领状态将锁定；可为下一次飞行更改。';
 
   @override
+  String get liveTrackingXContestAutoUpload => '自动认领到 XContest';
+
+  @override
+  String get liveTrackingXContestAutoUploadSubtitle =>
+      '落地并稳定 60 秒后，以私有状态上传 IGC。待上传记录会在应用恢复联网或回到前台时自动重试。';
+
+  @override
+  String get liveTrackingXContestUploadNeedsRelogin =>
+      '请先退出并重新登录 XContest，以启用此设备的飞行上传。';
+
+  @override
+  String get xcontestUploadStatusNotUploaded => '未上传';
+
+  @override
+  String get xcontestUploadStatusUploading => '上传中';
+
+  @override
+  String get xcontestUploadStatusPrivate => '已上传（私有）';
+
+  @override
+  String get xcontestUploadStatusPublic => '已上传（公开）';
+
+  @override
+  String get xcontestUploadStatusFailed => '上传失败';
+
+  @override
+  String get xcontestUploadButton => '上传到 XContest';
+
+  @override
+  String get xcontestUploadTitle => '上传飞行到 XContest';
+
+  @override
+  String get xcontestUploadSignInRequired => '请先登录 XContest，再上传飞行记录。';
+
+  @override
+  String get xcontestUploadNeedsRelogin => '请退出并重新登录 XContest，以安全授权飞行记录上传。';
+
+  @override
+  String get xcontestUpload14DayWarning => '已超过 XContest 14 天有效认领期限，可能无法计入积分。';
+
+  @override
+  String get xcontestUploadGlider => '滑翔伞型号';
+
+  @override
+  String get xcontestUploadPublic => '公开此飞行';
+
+  @override
+  String get xcontestUploadPrivateByDefault => '默认关闭；飞行记录将以私有状态上传。';
+
+  @override
+  String get xcontestUploadComment => '备注（可选）';
+
+  @override
+  String get xcontestUploadSuccessPrivate => '飞行记录已以私有状态上传到 XContest。';
+
+  @override
+  String get xcontestUploadSuccessPublic => '飞行记录已公开上传到 XContest。';
+
+  @override
+  String get xcontestUploadFailed => 'XContest 上传失败，飞行记录仍保存在本设备。';
+
+  @override
   String get liveTrackingShowPublic => '显示公开追踪';
 
   @override

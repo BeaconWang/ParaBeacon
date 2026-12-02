@@ -14,6 +14,7 @@ class LiveTrackingSettings extends ChangeNotifier {
   static const _kDestinationMigrationComplete =
       'Livetrack.DestinationMigrationComplete';
   static const _kClaimContest = 'Livetrack.ClaimContest';
+  static const _kAutoUploadFlights = 'Livetrack.AutoUploadFlights';
   static const _kShowPublic = 'Livetrack.ShowPublic';
   static const _kFlightPublic = 'Livetrack.FlightPublic';
   static const _kShareLocationPublicly = 'ParaBeacon.ShareLocationPublicly';
@@ -26,6 +27,7 @@ class LiveTrackingSettings extends ChangeNotifier {
   bool _parabeaconEnabled = false;
   bool _destinationSelectionMade = false;
   bool _claimContest = true;
+  bool _autoUploadFlights = false;
   bool _showPublic = true;
   bool _flightPublic = true;
   bool _shareLocationPublicly = false;
@@ -39,6 +41,7 @@ class LiveTrackingSettings extends ChangeNotifier {
   bool get parabeaconEnabled => _parabeaconEnabled;
   bool get hasExplicitDestinationSelection => _destinationSelectionMade;
   bool get claimContest => _claimContest;
+  bool get autoUploadFlights => _autoUploadFlights;
   bool get showPublic => _showPublic;
   bool get flightPublic => _flightPublic;
   bool get shareLocationPublicly => _shareLocationPublicly;
@@ -86,6 +89,8 @@ class LiveTrackingSettings extends ChangeNotifier {
         await preferences.remove(_kLegacyEnabled);
       }
       _claimContest = preferences.getBool(_kClaimContest) ?? _claimContest;
+      _autoUploadFlights =
+          preferences.getBool(_kAutoUploadFlights) ?? _autoUploadFlights;
       _showPublic = preferences.getBool(_kShowPublic) ?? _showPublic;
       _flightPublic = preferences.getBool(_kFlightPublic) ?? _flightPublic;
       _shareLocationPublicly =
@@ -110,6 +115,7 @@ class LiveTrackingSettings extends ChangeNotifier {
     required bool xcontestEnabled,
     required bool parabeaconEnabled,
     required bool claimContest,
+    bool? autoUploadFlights,
     required bool showPublic,
     required bool flightPublic,
     required bool shareLocationPublicly,
@@ -139,6 +145,7 @@ class LiveTrackingSettings extends ChangeNotifier {
       await preferences.setBool(_kDestinationSelectionMade, true);
       await preferences.setBool(_kDestinationMigrationComplete, true);
       await preferences.setBool(_kClaimContest, _claimContest);
+      await preferences.setBool(_kAutoUploadFlights, _autoUploadFlights);
       await preferences.setBool(_kShowPublic, _showPublic);
       await preferences.setBool(_kFlightPublic, _flightPublic);
       await preferences.setBool(
@@ -191,6 +198,19 @@ class LiveTrackingSettings extends ChangeNotifier {
       await preferences.setBool(_kParaBeaconEnabled, _parabeaconEnabled);
       await preferences.setBool(_kDestinationSelectionMade, true);
       await preferences.setBool(_kDestinationMigrationComplete, true);
+    } catch (_) {
+      // In-memory value still applies; persistence can retry later.
+    }
+  }
+
+  /// Immediately applies and persists automatic XContest IGC uploads.
+  Future<void> setAutoUploadFlights(bool value) async {
+    if (_autoUploadFlights == value) return;
+    _autoUploadFlights = value;
+    notifyListeners();
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_kAutoUploadFlights, value);
     } catch (_) {
       // In-memory value still applies; persistence can retry later.
     }

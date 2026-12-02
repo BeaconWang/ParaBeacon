@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../data/aircraft_settings.dart';
 import '../data/flight_aircraft_editor.dart';
 import '../data/flight_derived_stats.dart';
 import '../data/flight_details_settings.dart';
@@ -15,6 +16,8 @@ import '../data/flight_report_service.dart';
 import '../data/flight_share_card_service.dart';
 import '../data/geo_name_settings.dart';
 import '../data/igc_import_service.dart';
+import '../data/xcontest_auth_service.dart';
+import '../data/xcontest_flight_upload_service.dart';
 import '../data/reverse_geocoder_service.dart';
 import '../l10n/aircraft_l10n.dart';
 import '../l10n/app_localizations.dart';
@@ -199,6 +202,8 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   @override
   void dispose() {
     _recorder.removeListener(_onChanged);
+    XContestAuthService.instance.removeListener(_onChanged);
+    XContestFlightUploadService.instance.removeListener(_onChanged);
     super.dispose();
   }
 
@@ -472,7 +477,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 color: theme.colorScheme.onPrimaryContainer,
               ),
             ),
-      isThreeLine: route.isNotEmpty,
+      isThreeLine: true,
       titleAlignment: ListTileTitleAlignment.center,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,12 +524,41 @@ class _FlightsSheetState extends State<_FlightsSheet> {
             ),
         ],
       ),
-      subtitle: Text(
-        l10n.flightsListSubtitle(
-          _fmtDuration(track.duration),
-          (track.distanceM / 1000).toStringAsFixed(2),
-          track.pointCount,
-        ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l10n.flightsListSubtitle(
+              _fmtDuration(track.duration),
+              (track.distanceM / 1000).toStringAsFixed(2),
+              track.pointCount,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Icon(
+                _xcontestStatusIcon(track.xcontestUploadStatus),
+                size: 14,
+                color: _xcontestStatusColor(theme, track.xcontestUploadStatus),
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: _xcontestStatusColor(
+                      theme,
+                      track.xcontestUploadStatus,
+                    ),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       trailing: _selectionMode
           ? null
@@ -559,6 +593,41 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       onLongPress: () => _enterSelectionModeWith(track),
     );
   }
+
+  String _xcontestStatusLabel(
+    AppLocalizations l10n,
+    XContestFlightUploadStatus status,
+  ) => switch (status) {
+    XContestFlightUploadStatus.notUploaded =>
+      l10n.xcontestUploadStatusNotUploaded,
+    XContestFlightUploadStatus.uploading => l10n.xcontestUploadStatusUploading,
+    XContestFlightUploadStatus.uploadedPrivate =>
+      l10n.xcontestUploadStatusPrivate,
+    XContestFlightUploadStatus.uploadedPublic =>
+      l10n.xcontestUploadStatusPublic,
+    XContestFlightUploadStatus.failed => l10n.xcontestUploadStatusFailed,
+  };
+
+  IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>
+      switch (status) {
+        XContestFlightUploadStatus.notUploaded => Icons.cloud_upload_outlined,
+        XContestFlightUploadStatus.uploading => Icons.sync,
+        XContestFlightUploadStatus.uploadedPrivate => Icons.cloud_done_outlined,
+        XContestFlightUploadStatus.uploadedPublic => Icons.public,
+        XContestFlightUploadStatus.failed => Icons.error_outline,
+      };
+
+  Color _xcontestStatusColor(
+    ThemeData theme,
+    XContestFlightUploadStatus status,
+  ) => switch (status) {
+    XContestFlightUploadStatus.notUploaded =>
+      theme.colorScheme.onSurfaceVariant,
+    XContestFlightUploadStatus.uploading => theme.colorScheme.primary,
+    XContestFlightUploadStatus.uploadedPrivate => theme.colorScheme.primary,
+    XContestFlightUploadStatus.uploadedPublic => theme.colorScheme.primary,
+    XContestFlightUploadStatus.failed => theme.colorScheme.error,
+  };
 
   void _replay(FlightTrack track) {
     showFlightReplaySheet(context, track);
@@ -789,6 +858,143 @@ class _FlightsSheetState extends State<_FlightsSheet> {
           : service.shareIgc(track),
       'IGC',
     );
+  }
+
+  Future<void> _uploadToXContest(
+    FlightTrack track, {
+    VoidCallback? refreshDetail,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final auth = XContestAuthService.instance;
+    if (!auth.isSignedIn) {
+      _snack(l10n.xcontestUploadSignInRequired);
+      return;
+    }
+    if (!auth.canUploadTracklogs) {
+      _snack(l10n.xcontestUploadNeedsRelogin);
+      return;
+    }
+    if (track.xcontestUploadStatus == XContestFlightUploadStatus.uploading ||
+        track.xcontestUploadStatus ==
+            XContestFlightUploadStatus.uploadedPrivate ||
+        track.xcontestUploadStatus ==
+            XContestFlightUploadStatus.uploadedPublic) {
+      return;
+    }
+
+    final gliderController = TextEditingController(
+      text: track.aircraftLabel ?? AircraftSettings.instance.displayName,
+    );
+    final commentController = TextEditingController();
+    var isPublic = false;
+    try {
+      final expired =
+          DateTime.now().toUtc().difference(track.startTime.toUtc()) >
+          const Duration(days: 14);
+      final options = await showDialog<Map<String, Object?>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Text(l10n.xcontestUploadTitle),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (expired) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          dialogContext,
+                        ).colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        l10n.xcontestUpload14DayWarning,
+                        style: TextStyle(
+                          color: Theme.of(
+                            dialogContext,
+                          ).colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  TextField(
+                    controller: gliderController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: l10n.xcontestUploadGlider,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.xcontestUploadPublic),
+                    subtitle: Text(l10n.xcontestUploadPrivateByDefault),
+                    value: isPublic,
+                    onChanged: (value) =>
+                        setDialogState(() => isPublic = value ?? false),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: commentController,
+                    maxLines: 3,
+                    maxLength: 500,
+                    decoration: InputDecoration(
+                      labelText: l10n.xcontestUploadComment,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton.icon(
+                onPressed: gliderController.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(dialogContext).pop({
+                        'glider': gliderController.text.trim(),
+                        'public': isPublic,
+                        'comment': commentController.text.trim(),
+                      }),
+                icon: const Icon(Icons.cloud_upload_outlined),
+                label: Text(l10n.xcontestUploadButton),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (options == null || !mounted) return;
+      final isPublicFlight = options['public'] == true;
+      final upload = XContestFlightUploadService.instance.uploadManually(
+        track,
+        gliderName: options['glider'] as String,
+        isPublic: isPublicFlight,
+        comment: options['comment'] as String,
+      );
+      refreshDetail?.call();
+      final success = await upload;
+      if (!mounted) return;
+      refreshDetail?.call();
+      _snack(
+        success
+            ? isPublicFlight
+                  ? l10n.xcontestUploadSuccessPublic
+                  : l10n.xcontestUploadSuccessPrivate
+            : l10n.xcontestUploadFailed,
+      );
+    } finally {
+      gliderController.dispose();
+      commentController.dispose();
+    }
   }
 
   Future<void> _exportPdf(FlightTrack track) async {
@@ -1697,6 +1903,27 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                           ),
                           const SizedBox(height: 8),
                           _sectionLabel(theme, l10n.flightDetailExport),
+                          Row(
+                            children: [
+                              Icon(
+                                _xcontestStatusIcon(track.xcontestUploadStatus),
+                                size: 16,
+                                color: _xcontestStatusColor(
+                                  theme,
+                                  track.xcontestUploadStatus,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _xcontestStatusLabel(
+                                  l10n,
+                                  track.xcontestUploadStatus,
+                                ),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,
                             runSpacing: 4,
@@ -1714,6 +1941,33 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                                 ),
                                 label: const Text('IGC'),
                               ),
+                              if (XContestAuthService.instance.isSignedIn &&
+                                  track.samples.any(
+                                    (sample) => sample.data.hasFix,
+                                  ))
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      track.xcontestUploadStatus ==
+                                              XContestFlightUploadStatus
+                                                  .uploading ||
+                                          track.xcontestUploadStatus ==
+                                              XContestFlightUploadStatus
+                                                  .uploadedPrivate ||
+                                          track.xcontestUploadStatus ==
+                                              XContestFlightUploadStatus
+                                                  .uploadedPublic
+                                      ? null
+                                      : () => _uploadToXContest(
+                                          track,
+                                          refreshDetail: () =>
+                                              setDialogState(() {}),
+                                        ),
+                                  icon: const Icon(
+                                    Icons.cloud_upload_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(l10n.xcontestUploadButton),
+                                ),
                               OutlinedButton.icon(
                                 onPressed: () => _exportPdf(track),
                                 icon: const Icon(

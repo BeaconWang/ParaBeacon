@@ -44,6 +44,7 @@ import 'data/gps_flight_data_bridge.dart';
 import 'data/landing_point_store.dart';
 import 'data/competition/competition_task_store.dart';
 import 'data/xcontest_live_tracking_service.dart';
+import 'data/xcontest_flight_upload_service.dart';
 import 'data/live_tracking_settings.dart';
 import 'data/offline_tiles_service.dart';
 import 'data/raw_flight_data_source.dart';
@@ -951,6 +952,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     SessionMetricsService.instance.onLifecycleStateChanged(state);
     _gpsBridge.onAppLifecycleStateChanged(state);
     if (state == AppLifecycleState.resumed) {
+      XContestFlightUploadService.instance.onAppResumed();
       _maintainChatPresence();
       if (_androidPermissionRationaleVisible) {
         // Battery use is not auto-detected on resume; only location refreshes.

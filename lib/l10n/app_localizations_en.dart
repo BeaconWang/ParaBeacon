@@ -940,6 +940,76 @@ class AppLocalizationsEn extends AppLocalizations {
       'Contest claiming is locked after live tracking starts. You can change it for the next flight.';
 
   @override
+  String get liveTrackingXContestAutoUpload =>
+      'Claim to XContest automatically';
+
+  @override
+  String get liveTrackingXContestAutoUploadSubtitle =>
+      'After landing, wait 60 seconds then upload the IGC privately. Pending uploads retry when the app returns online or to the foreground.';
+
+  @override
+  String get liveTrackingXContestUploadNeedsRelogin =>
+      'Sign out and sign in again to enable uploads from this device.';
+
+  @override
+  String get xcontestUploadStatusNotUploaded => 'Not uploaded';
+
+  @override
+  String get xcontestUploadStatusUploading => 'Uploading';
+
+  @override
+  String get xcontestUploadStatusPrivate => 'Uploaded (Private)';
+
+  @override
+  String get xcontestUploadStatusPublic => 'Uploaded (Public)';
+
+  @override
+  String get xcontestUploadStatusFailed => 'Upload failed';
+
+  @override
+  String get xcontestUploadButton => 'Upload to XContest';
+
+  @override
+  String get xcontestUploadTitle => 'Upload flight to XContest';
+
+  @override
+  String get xcontestUploadSignInRequired =>
+      'Sign in to XContest before uploading a flight.';
+
+  @override
+  String get xcontestUploadNeedsRelogin =>
+      'Sign out and sign in to XContest again to securely authorize flight uploads.';
+
+  @override
+  String get xcontestUpload14DayWarning =>
+      'Exceeds the XContest 14-day valid claim period and may not count toward points.';
+
+  @override
+  String get xcontestUploadGlider => 'Glider model';
+
+  @override
+  String get xcontestUploadPublic => 'Make this flight public';
+
+  @override
+  String get xcontestUploadPrivateByDefault =>
+      'Off by default; the flight will be uploaded privately.';
+
+  @override
+  String get xcontestUploadComment => 'Comment (optional)';
+
+  @override
+  String get xcontestUploadSuccessPrivate =>
+      'Flight uploaded to XContest as private.';
+
+  @override
+  String get xcontestUploadSuccessPublic =>
+      'Flight uploaded to XContest as public.';
+
+  @override
+  String get xcontestUploadFailed =>
+      'XContest upload failed. The flight remains saved on this device.';
+
+  @override
   String get liveTrackingShowPublic => 'Show public tracking';
 
   @override

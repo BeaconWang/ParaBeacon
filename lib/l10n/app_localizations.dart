@@ -1790,6 +1790,126 @@ abstract class AppLocalizations {
   /// **'Contest claiming is locked after live tracking starts. You can change it for the next flight.'**
   String get liveTrackingClaimContestLockedSubtitle;
 
+  /// No description provided for @liveTrackingXContestAutoUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim to XContest automatically'**
+  String get liveTrackingXContestAutoUpload;
+
+  /// No description provided for @liveTrackingXContestAutoUploadSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'After landing, wait 60 seconds then upload the IGC privately. Pending uploads retry when the app returns online or to the foreground.'**
+  String get liveTrackingXContestAutoUploadSubtitle;
+
+  /// No description provided for @liveTrackingXContestUploadNeedsRelogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out and sign in again to enable uploads from this device.'**
+  String get liveTrackingXContestUploadNeedsRelogin;
+
+  /// No description provided for @xcontestUploadStatusNotUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not uploaded'**
+  String get xcontestUploadStatusNotUploaded;
+
+  /// No description provided for @xcontestUploadStatusUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading'**
+  String get xcontestUploadStatusUploading;
+
+  /// No description provided for @xcontestUploadStatusPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded (Private)'**
+  String get xcontestUploadStatusPrivate;
+
+  /// No description provided for @xcontestUploadStatusPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded (Public)'**
+  String get xcontestUploadStatusPublic;
+
+  /// No description provided for @xcontestUploadStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload failed'**
+  String get xcontestUploadStatusFailed;
+
+  /// No description provided for @xcontestUploadButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to XContest'**
+  String get xcontestUploadButton;
+
+  /// No description provided for @xcontestUploadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload flight to XContest'**
+  String get xcontestUploadTitle;
+
+  /// No description provided for @xcontestUploadSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to XContest before uploading a flight.'**
+  String get xcontestUploadSignInRequired;
+
+  /// No description provided for @xcontestUploadNeedsRelogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out and sign in to XContest again to securely authorize flight uploads.'**
+  String get xcontestUploadNeedsRelogin;
+
+  /// No description provided for @xcontestUpload14DayWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Exceeds the XContest 14-day valid claim period and may not count toward points.'**
+  String get xcontestUpload14DayWarning;
+
+  /// No description provided for @xcontestUploadGlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Glider model'**
+  String get xcontestUploadGlider;
+
+  /// No description provided for @xcontestUploadPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Make this flight public'**
+  String get xcontestUploadPublic;
+
+  /// No description provided for @xcontestUploadPrivateByDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default; the flight will be uploaded privately.'**
+  String get xcontestUploadPrivateByDefault;
+
+  /// No description provided for @xcontestUploadComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment (optional)'**
+  String get xcontestUploadComment;
+
+  /// No description provided for @xcontestUploadSuccessPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight uploaded to XContest as private.'**
+  String get xcontestUploadSuccessPrivate;
+
+  /// No description provided for @xcontestUploadSuccessPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight uploaded to XContest as public.'**
+  String get xcontestUploadSuccessPublic;
+
+  /// No description provided for @xcontestUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest upload failed. The flight remains saved on this device.'**
+  String get xcontestUploadFailed;
+
   /// No description provided for @liveTrackingShowPublic.
   ///
   /// In en, this message translates to:

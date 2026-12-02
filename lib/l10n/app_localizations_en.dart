@@ -2493,6 +2493,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get controlVerticalSpeed => 'Vertical Speed';
 
   @override
+  String get controlVarioArcGauge => 'Arc Average Vario';
+
+  @override
+  String get controlVarioLinearGauge => 'Linear Vario Scale';
+
+  @override
   String get controlGroundSpeed => 'Ground Speed';
 
   @override

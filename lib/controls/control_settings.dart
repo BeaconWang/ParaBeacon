@@ -1499,6 +1499,8 @@ const Set<String> _controlsWithoutTitle = {
   'ground_speed_gauge',
   'vertical_speed_gauge',
   'altitude_gauge',
+  'vario_arc_gauge',
+  'vario_linear_gauge',
   'climb_avg',
   'takeoff_waypoint',
   'default_landing_waypoint',

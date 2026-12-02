@@ -4658,6 +4658,18 @@ abstract class AppLocalizations {
   /// **'Vertical Speed'**
   String get controlVerticalSpeed;
 
+  /// No description provided for @controlVarioArcGauge.
+  ///
+  /// In en, this message translates to:
+  /// **'Arc Average Vario'**
+  String get controlVarioArcGauge;
+
+  /// No description provided for @controlVarioLinearGauge.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear Vario Scale'**
+  String get controlVarioLinearGauge;
+
   /// No description provided for @controlGroundSpeed.
   ///
   /// In en, this message translates to:

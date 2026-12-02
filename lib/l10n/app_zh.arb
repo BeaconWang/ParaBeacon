@@ -831,6 +831,8 @@
   "controlThermalGain": "热气流爬升",
   "controlLastThermalGain": "上次热气流爬升",
   "controlVerticalSpeed": "升降速率",
+  "controlVarioArcGauge": "弧形平均升降表",
+  "controlVarioLinearGauge": "直线型气压升降指示表",
   "controlGroundSpeed": "地速",
   "controlGlide": "滑翔比",
   "controlHeading": "航向",

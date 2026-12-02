@@ -85,6 +85,10 @@ String? controlLabelForId(AppLocalizations l10n, String id) {
       return l10n.controlThermalGain;
     case 'vertical_speed':
       return l10n.controlVerticalSpeed;
+    case 'vario_arc_gauge':
+      return l10n.controlVarioArcGauge;
+    case 'vario_linear_gauge':
+      return l10n.controlVarioLinearGauge;
     case 'ground_speed':
       return l10n.controlGroundSpeed;
     case 'glide_ratio':
@@ -248,6 +252,22 @@ class ControlCatalog {
           kind: ControlKind.data,
           defaultCols: 3,
           defaultRows: 2,
+        ),
+        ControlType(
+          id: 'vario_arc_gauge',
+          label: 'Arc Average Vario',
+          icon: Icons.donut_large,
+          kind: ControlKind.data,
+          defaultCols: 7,
+          defaultRows: 7,
+        ),
+        ControlType(
+          id: 'vario_linear_gauge',
+          label: 'Linear Vario Scale',
+          icon: Icons.linear_scale,
+          kind: ControlKind.data,
+          defaultCols: 6,
+          defaultRows: 7,
         ),
         ControlType(
           id: 'glide_ratio',

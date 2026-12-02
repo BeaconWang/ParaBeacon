@@ -893,6 +893,8 @@
   "controlThermalGain": "Thermal Gain",
   "controlLastThermalGain": "Last Thermal Gain",
   "controlVerticalSpeed": "Vertical Speed",
+  "controlVarioArcGauge": "Arc Average Vario",
+  "controlVarioLinearGauge": "Linear Vario Scale",
   "controlGroundSpeed": "Ground Speed",
   "controlGlide": "Glide",
   "controlHeading": "Heading",

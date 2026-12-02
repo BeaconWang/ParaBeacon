@@ -308,6 +308,10 @@ class ControlWidget extends StatelessWidget {
         return const VerticalSpeedGaugeControl();
       case 'altitude_gauge':
         return const AltitudeGaugeControl();
+      case 'vario_arc_gauge':
+        return const VarioArcGaugeControl();
+      case 'vario_linear_gauge':
+        return const VarioLinearGaugeControl();
       case 'location':
         final fmt = control.setting('format');
         return LocationControl(

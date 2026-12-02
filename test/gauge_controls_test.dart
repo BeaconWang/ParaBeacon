@@ -5,44 +5,23 @@ import 'package:parabeacon/controls/control_catalog.dart';
 import 'package:parabeacon/controls/gauge_controls.dart';
 import 'package:parabeacon/controls/speed_gauge.dart';
 import 'package:parabeacon/controls/vario_gauge.dart';
-import 'package:parabeacon/data/debug_settings.dart';
 import 'package:parabeacon/data/flight_data.dart';
-import 'package:parabeacon/data/flight_data_provider.dart';
-import 'package:parabeacon/data/flight_data_transformer.dart';
-import 'package:parabeacon/data/raw_flight_data_source.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 
-/// Wraps [child] in a MaterialApp with localizations plus a live flight-data
-/// provider fed by a bluetooth-sensor source the test can push into.
-class _Harness {
-  _Harness() {
-    _source = BluetoothSensorFlightDataSource(
-      debugSettings: DebugSettings.instance,
-    );
-    _transformer = FlightDataTransformer(rawSource: _source);
-  }
+import 'support/flight_data_harness.dart';
 
-  late final BluetoothSensorFlightDataSource _source;
-  late final FlightDataTransformer _transformer;
-
-  void feed(FlightData data) => _source.ingestSnapshot(data);
-
-  Widget wrap(Widget child) => MaterialApp(
-    locale: const Locale('en'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    home: FlightDataProvider(
-      transformer: _transformer,
-      child: Scaffold(
-        body: Center(child: SizedBox(width: 120, height: 120, child: child)),
-      ),
-    ),
+/// Pumps [child] with a fixed flight-data snapshot inside a 120 px tile.
+Future<FlightDataHarness> _pumpControl(
+  WidgetTester tester,
+  FlightData snapshot,
+  Widget child,
+) async {
+  final harness = FlightDataHarness(snapshot);
+  addTearDown(harness.dispose);
+  await tester.pumpWidget(
+    harness.wrap(SizedBox(width: 120, height: 120, child: child)),
   );
-
-  void dispose() {
-    _transformer.dispose();
-    _source.dispose();
-  }
+  return harness;
 }
 
 void main() {
@@ -76,12 +55,11 @@ void main() {
   });
 
   testWidgets('ground speed gauge shows the live speed', (tester) async {
-    final harness = _Harness();
-    addTearDown(harness.dispose);
-
-    harness.feed(const FlightData(groundSpeed: 42, hasFix: true));
-    await tester.pumpWidget(harness.wrap(const GroundSpeedGaugeControl()));
-    await tester.pump();
+    await _pumpControl(
+      tester,
+      const FlightData(groundSpeed: 42, hasFix: true),
+      const GroundSpeedGaugeControl(),
+    );
 
     final gauge = tester.widget<SpeedGauge>(find.byType(SpeedGauge));
     expect(gauge.groundSpeed, 42);
@@ -92,38 +70,33 @@ void main() {
   testWidgets('ground speed gauge shows a dash without a GPS fix', (
     tester,
   ) async {
-    final harness = _Harness();
-    addTearDown(harness.dispose);
-
-    harness.feed(const FlightData(groundSpeed: 42, hasFix: false));
-    await tester.pumpWidget(harness.wrap(const GroundSpeedGaugeControl()));
-    await tester.pump();
+    await _pumpControl(
+      tester,
+      const FlightData(groundSpeed: 42, hasFix: false),
+      const GroundSpeedGaugeControl(),
+    );
 
     expect(tester.widget<SpeedGauge>(find.byType(SpeedGauge)).hasData, isFalse);
   });
 
   testWidgets('vertical speed gauge shows the live vario', (tester) async {
-    final harness = _Harness();
-    addTearDown(harness.dispose);
-
-    harness.feed(const FlightData(verticalSpeed: 3.5, hasFix: true));
-    await tester.pumpWidget(harness.wrap(const VerticalSpeedGaugeControl()));
-    await tester.pump(const Duration(seconds: 1));
+    await _pumpControl(
+      tester,
+      const FlightData(verticalSpeed: 3.5, hasFix: true),
+      const VerticalSpeedGaugeControl(),
+    );
 
     final gauge = tester.widget<VarioGauge>(find.byType(VarioGauge));
-    expect(gauge.verticalSpeed, closeTo(3.5, 0.1));
+    expect(gauge.verticalSpeed, 3.5);
     expect(gauge.label, 'VARIO');
   });
 
   testWidgets('altitude gauge shows the live altitude', (tester) async {
-    final harness = _Harness();
-    addTearDown(harness.dispose);
-
-    harness.feed(
+    await _pumpControl(
+      tester,
       const FlightData(altitude: 1234, hasFix: true, baroAltitude: 1240),
+      const AltitudeGaugeControl(),
     );
-    await tester.pumpWidget(harness.wrap(const AltitudeGaugeControl()));
-    await tester.pump();
 
     final gauge = tester.widget<AltitudeWheel>(find.byType(AltitudeWheel));
     expect(gauge.altitude, 1234);
@@ -134,12 +107,11 @@ void main() {
   testWidgets('altitude gauge needs a fix or a barometer reading', (
     tester,
   ) async {
-    final harness = _Harness();
-    addTearDown(harness.dispose);
-
-    harness.feed(const FlightData(altitude: 1234));
-    await tester.pumpWidget(harness.wrap(const AltitudeGaugeControl()));
-    await tester.pump();
+    await _pumpControl(
+      tester,
+      const FlightData(altitude: 1234),
+      const AltitudeGaugeControl(),
+    );
 
     expect(
       tester.widget<AltitudeWheel>(find.byType(AltitudeWheel)).hasData,

@@ -5,26 +5,27 @@ import '../l10n/app_localizations.dart';
 import 'altitude_wheel.dart';
 import 'speed_gauge.dart';
 import 'vario_gauge.dart';
+import 'vario_spectrum_gauges.dart';
 
-/// Lays a replay instrument out inside a dashboard tile.
+/// Lays a flight instrument out inside a dashboard tile.
 ///
 /// The instruments print a caption/readout row next to their dial, so their
 /// natural aspect ratio is wider and taller than the dial alone. Building at a
 /// fixed reference size and letting [FittedBox] scale the result keeps the
 /// instrument centred and free of overflow at any tile size.
 class _GaugeTile extends StatelessWidget {
-  const _GaugeTile({required this.builder});
+  const _GaugeTile({required this.builder, this.referenceSize = 96});
 
   final Widget Function(double size) builder;
 
+  /// Instrument size the face is laid out at before scaling to the tile.
+  final double referenceSize;
+
   @override
   Widget build(BuildContext context) {
-    return FittedBox(fit: BoxFit.contain, child: builder(_referenceSize));
+    return FittedBox(fit: BoxFit.contain, child: builder(referenceSize));
   }
 }
-
-/// Dial size the instruments are built at before being scaled to the tile.
-const double _referenceSize = 96;
 
 /// Ground speed as a car-style speedometer, reading the live flight data.
 ///
@@ -92,6 +93,44 @@ class AltitudeGaugeControl extends StatelessWidget {
         hasData: data.hasFix || data.baroAltitude != null,
         size: size,
       ),
+    );
+  }
+}
+
+/// Average vertical speed as an aviation-style round gauge, reading the live
+/// flight data.
+///
+/// A rainbow scale ring runs from -4 m/s to +4 m/s around a metal bezel; a
+/// long needle sweeps it, the travelled arc is painted with a climb or sink
+/// gradient, and the reading sits in the central window under an `AVG` caption.
+class VarioArcGaugeControl extends StatelessWidget {
+  const VarioArcGaugeControl({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final data = FlightDataProvider.of(context);
+    return _GaugeTile(
+      referenceSize: 280,
+      builder: (size) =>
+          VarioArcGauge(verticalSpeed: data.verticalSpeed, size: size),
+    );
+  }
+}
+
+/// Vertical speed as a straight spectrum scale, reading the live flight data.
+///
+/// The scale runs top (+4 m/s) to bottom (-4 m/s) with a colour-spectrum axis,
+/// a caliper-style cursor and a digital window that mirrors the reading.
+class VarioLinearGaugeControl extends StatelessWidget {
+  const VarioLinearGaugeControl({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final data = FlightDataProvider.of(context);
+    return _GaugeTile(
+      referenceSize: 320,
+      builder: (size) =>
+          VarioLinearGauge(verticalSpeed: data.verticalSpeed, width: size),
     );
   }
 }

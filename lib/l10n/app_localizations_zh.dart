@@ -2365,6 +2365,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get controlVerticalSpeed => '升降速率';
 
   @override
+  String get controlVarioArcGauge => '弧形平均升降表';
+
+  @override
+  String get controlVarioLinearGauge => '直线型气压升降指示表';
+
+  @override
   String get controlGroundSpeed => '地速';
 
   @override

@@ -5534,6 +5534,24 @@ abstract class AppLocalizations {
   /// **'Vario bar'**
   String get controlVario;
 
+  /// No description provided for @controlGroundSpeedGauge.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground Speed Gauge'**
+  String get controlGroundSpeedGauge;
+
+  /// No description provided for @controlVerticalSpeedGauge.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical Speed Gauge'**
+  String get controlVerticalSpeedGauge;
+
+  /// No description provided for @controlAltitudeGauge.
+  ///
+  /// In en, this message translates to:
+  /// **'Altitude Gauge'**
+  String get controlAltitudeGauge;
+
   /// No description provided for @controlDebugSensor.
   ///
   /// In en, this message translates to:

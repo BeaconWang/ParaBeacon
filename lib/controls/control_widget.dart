@@ -15,6 +15,7 @@ import 'status_line_control.dart';
 import 'data_monitor_control.dart';
 import 'debug_sensor_control.dart';
 import 'flight_button_control.dart';
+import 'gauge_controls.dart';
 import 'map_control.dart';
 import 'vario_control.dart';
 import 'vertical_graph_control.dart';
@@ -279,6 +280,12 @@ class ControlWidget extends StatelessWidget {
         );
       case 'vertical_speed':
         return VerticalSpeedControl(showTitle: showTitle);
+      case 'ground_speed_gauge':
+        return const GroundSpeedGaugeControl();
+      case 'vertical_speed_gauge':
+        return const VerticalSpeedGaugeControl();
+      case 'altitude_gauge':
+        return const AltitudeGaugeControl();
       case 'location':
         final fmt = control.setting('format');
         return LocationControl(

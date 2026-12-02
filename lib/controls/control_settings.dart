@@ -1475,6 +1475,9 @@ const Map<String, List<ControlSetting>> _decimalSettings = {
 /// settings sheet to avoid confusing the user.
 const Set<String> _controlsWithoutTitle = {
   'vario',
+  'ground_speed_gauge',
+  'vertical_speed_gauge',
+  'altitude_gauge',
   'climb_avg',
   'takeoff_waypoint',
   'default_landing_waypoint',

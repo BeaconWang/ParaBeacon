@@ -2960,6 +2960,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get controlVario => 'Vario bar';
 
   @override
+  String get controlGroundSpeedGauge => 'Ground Speed Gauge';
+
+  @override
+  String get controlVerticalSpeedGauge => 'Vertical Speed Gauge';
+
+  @override
+  String get controlAltitudeGauge => 'Altitude Gauge';
+
+  @override
   String get controlDebugSensor => 'Debug Sensor';
 
   @override

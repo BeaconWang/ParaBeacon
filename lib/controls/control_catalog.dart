@@ -127,6 +127,12 @@ String? controlLabelForId(AppLocalizations l10n, String id) {
       return l10n.controlVerticalGraph;
     case 'vario':
       return l10n.controlVario;
+    case 'ground_speed_gauge':
+      return l10n.controlGroundSpeedGauge;
+    case 'vertical_speed_gauge':
+      return l10n.controlVerticalSpeedGauge;
+    case 'altitude_gauge':
+      return l10n.controlAltitudeGauge;
     case 'debug_sensor':
       return l10n.controlDebugSensor;
     case 'data_monitor':
@@ -435,6 +441,31 @@ class ControlCatalog {
           kind: ControlKind.widget,
           defaultCols: 2,
           defaultRows: 5,
+        ),
+        // ── Instrument gauges (same data, replay-style dials) ─────────
+        ControlType(
+          id: 'ground_speed_gauge',
+          label: 'Ground Speed Gauge',
+          icon: Icons.speed,
+          kind: ControlKind.widget,
+          defaultCols: 4,
+          defaultRows: 4,
+        ),
+        ControlType(
+          id: 'vertical_speed_gauge',
+          label: 'Vertical Speed Gauge',
+          icon: Icons.swap_vert,
+          kind: ControlKind.widget,
+          defaultCols: 4,
+          defaultRows: 4,
+        ),
+        ControlType(
+          id: 'altitude_gauge',
+          label: 'Altitude Gauge',
+          icon: Icons.landscape,
+          kind: ControlKind.widget,
+          defaultCols: 4,
+          defaultRows: 4,
         ),
         ControlType(
           id: 'debug_sensor',

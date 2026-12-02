@@ -6260,6 +6260,12 @@ abstract class AppLocalizations {
   /// **'Text opacity'**
   String get settingTextOpacity;
 
+  /// No description provided for @settingReceiveTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive touch events'**
+  String get settingReceiveTouch;
+
   /// No description provided for @settingScaleMax.
   ///
   /// In en, this message translates to:

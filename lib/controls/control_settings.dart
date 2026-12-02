@@ -186,6 +186,8 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingTextColor;
     case 'textOpacity':
       return l10n.settingTextOpacity;
+    case 'receivesTouch':
+      return l10n.settingReceiveTouch;
     case 'varioColorMinus10':
       return l10n.settingVarioColorMinus10;
     case 'varioColorMinus7':
@@ -657,6 +659,32 @@ const List<ControlSetting> _commonSettings = [
 /// opacity slider nor anything that would dim the two independently-set layers.
 bool _isDataControl(String typeId) =>
     ControlCatalog.byId(typeId)?.kind == ControlKind.data;
+
+/// Controls whose face reacts to gestures itself: the map pans and zooms, the
+/// flight button starts/stops a flight, the task controls pick a task, the
+/// debug sensor drives overrides and the vertical graph reads two-finger
+/// drags. Everything else (readouts, instruments, waypoint cards, status line)
+/// only displays data, so it stays behind a pass-through by default.
+const Set<String> _touchCapableControlIds = {
+  'map',
+  'vertical_graph',
+  'flight_button',
+  'competition_task',
+  'task_optimal_nav',
+  'debug_sensor',
+};
+
+/// Whether [typeId] should receive touch events unless the user says otherwise.
+bool controlReceivesTouchByDefault(String typeId) =>
+    _touchCapableControlIds.contains(typeId);
+
+/// Lets the user opt a control in or out of hit testing, independently of what
+/// the control does. Defaults follow [controlReceivesTouchByDefault].
+ControlSetting _receivesTouchSetting(String typeId) => ControlSetting.toggle(
+  key: 'receivesTouch',
+  label: 'Receive touch events',
+  defaultValue: controlReceivesTouchByDefault(typeId),
+);
 
 ControlSetting _unitSetting(UnitDimension dimension) {
   final options = <Object, String>{
@@ -1558,6 +1586,9 @@ List<ControlSetting> settingsSchemaFor(String typeId) {
           (setting.key != 'textOpacity' || isDataControl) &&
           (setting.key != 'controlOpacity' || !isDataControl))
         setting,
+    // Whether the control takes part in hit testing at all. Every control gets
+    // it; the default follows what the control can actually do.
+    _receivesTouchSetting(typeId),
     for (final setting in (_typeSettings[typeId] ?? const []))
       // The map source default depends on the active language, so it is
       // resolved here instead of being baked statically into the schema.

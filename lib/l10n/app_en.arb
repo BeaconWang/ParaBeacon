@@ -1214,6 +1214,7 @@
   "settingVerticalGraphDotSize": "Dot size",
   "settingTextColor": "Text color",
   "settingTextOpacity": "Text opacity",
+  "settingReceiveTouch": "Receive touch events",
   "settingScaleMax": "Scale (max)",
   "settingVarioColorMinus10": "Color at −10 m/s",
   "settingVarioColorMinus7": "Color at −7 m/s",

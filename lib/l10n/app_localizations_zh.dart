@@ -3193,6 +3193,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingTextOpacity => '文字不透明度';
 
   @override
+  String get settingReceiveTouch => '接收触摸事件';
+
+  @override
   String get settingScaleMax => '量程（最大值）';
 
   @override

@@ -3354,6 +3354,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingTextOpacity => 'Text opacity';
 
   @override
+  String get settingReceiveTouch => 'Receive touch events';
+
+  @override
   String get settingScaleMax => 'Scale (max)';
 
   @override

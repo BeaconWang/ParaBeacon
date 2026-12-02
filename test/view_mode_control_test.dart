@@ -1,11 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parabeacon/controls/control_catalog.dart';
+import 'package:parabeacon/controls/control_settings.dart';
 import 'package:parabeacon/controls/placed_control.dart';
 import 'package:parabeacon/controls/view_mode_control.dart';
 
-PlacedControl _control(String typeId) =>
-    PlacedControl.fromType(ControlCatalog.byId(typeId)!, instanceId: 'ctrl');
+/// Builds a placed control, optionally overriding the touch setting.
+PlacedControl _control(String typeId, {bool? receivesTouch}) {
+  final type = ControlCatalog.byId(typeId)!;
+  final settings = defaultSettingsFor(typeId);
+  if (receivesTouch != null) settings['receivesTouch'] = receivesTouch;
+  return PlacedControl(
+    instanceId: 'ctrl',
+    type: type,
+    col: 0,
+    row: 0,
+    cols: type.defaultCols,
+    rows: type.defaultRows,
+    settings: settings,
+  );
+}
 
 /// Tap/long-press counters for the control stacked *underneath* the readout.
 class _Counters {
@@ -15,7 +29,11 @@ class _Counters {
 
 const Offset _target = Offset(70, 50);
 
-Future<_Counters> _pump(WidgetTester tester, String typeId) async {
+Future<_Counters> _pump(
+  WidgetTester tester,
+  String typeId, {
+  bool? receivesTouch,
+}) async {
   final counters = _Counters();
   await tester.pumpWidget(
     MaterialApp(
@@ -37,7 +55,7 @@ Future<_Counters> _pump(WidgetTester tester, String typeId) async {
               width: 100,
               height: 60,
               child: ViewModeControl(
-                control: _control(typeId),
+                control: _control(typeId, receivesTouch: receivesTouch),
                 onUnlock: () => counters.longPresses += 100,
                 child: const ColoredBox(color: Colors.white),
               ),
@@ -51,7 +69,7 @@ Future<_Counters> _pump(WidgetTester tester, String typeId) async {
 }
 
 void main() {
-  testWidgets('data readouts pass taps through to the control beneath', (
+  testWidgets('readouts pass taps through to the control beneath', (
     tester,
   ) async {
     final counters = await _pump(tester, 'ground_speed');
@@ -62,7 +80,7 @@ void main() {
     expect(counters.longPresses, 0);
   });
 
-  testWidgets('data readouts cannot be long-pressed to select', (tester) async {
+  testWidgets('readouts cannot be long-pressed to select', (tester) async {
     final counters = await _pump(tester, 'ground_speed');
 
     await tester.longPressAt(_target);
@@ -74,12 +92,94 @@ void main() {
     expect(counters.taps, 1);
   });
 
-  testWidgets('widget controls still unlock on a long-press', (tester) async {
+  testWidgets('interactive widgets still unlock on a long-press', (
+    tester,
+  ) async {
     final counters = await _pump(tester, 'map');
 
     await tester.longPressAt(_target);
 
     expect(counters.longPresses, 100);
     expect(counters.taps, 0);
+  });
+
+  testWidgets('a readout that opts in becomes touchable', (tester) async {
+    final counters = await _pump(tester, 'ground_speed', receivesTouch: true);
+
+    await tester.longPressAt(_target);
+
+    expect(counters.longPresses, 100);
+    expect(counters.taps, 0);
+  });
+
+  testWidgets('a widget that opts out lets touches fall through', (
+    tester,
+  ) async {
+    final counters = await _pump(tester, 'map', receivesTouch: false);
+
+    await tester.tapAt(_target);
+    await tester.longPressAt(_target);
+
+    expect(counters.taps, 1);
+    expect(counters.longPresses, 1);
+  });
+
+  test('defaults follow what each control can actually do', () {
+    // Gesture-driven controls are on...
+    for (final id in const [
+      'map',
+      'vertical_graph',
+      'flight_button',
+      'competition_task',
+      'task_optimal_nav',
+      'debug_sensor',
+    ]) {
+      expect(
+        controlReceivesTouchByDefault(id),
+        isTrue,
+        reason: '$id handles gestures itself',
+      );
+    }
+
+    // ...readouts and pure displays are off.
+    for (final id in const [
+      'altitude',
+      'ground_speed',
+      'vertical_speed',
+      'vario',
+      'vario_arc_gauge',
+      'altitude_gauge',
+      'climb_avg',
+      'compass_wind',
+      'status_line',
+      'data_monitor',
+      'takeoff_waypoint',
+    ]) {
+      expect(
+        controlReceivesTouchByDefault(id),
+        isFalse,
+        reason: '$id is a display only',
+      );
+    }
+  });
+
+  test('every control exposes the touch toggle with its own default', () {
+    for (final directory in ControlCatalog.directories) {
+      for (final control in directory.controls) {
+        final setting = settingsSchemaFor(
+          control.id,
+        ).singleWhere((s) => s.key == 'receivesTouch');
+        expect(setting.kind, SettingKind.toggle);
+        expect(
+          setting.defaultValue,
+          controlReceivesTouchByDefault(control.id),
+          reason: '${control.id} default does not match its capability',
+        );
+        expect(
+          defaultSettingsFor(control.id)['receivesTouch'],
+          setting.defaultValue,
+        );
+      }
+    }
   });
 }

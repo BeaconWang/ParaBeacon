@@ -22,13 +22,12 @@ void main() {
 
   test('both gauges are offered as data controls', () async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    final dataDirectory = ControlCatalog.directories.singleWhere(
-      (directory) => directory.kind == ControlKind.data,
-    );
 
     for (final id in const ['vario_arc_gauge', 'vario_linear_gauge']) {
-      final control = dataDirectory.controls.singleWhere((c) => c.id == id);
-      expect(ControlCatalog.byId(id), same(control));
+      final control = ControlCatalog.byId(id);
+      expect(control, isNotNull, reason: '$id is missing from the catalog');
+      expect(control!.group, ControlGroup.speedAndClimb);
+      expect(control.kind, ControlKind.data);
       expect(control.labelOf(l10n), isNotEmpty);
     }
 

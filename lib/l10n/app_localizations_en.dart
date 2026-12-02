@@ -2397,6 +2397,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get controlKindWidget => 'Widget Control';
 
   @override
+  String get controlGroupAltitude => 'Altitude';
+
+  @override
+  String get controlGroupSpeedAndClimb => 'Speed and Climb';
+
+  @override
+  String get controlGroupNavigation => 'Navigation';
+
+  @override
+  String get controlGroupWeather => 'Weather';
+
+  @override
+  String get controlGroupTime => 'Time and Timer';
+
+  @override
+  String get controlGroupSensors => 'Sensors and Device';
+
+  @override
+  String get controlGroupInstruments => 'Instruments';
+
+  @override
+  String get controlGroupMap => 'Map and Waypoints';
+
+  @override
+  String get controlGroupTasks => 'Tasks';
+
+  @override
+  String get controlGroupTools => 'Tools';
+
+  @override
   String get controlClimbAverage => 'Climb Average';
 
   @override

@@ -27,17 +27,15 @@ Future<FlightDataHarness> _pumpControl(
 void main() {
   test('the add-control catalog offers the three gauge templates', () async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    final widgetDirectory = ControlCatalog.directories.singleWhere(
-      (directory) => directory.kind == ControlKind.widget,
-    );
 
     for (final id in const [
       'ground_speed_gauge',
       'vertical_speed_gauge',
       'altitude_gauge',
     ]) {
-      final control = widgetDirectory.controls.singleWhere((c) => c.id == id);
-      expect(ControlCatalog.byId(id), same(control));
+      final control = ControlCatalog.byId(id);
+      expect(control, isNotNull, reason: '$id is missing from the catalog');
+      expect(control!.group, ControlGroup.instruments);
       expect(control.kind, ControlKind.widget);
       // A near-square default so the dial is not squashed on the grid.
       expect(control.defaultCols, control.defaultRows);

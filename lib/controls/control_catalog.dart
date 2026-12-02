@@ -2,31 +2,99 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 
-/// Top-level directory a control belongs to.
+/// How a control behaves on the dashboard.
 ///
-/// The catalog is organized into two directories:
-/// - [ControlKind.data]: data controls (values/readouts).
-/// - [ControlKind.widget]: widget controls (interactive/visual widgets).
+/// This drives interaction rather than the chooser's grouping (see
+/// [ControlGroup]): data readouts are inert in view mode and fade their
+/// background/text separately, widget controls can be unlocked and act like
+/// cards or instruments.
 enum ControlKind { data, widget }
 
-extension ControlKindX on ControlKind {
-  /// Localized directory title shown in the chooser.
+/// Thematic section a control is listed under in the "Add control" chooser.
+///
+/// Sections are used for browsing only; behaviour comes from [ControlKind],
+/// which every group declares through [ControlGroupX.kind].
+enum ControlGroup {
+  altitude,
+  speedAndClimb,
+  navigation,
+  weather,
+  time,
+  sensors,
+  instruments,
+  map,
+  tasks,
+  tools,
+}
+
+extension ControlGroupX on ControlGroup {
+  /// Localized section title shown in the chooser.
   String titleOf(AppLocalizations l10n) {
     switch (this) {
-      case ControlKind.data:
-        return l10n.controlKindData;
-      case ControlKind.widget:
-        return l10n.controlKindWidget;
+      case ControlGroup.altitude:
+        return l10n.controlGroupAltitude;
+      case ControlGroup.speedAndClimb:
+        return l10n.controlGroupSpeedAndClimb;
+      case ControlGroup.navigation:
+        return l10n.controlGroupNavigation;
+      case ControlGroup.weather:
+        return l10n.controlGroupWeather;
+      case ControlGroup.time:
+        return l10n.controlGroupTime;
+      case ControlGroup.sensors:
+        return l10n.controlGroupSensors;
+      case ControlGroup.instruments:
+        return l10n.controlGroupInstruments;
+      case ControlGroup.map:
+        return l10n.controlGroupMap;
+      case ControlGroup.tasks:
+        return l10n.controlGroupTasks;
+      case ControlGroup.tools:
+        return l10n.controlGroupTools;
     }
   }
 
-  /// Icon representing the directory.
+  /// Icon representing the section.
   IconData get icon {
     switch (this) {
-      case ControlKind.data:
-        return Icons.data_object;
-      case ControlKind.widget:
-        return Icons.widgets_outlined;
+      case ControlGroup.altitude:
+        return Icons.terrain;
+      case ControlGroup.speedAndClimb:
+        return Icons.speed;
+      case ControlGroup.navigation:
+        return Icons.explore_outlined;
+      case ControlGroup.weather:
+        return Icons.air;
+      case ControlGroup.time:
+        return Icons.schedule;
+      case ControlGroup.sensors:
+        return Icons.sensors;
+      case ControlGroup.instruments:
+        return Icons.donut_large;
+      case ControlGroup.map:
+        return Icons.map_outlined;
+      case ControlGroup.tasks:
+        return Icons.flag_outlined;
+      case ControlGroup.tools:
+        return Icons.build_outlined;
+    }
+  }
+
+  /// Interaction behaviour shared by every control in this section.
+  ControlKind get kind {
+    switch (this) {
+      case ControlGroup.altitude:
+      case ControlGroup.speedAndClimb:
+      case ControlGroup.navigation:
+      case ControlGroup.weather:
+      case ControlGroup.time:
+      case ControlGroup.sensors:
+        return ControlKind.data;
+      case ControlGroup.instruments:
+      case ControlGroup.map:
+      case ControlGroup.tasks:
+      case ControlGroup.tools:
+        return ControlKind.widget;
     }
   }
 }
@@ -44,8 +112,8 @@ class ControlType {
   /// Icon shown in the chooser and (by default) on the placed control.
   final IconData icon;
 
-  /// The directory this control belongs to.
-  final ControlKind kind;
+  /// Section this control is listed under in the chooser.
+  final ControlGroup group;
 
   /// Default width in grid cells.
   final int defaultCols;
@@ -57,10 +125,13 @@ class ControlType {
     required this.id,
     required this.label,
     required this.icon,
-    required this.kind,
+    required this.group,
     this.defaultCols = 3,
     this.defaultRows = 2,
   });
+
+  /// Interaction behaviour, derived from the control's [group].
+  ControlKind get kind => group.kind;
 
   /// Localized display label, resolved from the stable [id]. Falls back to the
   /// hardcoded English [label] for any id without a translation.
@@ -164,100 +235,97 @@ String? controlLabelForId(AppLocalizations l10n, String id) {
   }
 }
 
-/// A directory grouping several [ControlType]s together in the chooser.
+/// A thematic section grouping several [ControlType]s together in the chooser.
 @immutable
 class ControlDirectory {
-  final ControlKind kind;
+  final ControlGroup group;
   final List<ControlType> controls;
 
-  const ControlDirectory({required this.kind, required this.controls});
+  const ControlDirectory({required this.group, required this.controls});
 
-  String titleOf(AppLocalizations l10n) => kind.titleOf(l10n);
-  IconData get icon => kind.icon;
+  String titleOf(AppLocalizations l10n) => group.titleOf(l10n);
+  IconData get icon => group.icon;
+
+  /// Interaction behaviour shared by this section's controls.
+  ControlKind get kind => group.kind;
 }
 
 /// The full catalog of controls available to add from the menu.
 ///
-/// Organized into two directories: Data Control and Widget Control.
-/// Both are currently empty and ready to be populated with concrete controls.
+/// Controls are grouped into thematic sections for browsing; the sections
+/// themselves follow a stable order (flight data first, then widgets), and the
+/// order inside a section is the order the chooser shows.
 class ControlCatalog {
   const ControlCatalog._();
 
   static const List<ControlDirectory> directories = [
     ControlDirectory(
-      kind: ControlKind.data,
+      group: ControlGroup.altitude,
       controls: [
-        // ── Altitude family ────────────────────────────────────────────
         ControlType(
           id: 'altitude',
           label: 'Altitude',
           icon: Icons.terrain,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.altitude,
         ),
         ControlType(
           id: 'gps_altitude',
           label: 'GPS Altitude',
           icon: Icons.gps_fixed,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.altitude,
         ),
         ControlType(
           id: 'baro_altitude',
           label: 'Baro Altitude',
           icon: Icons.height,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.altitude,
         ),
         ControlType(
           id: 'altitude_above_takeoff',
           label: 'Altitude Above Takeoff',
           icon: Icons.flight_takeoff,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.altitude,
         ),
         ControlType(
           id: 'max_altitude',
           label: 'Max Altitude',
           icon: Icons.landscape,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.altitude,
         ),
         ControlType(
           id: 'thermal_gain',
           label: 'Thermal Gain',
           icon: Icons.thermostat_auto,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.altitude,
         ),
-        // ── Motion ────────────────────────────────────────────────────
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.speedAndClimb,
+      controls: [
         ControlType(
           id: 'vertical_speed',
           label: 'Vertical Speed',
           icon: Icons.swap_vert,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.speedAndClimb,
         ),
         ControlType(
           id: 'ground_speed',
           label: 'Ground Speed',
           icon: Icons.speed,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.speedAndClimb,
+        ),
+        ControlType(
+          id: 'glide_ratio',
+          label: 'Glide',
+          icon: Icons.trending_flat,
+          group: ControlGroup.speedAndClimb,
         ),
         ControlType(
           id: 'vario_arc_gauge',
           label: 'Arc Average Vario',
           icon: Icons.donut_large,
-          kind: ControlKind.data,
+          group: ControlGroup.speedAndClimb,
           defaultCols: 7,
           defaultRows: 7,
         ),
@@ -265,184 +333,144 @@ class ControlCatalog {
           id: 'vario_linear_gauge',
           label: 'Linear Vario Scale',
           icon: Icons.linear_scale,
-          kind: ControlKind.data,
+          group: ControlGroup.speedAndClimb,
           defaultCols: 6,
           defaultRows: 7,
         ),
-        ControlType(
-          id: 'glide_ratio',
-          label: 'Glide',
-          icon: Icons.trending_flat,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.navigation,
+      controls: [
         ControlType(
           id: 'heading',
           label: 'Heading',
           icon: Icons.explore_outlined,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.navigation,
         ),
         ControlType(
           id: 'gps_accuracy',
           label: 'GPS Accuracy',
           icon: Icons.gps_not_fixed,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.navigation,
         ),
-        // ── Position ──────────────────────────────────────────────────
         ControlType(
           id: 'location',
           label: 'Location',
           icon: Icons.my_location,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
-        // ── Air / weather ─────────────────────────────────────────────
-        ControlType(
-          id: 'wind_speed',
-          label: 'Wind Speed',
-          icon: Icons.air,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
-        ControlType(
-          id: 'wind_direction',
-          label: 'Wind Direction',
-          icon: Icons.navigation_outlined,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
-        ControlType(
-          id: 'pressure',
-          label: 'Pressure',
-          icon: Icons.compress,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
-        ControlType(
-          id: 'temperature',
-          label: 'Temperature',
-          icon: Icons.thermostat_outlined,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
-        // ── Time ──────────────────────────────────────────────────────
-        ControlType(
-          id: 'clock',
-          label: 'Clock',
-          icon: Icons.access_time,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
-        ControlType(
-          id: 'flight_time',
-          label: 'Flight Time',
-          icon: Icons.timer_outlined,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
-        ),
-        ControlType(
-          id: 'air_time',
-          label: 'Air Time',
-          icon: Icons.flight_outlined,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.navigation,
         ),
         ControlType(
           id: 'distance_to_takeoff',
           label: 'Distance to Takeoff',
           icon: Icons.straighten,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.navigation,
+        ),
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.weather,
+      controls: [
+        ControlType(
+          id: 'wind_speed',
+          label: 'Wind Speed',
+          icon: Icons.air,
+          group: ControlGroup.weather,
+        ),
+        ControlType(
+          id: 'wind_direction',
+          label: 'Wind Direction',
+          icon: Icons.navigation_outlined,
+          group: ControlGroup.weather,
+        ),
+        ControlType(
+          id: 'pressure',
+          label: 'Pressure',
+          icon: Icons.compress,
+          group: ControlGroup.weather,
+        ),
+        ControlType(
+          id: 'temperature',
+          label: 'Temperature',
+          icon: Icons.thermostat_outlined,
+          group: ControlGroup.weather,
         ),
         ControlType(
           id: 'sunrise',
           label: 'Sunrise',
           icon: Icons.wb_twilight,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.weather,
         ),
         ControlType(
           id: 'sunset',
           label: 'Sunset',
           icon: Icons.nights_stay_outlined,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.weather,
         ),
-        // ── Sensors ───────────────────────────────────────────────────
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.time,
+      controls: [
+        ControlType(
+          id: 'clock',
+          label: 'Clock',
+          icon: Icons.access_time,
+          group: ControlGroup.time,
+        ),
+        ControlType(
+          id: 'flight_time',
+          label: 'Flight Time',
+          icon: Icons.timer_outlined,
+          group: ControlGroup.time,
+        ),
+        ControlType(
+          id: 'air_time',
+          label: 'Air Time',
+          icon: Icons.flight_outlined,
+          group: ControlGroup.time,
+        ),
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.sensors,
+      controls: [
         ControlType(
           id: 'sensor_battery',
           label: 'Sensor Battery',
           icon: Icons.battery_std,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.sensors,
         ),
         ControlType(
           id: 'heart_rate',
           label: 'Heart Rate',
           icon: Icons.favorite_outline,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.sensors,
         ),
         ControlType(
           id: 'phone_battery',
           label: 'Phone Battery',
           icon: Icons.battery_full,
-          kind: ControlKind.data,
-          defaultCols: 3,
-          defaultRows: 2,
+          group: ControlGroup.sensors,
         ),
       ],
     ),
     ControlDirectory(
-      kind: ControlKind.widget,
+      group: ControlGroup.instruments,
       controls: [
         ControlType(
-          id: 'takeoff_waypoint',
-          label: 'Takeoff Waypoint',
-          icon: Icons.home_outlined,
-          kind: ControlKind.widget,
-          defaultCols: 6,
-          defaultRows: 2,
-        ),
-        ControlType(
-          id: 'default_landing_waypoint',
-          label: 'Default Landing Point',
-          icon: Icons.where_to_vote_outlined,
-          kind: ControlKind.widget,
-          defaultCols: 6,
-          defaultRows: 3,
-        ),
-        ControlType(
-          id: 'nearest_landing_waypoint',
-          label: 'Nearest Landing Point',
-          icon: Icons.flight_land,
-          kind: ControlKind.widget,
-          defaultCols: 6,
-          defaultRows: 3,
+          id: 'vario',
+          label: 'Vario',
+          icon: Icons.swap_vert,
+          group: ControlGroup.instruments,
+          defaultCols: 2,
+          defaultRows: 5,
         ),
         ControlType(
           id: 'climb_avg',
           label: 'Climb Average',
           icon: Icons.trending_up,
-          kind: ControlKind.widget,
+          group: ControlGroup.instruments,
           defaultCols: 6,
           defaultRows: 4,
         ),
@@ -450,24 +478,15 @@ class ControlCatalog {
           id: 'vertical_graph',
           label: 'Vertical Graph',
           icon: Icons.show_chart,
-          kind: ControlKind.widget,
+          group: ControlGroup.instruments,
           defaultCols: 6,
           defaultRows: 5,
         ),
         ControlType(
-          id: 'vario',
-          label: 'Vario',
-          icon: Icons.swap_vert,
-          kind: ControlKind.widget,
-          defaultCols: 2,
-          defaultRows: 5,
-        ),
-        // ── Instrument gauges (same data, replay-style dials) ─────────
-        ControlType(
           id: 'ground_speed_gauge',
           label: 'Ground Speed Gauge',
           icon: Icons.speed,
-          kind: ControlKind.widget,
+          group: ControlGroup.instruments,
           defaultCols: 4,
           defaultRows: 4,
         ),
@@ -475,7 +494,7 @@ class ControlCatalog {
           id: 'vertical_speed_gauge',
           label: 'Vertical Speed Gauge',
           icon: Icons.swap_vert,
-          kind: ControlKind.widget,
+          group: ControlGroup.instruments,
           defaultCols: 4,
           defaultRows: 4,
         ),
@@ -483,63 +502,65 @@ class ControlCatalog {
           id: 'altitude_gauge',
           label: 'Altitude Gauge',
           icon: Icons.landscape,
-          kind: ControlKind.widget,
+          group: ControlGroup.instruments,
           defaultCols: 4,
           defaultRows: 4,
         ),
-        ControlType(
-          id: 'debug_sensor',
-          label: 'Debug Sensor',
-          icon: Icons.bluetooth_searching,
-          kind: ControlKind.widget,
-          defaultCols: 4,
-          defaultRows: 6,
-        ),
-        ControlType(
-          id: 'data_monitor',
-          label: 'Data Monitor',
-          icon: Icons.data_object,
-          kind: ControlKind.widget,
-          defaultCols: 4,
-          defaultRows: 6,
-        ),
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.map,
+      controls: [
         ControlType(
           id: 'map',
           label: 'Map',
           icon: Icons.map_outlined,
-          kind: ControlKind.widget,
+          group: ControlGroup.map,
           defaultCols: 6,
           defaultRows: 6,
-        ),
-        ControlType(
-          id: 'flight_button',
-          label: 'Flight Button',
-          icon: Icons.flight_takeoff,
-          kind: ControlKind.widget,
-          defaultCols: 2,
-          defaultRows: 2,
-        ),
-        ControlType(
-          id: 'status_line',
-          label: 'Status Line',
-          icon: Icons.horizontal_split,
-          kind: ControlKind.widget,
-          defaultCols: 6,
-          defaultRows: 1,
         ),
         ControlType(
           id: 'compass_wind',
           label: 'Compass and Wind',
           icon: Icons.explore,
-          kind: ControlKind.widget,
+          group: ControlGroup.map,
           defaultCols: 3,
           defaultRows: 3,
         ),
         ControlType(
+          id: 'takeoff_waypoint',
+          label: 'Takeoff Waypoint',
+          icon: Icons.home_outlined,
+          group: ControlGroup.map,
+          defaultCols: 6,
+          defaultRows: 2,
+        ),
+        ControlType(
+          id: 'default_landing_waypoint',
+          label: 'Default Landing Point',
+          icon: Icons.where_to_vote_outlined,
+          group: ControlGroup.map,
+          defaultCols: 6,
+          defaultRows: 3,
+        ),
+        ControlType(
+          id: 'nearest_landing_waypoint',
+          label: 'Nearest Landing Point',
+          icon: Icons.flight_land,
+          group: ControlGroup.map,
+          defaultCols: 6,
+          defaultRows: 3,
+        ),
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.tasks,
+      controls: [
+        ControlType(
           id: 'competition_task',
           label: 'Competition Task',
           icon: Icons.flag,
-          kind: ControlKind.widget,
+          group: ControlGroup.tasks,
           defaultCols: 6,
           defaultRows: 3,
         ),
@@ -547,9 +568,46 @@ class ControlCatalog {
           id: 'task_optimal_nav',
           label: 'Task Optimal Route',
           icon: Icons.route,
-          kind: ControlKind.widget,
+          group: ControlGroup.tasks,
           defaultCols: 6,
           defaultRows: 3,
+        ),
+      ],
+    ),
+    ControlDirectory(
+      group: ControlGroup.tools,
+      controls: [
+        ControlType(
+          id: 'status_line',
+          label: 'Status Line',
+          icon: Icons.horizontal_split,
+          group: ControlGroup.tools,
+          defaultCols: 6,
+          defaultRows: 1,
+        ),
+        ControlType(
+          id: 'flight_button',
+          label: 'Flight Button',
+          icon: Icons.flight_takeoff,
+          group: ControlGroup.tools,
+          defaultCols: 2,
+          defaultRows: 2,
+        ),
+        ControlType(
+          id: 'data_monitor',
+          label: 'Data Monitor',
+          icon: Icons.data_object,
+          group: ControlGroup.tools,
+          defaultCols: 4,
+          defaultRows: 6,
+        ),
+        ControlType(
+          id: 'debug_sensor',
+          label: 'Debug Sensor',
+          icon: Icons.bluetooth_searching,
+          group: ControlGroup.tools,
+          defaultCols: 4,
+          defaultRows: 6,
         ),
       ],
     ),

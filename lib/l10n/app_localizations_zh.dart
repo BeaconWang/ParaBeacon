@@ -2269,6 +2269,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get controlKindWidget => '组件控件';
 
   @override
+  String get controlGroupAltitude => '高度';
+
+  @override
+  String get controlGroupSpeedAndClimb => '速度与升降';
+
+  @override
+  String get controlGroupNavigation => '导航';
+
+  @override
+  String get controlGroupWeather => '气象与环境';
+
+  @override
+  String get controlGroupTime => '时间与计时';
+
+  @override
+  String get controlGroupSensors => '传感器与设备';
+
+  @override
+  String get controlGroupInstruments => '仪表';
+
+  @override
+  String get controlGroupMap => '地图与航点';
+
+  @override
+  String get controlGroupTasks => '任务';
+
+  @override
+  String get controlGroupTools => '工具';
+
+  @override
   String get controlClimbAverage => '平均爬升';
 
   @override

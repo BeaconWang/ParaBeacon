@@ -47,18 +47,22 @@ class _AddControlSheetState extends State<_AddControlSheet> {
     final query = _query.trim().toLowerCase();
 
     // Filter directories/controls by the search query. Debug-only controls
-    // (e.g. the Debug Sensor) are hidden entirely outside debug builds.
+    // (e.g. the Debug Sensor) are hidden entirely outside debug builds, and
+    // sections left with nothing to show (or hidden by the query) are dropped
+    // so the list stays free of empty headings.
     final directories = ControlCatalog.directories
         .map((directory) {
-          final available = directory.controls
-              .where((c) => kDebugMode || !_debugOnlyControlIds.contains(c.id));
+          final available = directory.controls.where(
+            (c) => kDebugMode || !_debugOnlyControlIds.contains(c.id),
+          );
           final matches = query.isEmpty
               ? available.toList()
               : available
-                  .where((c) => c.labelOf(l10n).toLowerCase().contains(query))
-                  .toList();
+                    .where((c) => c.labelOf(l10n).toLowerCase().contains(query))
+                    .toList();
           return (directory, matches);
         })
+        .where((entry) => entry.$2.isNotEmpty)
         .toList();
 
     return DraggableScrollableSheet(

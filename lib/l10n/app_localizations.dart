@@ -4466,6 +4466,66 @@ abstract class AppLocalizations {
   /// **'Widget Control'**
   String get controlKindWidget;
 
+  /// No description provided for @controlGroupAltitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Altitude'**
+  String get controlGroupAltitude;
+
+  /// No description provided for @controlGroupSpeedAndClimb.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed and Climb'**
+  String get controlGroupSpeedAndClimb;
+
+  /// No description provided for @controlGroupNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get controlGroupNavigation;
+
+  /// No description provided for @controlGroupWeather.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather'**
+  String get controlGroupWeather;
+
+  /// No description provided for @controlGroupTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time and Timer'**
+  String get controlGroupTime;
+
+  /// No description provided for @controlGroupSensors.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensors and Device'**
+  String get controlGroupSensors;
+
+  /// No description provided for @controlGroupInstruments.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruments'**
+  String get controlGroupInstruments;
+
+  /// No description provided for @controlGroupMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map and Waypoints'**
+  String get controlGroupMap;
+
+  /// No description provided for @controlGroupTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get controlGroupTasks;
+
+  /// No description provided for @controlGroupTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get controlGroupTools;
+
   /// No description provided for @controlClimbAverage.
   ///
   /// In en, this message translates to:

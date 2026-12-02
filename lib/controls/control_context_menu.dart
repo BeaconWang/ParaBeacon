@@ -41,7 +41,7 @@ Future<ControlAction?> showControlContextMenu(
                 control.type.labelOf(l10n),
                 style: theme.textTheme.titleMedium,
               ),
-              subtitle: Text(control.type.kind.titleOf(l10n)),
+              subtitle: Text(control.type.group.titleOf(l10n)),
             ),
             const Divider(height: 1),
             _item(

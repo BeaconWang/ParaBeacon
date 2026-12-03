@@ -4780,6 +4780,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightShareCardNoAltitude => 'No altitude data';
 
   @override
+  String shareCardPilotLine(String details) {
+    return 'Pilot: $details';
+  }
+
+  @override
+  String shareCardMaxMinAlt(String max, String min) {
+    return 'Max $max · Min $min';
+  }
+
+  @override
+  String get shareCardRouteClosing => 'Route metrics & closing';
+
+  @override
+  String get shareCardThreeTurnpointLegs => '3-turnpoint legs';
+
+  @override
+  String shareCardSegments(int count) {
+    return '$count segments';
+  }
+
+  @override
+  String shareCardMaxFromStartEff(String distance, String percent) {
+    return 'Max from start: $distance · Eff: $percent';
+  }
+
+  @override
+  String get shareCardSpeedGlideClimb => 'Speed, glide & climb';
+
+  @override
+  String get shareCardAvgGround => 'Avg ground';
+
+  @override
+  String get shareCardAvgCruise => 'Avg cruise';
+
+  @override
+  String get shareCardAvgGlide => 'Avg glide';
+
+  @override
+  String get shareCardMaxClimbSink => 'Max climb / sink';
+
+  @override
+  String get shareCardClimb => 'Climb';
+
+  @override
+  String get shareCardGlide => 'Glide';
+
+  @override
+  String get shareCardSink => 'Sink';
+
+  @override
   String flightShareCardFooter(int points) {
     return 'Recorded with ParaBeacon · $points points';
   }

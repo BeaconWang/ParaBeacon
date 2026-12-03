@@ -1795,6 +1795,38 @@
   "flightExportShareCard": "Share card",
   "flightShareCardNoTrack": "No track",
   "flightShareCardNoAltitude": "No altitude data",
+  "shareCardPilotLine": "Pilot: {details}",
+  "@shareCardPilotLine": {
+    "placeholders": { "details": { "type": "String" } }
+  },
+  "shareCardMaxMinAlt": "Max {max} · Min {min}",
+  "@shareCardMaxMinAlt": {
+    "placeholders": {
+      "max": { "type": "String" },
+      "min": { "type": "String" }
+    }
+  },
+  "shareCardRouteClosing": "Route metrics & closing",
+  "shareCardThreeTurnpointLegs": "3-turnpoint legs",
+  "shareCardSegments": "{count} segments",
+  "@shareCardSegments": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "shareCardMaxFromStartEff": "Max from start: {distance} · Eff: {percent}",
+  "@shareCardMaxFromStartEff": {
+    "placeholders": {
+      "distance": { "type": "String" },
+      "percent": { "type": "String" }
+    }
+  },
+  "shareCardSpeedGlideClimb": "Speed, glide & climb",
+  "shareCardAvgGround": "Avg ground",
+  "shareCardAvgCruise": "Avg cruise",
+  "shareCardAvgGlide": "Avg glide",
+  "shareCardMaxClimbSink": "Max climb / sink",
+  "shareCardClimb": "Climb",
+  "shareCardGlide": "Glide",
+  "shareCardSink": "Sink",
   "flightShareCardFooter": "Recorded with ParaBeacon · {points} points",
   "@flightShareCardFooter": {
     "placeholders": { "points": { "type": "int" } }

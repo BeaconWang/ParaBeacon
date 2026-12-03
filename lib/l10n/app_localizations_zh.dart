@@ -4574,6 +4574,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightShareCardNoAltitude => '无海拔数据';
 
   @override
+  String shareCardPilotLine(String details) {
+    return '飞行员：$details';
+  }
+
+  @override
+  String shareCardMaxMinAlt(String max, String min) {
+    return '最高 $max · 最低 $min';
+  }
+
+  @override
+  String get shareCardRouteClosing => '航线与闭合指标';
+
+  @override
+  String get shareCardThreeTurnpointLegs => '3 转折点航段';
+
+  @override
+  String shareCardSegments(int count) {
+    return '$count 段';
+  }
+
+  @override
+  String shareCardMaxFromStartEff(String distance, String percent) {
+    return '离起点最远：$distance · 效率：$percent';
+  }
+
+  @override
+  String get shareCardSpeedGlideClimb => '速度、滑翔与爬升';
+
+  @override
+  String get shareCardAvgGround => '平均地速';
+
+  @override
+  String get shareCardAvgCruise => '平均巡航';
+
+  @override
+  String get shareCardAvgGlide => '平均滑翔比';
+
+  @override
+  String get shareCardMaxClimbSink => '最大升降率';
+
+  @override
+  String get shareCardClimb => '爬升';
+
+  @override
+  String get shareCardGlide => '滑翔';
+
+  @override
+  String get shareCardSink => '下沉';
+
+  @override
   String flightShareCardFooter(int points) {
     return '由 ParaBeacon 记录 · $points 个采样点';
   }

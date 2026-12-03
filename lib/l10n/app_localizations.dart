@@ -8862,6 +8862,90 @@ abstract class AppLocalizations {
   /// **'No altitude data'**
   String get flightShareCardNoAltitude;
 
+  /// No description provided for @shareCardPilotLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot: {details}'**
+  String shareCardPilotLine(String details);
+
+  /// No description provided for @shareCardMaxMinAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {max} · Min {min}'**
+  String shareCardMaxMinAlt(String max, String min);
+
+  /// No description provided for @shareCardRouteClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Route metrics & closing'**
+  String get shareCardRouteClosing;
+
+  /// No description provided for @shareCardThreeTurnpointLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'3-turnpoint legs'**
+  String get shareCardThreeTurnpointLegs;
+
+  /// No description provided for @shareCardSegments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} segments'**
+  String shareCardSegments(int count);
+
+  /// No description provided for @shareCardMaxFromStartEff.
+  ///
+  /// In en, this message translates to:
+  /// **'Max from start: {distance} · Eff: {percent}'**
+  String shareCardMaxFromStartEff(String distance, String percent);
+
+  /// No description provided for @shareCardSpeedGlideClimb.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed, glide & climb'**
+  String get shareCardSpeedGlideClimb;
+
+  /// No description provided for @shareCardAvgGround.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg ground'**
+  String get shareCardAvgGround;
+
+  /// No description provided for @shareCardAvgCruise.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg cruise'**
+  String get shareCardAvgCruise;
+
+  /// No description provided for @shareCardAvgGlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg glide'**
+  String get shareCardAvgGlide;
+
+  /// No description provided for @shareCardMaxClimbSink.
+  ///
+  /// In en, this message translates to:
+  /// **'Max climb / sink'**
+  String get shareCardMaxClimbSink;
+
+  /// No description provided for @shareCardClimb.
+  ///
+  /// In en, this message translates to:
+  /// **'Climb'**
+  String get shareCardClimb;
+
+  /// No description provided for @shareCardGlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Glide'**
+  String get shareCardGlide;
+
+  /// No description provided for @shareCardSink.
+  ///
+  /// In en, this message translates to:
+  /// **'Sink'**
+  String get shareCardSink;
+
   /// No description provided for @flightShareCardFooter.
   ///
   /// In en, this message translates to:

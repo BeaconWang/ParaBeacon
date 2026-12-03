@@ -868,51 +868,47 @@
                 </text>
               </g>
 
-              <!-- 汽车码表风格立体指针（默认指向 135° 即 0 刻度处） -->
+              <!-- 码表立体指针 -->
               <g id="speed-needle-group" transform="rotate(135 140 140)" filter="url(#needleDropShadow)">
-                <!-- 指针配重短尾 -->
                 <polygon
-                  points="140,134.5 112,137.5 112,142.5 140,145.5"
-                  fill="#334155"
+                  points="140,136 114,138 114,142 140,144"
+                  fill="#475569"
                 />
-                <!-- 指针主刃 -->
                 <polygon
                   id="speed-needle-blade"
-                  points="140,133.5 234,139 234,141 140,146.5"
+                  points="140,134.5 234,139.2 234,140.8 140,145.5"
                   fill="#10b981"
                 />
-                <!-- 指针高光脊线 -->
                 <line
-                  x1="142"
+                  x1="145"
                   y1="140"
                   x2="230"
                   y2="140"
                   stroke="#ffffff"
-                  stroke-width="1.4"
+                  stroke-width="1.2"
                   stroke-linecap="round"
-                  opacity="0.9"
+                  opacity="0.85"
                 />
               </g>
 
-              <!-- 中央机械旋转轴帽（汽车码表标志性中轴圆帽） -->
+              <!-- 码表中央旋转轴承帽 -->
               <circle
-                id="speed-hub-outer"
                 cx="140"
                 cy="140"
-                r="18"
+                r="14"
                 fill="#1e293b"
                 stroke="#94a3b8"
-                stroke-width="2"
+                stroke-width="2.2"
                 filter="url(#needleDropShadow)"
               />
               <circle
                 id="speed-hub-inner"
                 cx="140"
                 cy="140"
-                r="8"
+                r="6.5"
                 fill="#10b981"
                 stroke="#ffffff"
-                stroke-width="1.8"
+                stroke-width="1.6"
               />
 
               <!-- 玻璃高光反光层 -->
@@ -927,16 +923,263 @@
           </div>
         </div>
 
-        <!-- 底部状态小标签 -->
+        <!-- 底部状态说明 -->
         <div class="flex items-center justify-between text-xs pt-3 border-t border-slate-200/70" id="footer-speed">
           <span class="text-slate-400">量程：0 ~ 100 km/h</span>
           <span id="speed-status-badge" class="px-2.5 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-600">
-            巡航速度 (42 km/h)
+            正常巡航 (42 km/h)
           </span>
         </div>
       </section>
 
-      <!-- 卡片 5：XCTrack 垂直高度与加速度历史曲线图 (VerticalGraphControl) -->
+      <!-- 卡片 5：重新设计的 VARIO 半圆形高度变化指示表（航电级靠右贴边高质感仿真表盘） -->
+      <section
+        id="card-semivario"
+        class="gauge-housing rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/90 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
+      >
+        <div class="mb-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold">VARIO 半圆高度变化表 · 航电专业版</h2>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600">AVIONICS PRO · ±7 M/S</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5" id="desc-semivario">右贴边D型航电表盘 · 双指针（瞬时 + 10s均值）· 历史极值记忆标 + LED切分弧</p>
+        </div>
+
+        <!-- 靠右布局容器（整体靠右贴齐，模拟右侧边栏专业航电仪表） -->
+        <div class="flex-1 flex items-center justify-end py-2">
+          <div class="w-full max-w-[340px] flex flex-col items-end">
+            <!-- 顶部航电液晶数据栏：左侧 VARIO + 趋势状态胶囊，右侧高对比彩色主读数 -->
+            <div
+              id="semivario-header-hud"
+              class="w-full flex items-center justify-between px-3.5 py-2 mb-2 rounded-2xl border border-slate-200/80 bg-white/80 shadow-sm transition-colors duration-300"
+            >
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" id="semivario-live-dot"></span>
+                  <span id="semivario-title-label" class="text-sm font-black tracking-widest text-emerald-600">VARIO</span>
+                </div>
+                <span id="semivario-avg-sub" class="text-[11px] font-bold text-slate-400 tabular-nums mt-0.5">
+                  AVG 10s: 0.0 m/s
+                </span>
+              </div>
+
+              <div class="flex items-baseline gap-1.5 tabular-nums">
+                <span id="semivario-trend-arrow" class="text-lg font-black text-emerald-600">▶</span>
+                <span id="semivario-value-text" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-emerald-600">0.0</span>
+                <span id="semivario-unit-text" class="text-xs font-bold text-emerald-600/85">m/s</span>
+              </div>
+            </div>
+
+            <!-- 半圆形航电表盘 SVG（整体靠右，垂直弦线在右侧，刻度数字完整无裁切） -->
+            <svg id="semivario-svg" viewBox="0 0 310 316" class="w-full h-auto overflow-visible">
+              <defs>
+                <!-- 半圆弧全彩高饱和光谱渐变（底部 -7 深紫红 -> 宝蓝 -> 零点翠绿 -> 金黄 -> 顶部 +7 炽红品红） -->
+                <linearGradient id="semiVarioRainbowGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+                  <stop offset="0%" stop-color="#c026d3" />
+                  <stop offset="16%" stop-color="#3b82f6" />
+                  <stop offset="36%" stop-color="#06b6d4" />
+                  <stop offset="50%" stop-color="#10b981" />
+                  <stop offset="68%" stop-color="#84cc16" />
+                  <stop offset="84%" stop-color="#f59e0b" />
+                  <stop offset="100%" stop-color="#ef4444" />
+                </linearGradient>
+
+                <!-- 半圆表盘内部放射景深渐变 -->
+                <radialGradient id="semiDialRadial" cx="85%" cy="50%" r="88%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="65%" stop-color="#f8fafc" />
+                  <stop offset="100%" stop-color="#e2e8f0" />
+                </radialGradient>
+
+                <!-- 28段 LED 能量弧切分遮罩（让弧线呈现航空电子仪表的精密分段颗粒感） -->
+                <mask id="semiLedSegmentMask">
+                  <rect x="0" y="0" width="310" height="316" fill="#ffffff" />
+                  <g id="semi-led-cuts"></g>
+                </mask>
+
+                <!-- 玻璃高光反光层 -->
+                <linearGradient id="semiGlassShine" x1="0%" y1="0%" x2="100%" y2="85%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.6" />
+                  <stop offset="40%" stop-color="#ffffff" stop-opacity="0.08" />
+                  <stop offset="41%" stop-color="#ffffff" stop-opacity="0.0" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.06" />
+                </linearGradient>
+              </defs>
+
+              <!-- 1. 靠右D型精密航空金属表壳外框（圆心 x=234, y=158，半径 R=138） -->
+              <path
+                id="semivario-outer-bezel"
+                d="M 234 20 A 138 138 0 0 0 234 296 L 248 296 Q 258 296 258 286 L 258 30 Q 258 20 248 20 Z"
+                fill="url(#bezelRingGradient)"
+                filter="url(#dialInnerShadow)"
+              />
+
+              <!-- 表壳上下两颗精密内六角固定螺钉 -->
+              <g opacity="0.6">
+                <circle cx="246" cy="31" r="4" fill="#64748b" />
+                <line x1="244" y1="29" x2="248" y2="33" stroke="#f8fafc" stroke-width="1.2" />
+                <circle cx="246" cy="285" r="4" fill="#64748b" />
+                <line x1="244" y1="287" x2="248" y2="283" stroke="#f8fafc" stroke-width="1.2" />
+              </g>
+
+              <!-- 2. D型表盘内凹底面（圆心 x=234, y=158，半径 r=127） -->
+              <path
+                id="semivario-face-bg"
+                d="M 234 31 A 127 127 0 0 0 234 285 L 240 285 L 240 31 Z"
+                fill="url(#semiDialRadial)"
+                stroke="#cbd5e1"
+                stroke-width="1.5"
+              />
+
+              <!-- 2.5 内部同心航电参考辅助虚线环（营造专业雷达/罗盘层次感） -->
+              <path
+                d="M 234 74 A 84 84 0 0 0 234 242"
+                fill="none"
+                stroke="#94a3b8"
+                stroke-width="1"
+                stroke-dasharray="2.5 3.5"
+                opacity="0.45"
+              />
+              <path
+                d="M 234 106 A 52 52 0 0 0 234 210"
+                fill="none"
+                stroke="#94a3b8"
+                stroke-width="1"
+                stroke-dasharray="2 3"
+                opacity="0.35"
+              />
+
+              <!-- 3. 彩虹光谱外弧轨道（R=111，带 LED 分段切口） -->
+              <path
+                id="semivario-track-bg"
+                d="M 234 269 A 111 111 0 0 1 234 47"
+                fill="none"
+                stroke="url(#semiVarioRainbowGrad)"
+                stroke-width="13"
+                opacity="0.24"
+                mask="url(#semiLedSegmentMask)"
+              />
+
+              <!-- 4. 动态高饱和 LED 分段彩色进度弧（从正左 180° 零点基准向上或向下铺开） -->
+              <path
+                id="semivario-progress-arc"
+                fill="none"
+                stroke="url(#semiVarioRainbowGrad)"
+                stroke-width="13"
+                mask="url(#semiLedSegmentMask)"
+                filter="url(#arcGlow)"
+              />
+
+              <!-- 5. 精细放射状刻度线 + 右侧竖直对齐刻度值（由 JS 动态生成，上下留足边距防止 +7 / -7 被裁切） -->
+              <g id="semivario-ticks-group"></g>
+
+              <!-- 6. 历史极值记忆游标（Peak Climb 顶部三角 & Max Sink 底部三角） -->
+              <g id="semivario-peak-climb-marker" transform="rotate(180 234 158)">
+                <polygon points="113,158 104,153.5 104,162.5" fill="#ef4444" opacity="0.85" />
+              </g>
+              <g id="semivario-peak-sink-marker" transform="rotate(180 234 158)">
+                <polygon points="113,158 104,153.5 104,162.5" fill="#8b5cf6" opacity="0.85" />
+              </g>
+
+              <!-- 7. 次级指针：10秒平滑平均爬升率指示游标（AVG Bug，半透明虚线指针 + 外环小菱形） -->
+              <g id="semivario-avg-needle-group" transform="rotate(180 234 158)" opacity="0.85">
+                <line
+                  x1="234"
+                  y1="158"
+                  x2="132"
+                  y2="158"
+                  stroke="#f59e0b"
+                  stroke-width="2"
+                  stroke-dasharray="4 3"
+                  stroke-linecap="round"
+                />
+                <polygon points="122,158 128,154 134,158 128,162" fill="#f59e0b" />
+              </g>
+
+              <!-- 8. 右侧垂直封口基准脊线 -->
+              <line
+                id="semivario-chord-line"
+                x1="234"
+                y1="31"
+                x2="234"
+                y2="285"
+                stroke="#94a3b8"
+                stroke-width="2.4"
+                stroke-linecap="round"
+              />
+
+              <!-- 9. 主指针：瞬时垂直速度立体航空指针（枢轴位于右侧圆心 234, 158，默认指向左侧 180° 零点基准） -->
+              <g id="semivario-needle-group" transform="rotate(180 234 158)" filter="url(#needleDropShadow)">
+                <!-- 指针主刃 -->
+                <polygon
+                  id="semivario-needle-blade"
+                  points="234,153 349,157 349,159 234,163"
+                  fill="#10b981"
+                />
+                <!-- 指针高光脊线 -->
+                <line
+                  x1="238"
+                  y1="158"
+                  x2="345"
+                  y2="158"
+                  stroke="#ffffff"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  opacity="0.92"
+                />
+                <!-- 指针尖端高亮指示圆珠 -->
+                <circle
+                  id="semivario-needle-tip"
+                  cx="345"
+                  cy="158"
+                  r="4.2"
+                  fill="#10b981"
+                  stroke="#ffffff"
+                  stroke-width="1.6"
+                />
+              </g>
+
+              <!-- 10. 右侧中轴精密旋转轴承帽 -->
+              <circle
+                id="semivario-hub-outer"
+                cx="234"
+                cy="158"
+                r="14"
+                fill="#1e293b"
+                stroke="#94a3b8"
+                stroke-width="2.2"
+                filter="url(#needleDropShadow)"
+              />
+              <circle
+                id="semivario-hub-inner"
+                cx="234"
+                cy="158"
+                r="6.5"
+                fill="#10b981"
+                stroke="#ffffff"
+                stroke-width="1.6"
+              />
+
+              <!-- 11. 半圆弧面玻璃高光反光层 -->
+              <path
+                d="M 234 31 A 127 127 0 0 0 234 285 L 240 285 L 240 31 Z"
+                fill="url(#semiGlassShine)"
+                pointer-events="none"
+              />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 底部状态说明与极值重置 -->
+        <div class="flex items-center justify-between text-xs pt-3 border-t border-slate-200/70" id="footer-semivario">
+          <span id="semivario-minmax-text" class="text-slate-400 tabular-nums">极值：+0.0 / 0.0 m/s</span>
+          <span id="semivario-status-badge" class="px-2.5 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-600">
+            零点平飞 (0.0 m/s)
+          </span>
+        </div>
+      </section>
+
+      <!-- 卡片 6：XCTrack 垂直高度与加速度历史曲线图 (VerticalGraphControl) -->
       <section
         id="card-vgraph"
         class="md:col-span-2 gauge-housing rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/90 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
@@ -1341,19 +1584,19 @@
         tick.setAttribute('x2', p2.x.toFixed(1));
         tick.setAttribute('y2', p2.y.toFixed(1));
         tick.setAttribute('stroke', tColor);
-        tick.setAttribute('stroke-width', isMajor ? '2.5' : '1.2');
+        tick.setAttribute('stroke-width', isMajor ? '2.4' : (isMid ? '1.6' : '1.1'));
         tick.setAttribute('stroke-linecap', 'round');
-        tick.setAttribute('opacity', isMajor ? '0.95' : '0.6');
+        tick.setAttribute('opacity', isMajor ? '0.95' : '0.65');
         speedTicksGroup.appendChild(tick);
 
         if (isMajor) {
-          const textPt = polarToCartesian(CX, CY, RADIUS - 28, deg);
+          const lblPt = polarToCartesian(CX, CY, RADIUS - 28, deg);
           const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-          lbl.setAttribute('x', textPt.x.toFixed(1));
-          lbl.setAttribute('y', textPt.y.toFixed(1));
+          lbl.setAttribute('x', lblPt.x.toFixed(1));
+          lbl.setAttribute('y', lblPt.y.toFixed(1));
           lbl.setAttribute('text-anchor', 'middle');
           lbl.setAttribute('dominant-baseline', 'central');
-          lbl.setAttribute('font-size', '11.5');
+          lbl.setAttribute('font-size', '11');
           lbl.setAttribute('font-weight', '800');
           lbl.setAttribute('fill', tColor);
           lbl.textContent = String(spd);
@@ -1361,6 +1604,90 @@
         }
       }
 
+      // 初始化重新设计的 VARIO 半圆形高度变化指示表（航电专业版：靠右贴边，量程 -7.0 ~ +7.0 m/s）
+      // 圆心位于 (234, 158)，正左 180° 为 0.0，顺时针向上到 270° 为 +7，逆时针向下到 90° 为 -7
+      const SEMI_CX = 234;
+      const SEMI_CY = 158;
+      const SEMI_R = 111;
+      const SEMI_MAX = 7.0;
+      const semiLedCuts = document.getElementById('semi-led-cuts');
+      const semivarioTicksGroup = document.getElementById('semivario-ticks-group');
+      const semivarioProgressArc = document.getElementById('semivario-progress-arc');
+      const semivarioNeedleGroup = document.getElementById('semivario-needle-group');
+      const semivarioNeedleBlade = document.getElementById('semivario-needle-blade');
+      const semivarioNeedleTip = document.getElementById('semivario-needle-tip');
+      const semivarioAvgNeedleGroup = document.getElementById('semivario-avg-needle-group');
+      const semivarioPeakClimbMarker = document.getElementById('semivario-peak-climb-marker');
+      const semivarioPeakSinkMarker = document.getElementById('semivario-peak-sink-marker');
+      const semivarioHubInner = document.getElementById('semivario-hub-inner');
+      const semivarioHeaderHud = document.getElementById('semivario-header-hud');
+      const semivarioLiveDot = document.getElementById('semivario-live-dot');
+      const semivarioTitleLabel = document.getElementById('semivario-title-label');
+      const semivarioAvgSub = document.getElementById('semivario-avg-sub');
+      const semivarioTrendArrow = document.getElementById('semivario-trend-arrow');
+      const semivarioValueText = document.getElementById('semivario-value-text');
+      const semivarioUnitText = document.getElementById('semivario-unit-text');
+      const semivarioMinmaxText = document.getElementById('semivario-minmax-text');
+      const semivarioStatusBadge = document.getElementById('semivario-status-badge');
+
+      // 生成 28 段 LED 能量弧切分遮罩线（每 0.5 m/s 切一格，营造精致的航电分段光栅感）
+      for (let step = -13; step <= 13; step++) {
+        const deg = 180 + (step / 14) * 90;
+        const p1 = polarToCartesian(SEMI_CX, SEMI_CY, SEMI_R - 9, deg);
+        const p2 = polarToCartesian(SEMI_CX, SEMI_CY, SEMI_R + 9, deg);
+        const cutLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        cutLine.setAttribute('x1', p1.x.toFixed(1));
+        cutLine.setAttribute('y1', p1.y.toFixed(1));
+        cutLine.setAttribute('x2', p2.x.toFixed(1));
+        cutLine.setAttribute('y2', p2.y.toFixed(1));
+        cutLine.setAttribute('stroke', '#000000');
+        cutLine.setAttribute('stroke-width', step === 0 ? '2.8' : '1.8');
+        semiLedCuts.appendChild(cutLine);
+      }
+
+      // 生成每 0.5 m/s 的放射状刻度线，并在右侧弦线外侧整齐排列 +7, +5, +3, 0, -3, -5, -7 标签
+      const rightLabelValues = new Set([7, 5, 3, 0, -3, -5, -7]);
+      for (let step = -14; step <= 14; step++) {
+        const val = step * 0.5;
+        const deg = 180 + (val / SEMI_MAX) * 90; // 90°(-7) -> 180°(0) -> 270°(+7)
+        const isMajor = step % 2 === 0;
+        const isZero = step === 0;
+        const tColor = getStateColor(val);
+
+        const rOuter = SEMI_R - 8;
+        const rInner = isZero ? SEMI_R - 24 : (isMajor ? SEMI_R - 18 : SEMI_R - 13);
+        const p1 = polarToCartesian(SEMI_CX, SEMI_CY, rInner, deg);
+        const p2 = polarToCartesian(SEMI_CX, SEMI_CY, rOuter, deg);
+
+        const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        tick.setAttribute('x1', p1.x.toFixed(1));
+        tick.setAttribute('y1', p1.y.toFixed(1));
+        tick.setAttribute('x2', p2.x.toFixed(1));
+        tick.setAttribute('y2', p2.y.toFixed(1));
+        tick.setAttribute('stroke', tColor);
+        tick.setAttribute('stroke-width', isZero ? '3.2' : (isMajor ? '2.2' : '1.2'));
+        tick.setAttribute('stroke-linecap', 'round');
+        tick.setAttribute('opacity', isMajor ? '0.95' : '0.6');
+        semivarioTicksGroup.appendChild(tick);
+
+        // 右侧垂直对齐数字标注（留足上下安全间距，彻底解决 +7 / -7 被裁切的问题）
+        if (isMajor && rightLabelValues.has(val)) {
+          const labelY = SEMI_CY - (val / SEMI_MAX) * 118;
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          lbl.setAttribute('x', '264');
+          lbl.setAttribute('y', labelY.toFixed(1));
+          lbl.setAttribute('text-anchor', 'start');
+          lbl.setAttribute('dominant-baseline', 'central');
+          lbl.setAttribute('font-size', isZero ? '17.5' : '15.5');
+          lbl.setAttribute('font-weight', '800');
+          lbl.setAttribute('fill', tColor);
+          lbl.textContent = val > 0 ? `+${val}` : String(val);
+          semivarioTicksGroup.appendChild(lbl);
+        }
+      }
+
+      // ==========================================
+      // 3. 动态更新所有控件的函数
       // ==========================================
       // 3. 动态更新四个控件的函数
       // ==========================================
@@ -1391,6 +1718,9 @@
       let currentVal = 0.0;
       let currentSpeed = 42;
       let peakHoldVal = 0.0;
+      let semiAvgVal = 0.0;
+      let semiMaxClimb = 0.0;
+      let semiMaxSink = 0.0;
       let isDark = false;
 
       // ==========================================
@@ -1680,6 +2010,9 @@
 
       resetPeakBtn.addEventListener('click', () => {
         peakHoldVal = currentVal;
+        semiMaxClimb = Math.max(0, currentVal);
+        semiMaxSink = Math.min(0, currentVal);
+        semiAvgVal = currentVal;
         updateGauges(currentVal);
       });
 
@@ -1814,20 +2147,75 @@
           variobarActiveRect.setAttribute('fill', 'url(#varioSinkFill)');
         }
 
-        // 更新峰值保持浮标位置
+        // 更新峰值保持指示条与读数徽章位置
         const peakY = varioBarValueToY(peakHoldVal);
-        const peakColor = getStateColor(peakHoldVal);
         variobarPeakGroup.setAttribute('transform', `translate(0, ${peakY.toFixed(1)})`);
-        variobarPeakBar.setAttribute('fill', peakColor);
-        const peakFormatted = (Math.abs(peakHoldVal) < 0.05 ? 0 : peakHoldVal).toFixed(1);
-        variobarPeakText.textContent = `峰值保持：${peakHoldVal > 0.05 ? '+' : ''}${peakFormatted} m/s`;
+        variobarPeakBar.setAttribute('fill', getStateColor(peakHoldVal));
+        const peakFmt = (Math.abs(peakHoldVal) < 0.05 ? 0 : peakHoldVal).toFixed(1);
+        variobarPeakText.textContent = `峰值保持：${peakHoldVal > 0.05 ? '+' : ''}${peakFmt} m/s`;
 
-        // 更新右侧随动数字读数徽章（跟随光柱顶端上下浮动，限位防溢出）
-        const badgeY = Math.max(24, Math.min(268, varioTargetY - 24));
-        variobarBadgeGroup.setAttribute('transform', `translate(168, ${badgeY.toFixed(1)})`);
+        const clampedBadgeY = Math.max(18, Math.min(274, varioTargetY - 24));
+        variobarBadgeGroup.setAttribute('transform', `translate(184, ${clampedBadgeY.toFixed(1)})`);
         variobarReadoutBox.setAttribute('stroke', stateColor);
         variobarValueText.setAttribute('fill', stateColor);
         variobarValueText.textContent = val > 0.05 ? `+${formatted}` : formatted;
+
+        // --- D. 更新重新设计的 VARIO 半圆形高度变化指示表（航电专业版 · 靠右贴边） ---
+        // 平滑更新 10s 均值与历史最大爬升/下沉极值
+        semiAvgVal = semiAvgVal * 0.82 + val * 0.18;
+        if (val > semiMaxClimb) semiMaxClimb = val;
+        if (val < semiMaxSink) semiMaxSink = val;
+
+        const semiTargetDeg = 180 + (val / SEMI_MAX) * 90;
+        const semiAvgDeg = 180 + (semiAvgVal / SEMI_MAX) * 90;
+        const peakClimbDeg = 180 + (semiMaxClimb / SEMI_MAX) * 90;
+        const peakSinkDeg = 180 + (semiMaxSink / SEMI_MAX) * 90;
+
+        // 瞬时主指针
+        semivarioNeedleGroup.setAttribute('transform', `rotate(${semiTargetDeg.toFixed(1)} ${SEMI_CX} ${SEMI_CY})`);
+        semivarioNeedleBlade.setAttribute('fill', stateColor);
+        semivarioNeedleTip.setAttribute('fill', stateColor);
+        semivarioHubInner.setAttribute('fill', stateColor);
+
+        // 10s 均值辅助菱形指针（rotate 基准为 0°=向右，所以减去 180° 对齐左侧半圆坐标系）
+        semivarioAvgNeedleGroup.setAttribute('transform', `rotate(${(semiAvgDeg - 180).toFixed(1)} ${SEMI_CX} ${SEMI_CY})`);
+        semivarioPeakClimbMarker.setAttribute('transform', `rotate(${(peakClimbDeg - 180).toFixed(1)} ${SEMI_CX} ${SEMI_CY})`);
+        semivarioPeakSinkMarker.setAttribute('transform', `rotate(${(peakSinkDeg - 180).toFixed(1)} ${SEMI_CX} ${SEMI_CY})`);
+
+        // 顶部航电液晶栏同步变色
+        semivarioLiveDot.style.backgroundColor = stateColor;
+        semivarioTitleLabel.style.color = stateColor;
+        semivarioValueText.style.color = stateColor;
+        semivarioUnitText.style.color = stateColor;
+        semivarioTrendArrow.style.color = stateColor;
+        semivarioHeaderHud.style.borderColor = Math.abs(val) < 0.05 ? (isDark ? '#1e293b' : '#e2e8f0') : `${stateColor}66`;
+
+        semivarioValueText.textContent = val > 0.05 ? `+${formatted}` : formatted;
+        const avgFmt = (Math.abs(semiAvgVal) < 0.05 ? 0 : semiAvgVal).toFixed(1);
+        semivarioAvgSub.textContent = `AVG 10s: ${semiAvgVal > 0.05 ? '+' : ''}${avgFmt} m/s`;
+        semivarioMinmaxText.textContent = `极值：+${semiMaxClimb.toFixed(1)} / ${semiMaxSink.toFixed(1)} m/s`;
+
+        if (Math.abs(val) < 0.05) {
+          semivarioTrendArrow.textContent = '▶';
+          semivarioProgressArc.setAttribute('d', '');
+          semivarioStatusBadge.textContent = '零点平飞 (0.0 m/s)';
+          semivarioStatusBadge.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+          semivarioStatusBadge.style.color = '#10b981';
+        } else if (val > 0) {
+          semivarioTrendArrow.textContent = val > 3.5 ? '▲▲' : '▲';
+          // 正值：从正左 180° 顺时针向上铺开 LED 分段彩色进度弧
+          semivarioProgressArc.setAttribute('d', describeArc(SEMI_CX, SEMI_CY, SEMI_R, 180, semiTargetDeg, 1));
+          semivarioStatusBadge.textContent = `高度上升 +${formatted} m/s`;
+          semivarioStatusBadge.style.backgroundColor = `${stateColor}22`;
+          semivarioStatusBadge.style.color = stateColor;
+        } else {
+          semivarioTrendArrow.textContent = val < -3.5 ? '▼▼' : '▼';
+          // 负值：从正左 180° 逆时针向下铺开 LED 分段彩色进度弧
+          semivarioProgressArc.setAttribute('d', describeArc(SEMI_CX, SEMI_CY, SEMI_R, 180, semiTargetDeg, 0));
+          semivarioStatusBadge.textContent = `高度下降 ${formatted} m/s`;
+          semivarioStatusBadge.style.backgroundColor = `${stateColor}22`;
+          semivarioStatusBadge.style.color = stateColor;
+        }
       }
 
       // ==========================================
@@ -1900,6 +2288,7 @@
         const cardLinear = document.getElementById('card-linear');
         const cardVariobar = document.getElementById('card-variobar');
         const cardSpeed = document.getElementById('card-speed');
+        const cardSemivario = document.getElementById('card-semivario');
         const cardVgraph = document.getElementById('card-vgraph');
         const vgraphContainerEl = document.getElementById('vgraph-container');
         const controlPanel = document.getElementById('control-panel');
@@ -1907,6 +2296,9 @@
         const dialOuterBezel = document.getElementById('dial-outer-bezel');
         const speedFaceBg = document.getElementById('speed-face-bg');
         const speedOuterBezel = document.getElementById('speed-outer-bezel');
+        const semivarioFaceBg = document.getElementById('semivario-face-bg');
+        const semivarioOuterBezel = document.getElementById('semivario-outer-bezel');
+        const semivarioHeaderHudEl = document.getElementById('semivario-header-hud');
         const arcCenterCap = document.getElementById('arc-center-cap');
         const linearScaleWell = document.getElementById('linear-scale-well');
         const variobarHousing = document.getElementById('variobar-housing');
@@ -1917,6 +2309,7 @@
           document.getElementById('footer-linear'),
           document.getElementById('footer-variobar'),
           document.getElementById('footer-speed'),
+          document.getElementById('footer-semivario'),
           document.getElementById('footer-vgraph')
         ];
         const themeIcon = document.getElementById('theme-icon');
@@ -1926,7 +2319,7 @@
           body.classList.remove('bg-slate-50', 'text-slate-900');
           body.classList.add('bg-slate-950', 'text-slate-100');
 
-          [cardArc, cardLinear, cardVariobar, cardSpeed, cardVgraph].forEach((c) => {
+          [cardArc, cardLinear, cardVariobar, cardSpeed, cardSemivario, cardVgraph].forEach((c) => {
             c.classList.remove('from-white', 'to-slate-50/90', 'border-slate-200/90', 'gauge-housing');
             c.classList.add('from-slate-900', 'to-slate-950', 'border-slate-800', 'dark-housing');
           });
@@ -1942,6 +2335,11 @@
           speedOuterBezel.setAttribute('fill', '#334155');
           speedFaceBg.setAttribute('fill', '#0f172a');
           speedFaceBg.setAttribute('stroke', '#334155');
+          semivarioOuterBezel.setAttribute('fill', '#334155');
+          semivarioFaceBg.setAttribute('fill', '#0f172a');
+          semivarioFaceBg.setAttribute('stroke', '#334155');
+          semivarioHeaderHudEl.classList.remove('bg-white/80', 'border-slate-200/80');
+          semivarioHeaderHudEl.classList.add('bg-slate-900/90', 'border-slate-800');
           speedLcdBox.setAttribute('fill', '#1e293b');
           arcCenterCap.setAttribute('fill', '#1e293b');
           arcCenterCap.setAttribute('stroke', '#334155');
@@ -1967,7 +2365,7 @@
           body.classList.remove('bg-slate-950', 'text-slate-100');
           body.classList.add('bg-slate-50', 'text-slate-900');
 
-          [cardArc, cardLinear, cardVariobar, cardSpeed, cardVgraph].forEach((c) => {
+          [cardArc, cardLinear, cardVariobar, cardSpeed, cardSemivario, cardVgraph].forEach((c) => {
             c.classList.remove('from-slate-900', 'to-slate-950', 'border-slate-800', 'dark-housing');
             c.classList.add('from-white', 'to-slate-50/90', 'border-slate-200/90', 'gauge-housing');
           });
@@ -1983,6 +2381,11 @@
           speedOuterBezel.setAttribute('fill', 'url(#bezelRingGradient)');
           speedFaceBg.setAttribute('fill', 'url(#bezelInnerGradient)');
           speedFaceBg.setAttribute('stroke', '#cbd5e1');
+          semivarioOuterBezel.setAttribute('fill', 'url(#bezelRingGradient)');
+          semivarioFaceBg.setAttribute('fill', 'url(#semiDialRadial)');
+          semivarioFaceBg.setAttribute('stroke', '#cbd5e1');
+          semivarioHeaderHudEl.classList.remove('bg-slate-900/90', 'border-slate-800');
+          semivarioHeaderHudEl.classList.add('bg-white/80', 'border-slate-200/80');
           speedLcdBox.setAttribute('fill', '#ffffff');
           arcCenterCap.setAttribute('fill', '#ffffff');
           arcCenterCap.setAttribute('stroke', '#e2e8f0');

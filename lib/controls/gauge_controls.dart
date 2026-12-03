@@ -14,16 +14,27 @@ import 'vario_spectrum_gauges.dart';
 /// fixed reference size and letting [FittedBox] scale the result keeps the
 /// instrument centred and free of overflow at any tile size.
 class _GaugeTile extends StatelessWidget {
-  const _GaugeTile({required this.builder, this.referenceSize = 96});
+  const _GaugeTile({
+    required this.builder,
+    this.referenceSize = 96,
+    this.alignment = Alignment.center,
+  });
 
   final Widget Function(double size) builder;
 
   /// Instrument size the face is laid out at before scaling to the tile.
   final double referenceSize;
 
+  /// Where the scaled instrument sits inside the tile.
+  final Alignment alignment;
+
   @override
   Widget build(BuildContext context) {
-    return FittedBox(fit: BoxFit.contain, child: builder(referenceSize));
+    return FittedBox(
+      fit: BoxFit.contain,
+      alignment: alignment,
+      child: builder(referenceSize),
+    );
   }
 }
 
@@ -63,6 +74,9 @@ class VerticalSpeedGaugeControl extends StatelessWidget {
     final data = FlightDataProvider.of(context);
     final l10n = AppLocalizations.of(context);
     return _GaugeTile(
+      // The half dial is drawn with its flat edge on the right, so it is docked
+      // to the right of the tile and leaves the freed width on the left.
+      alignment: Alignment.centerRight,
       builder: (size) => VarioGauge(
         verticalSpeed: data.verticalSpeed,
         label: l10n.replay3dStatVario,

@@ -62,7 +62,7 @@ void main() {
     final gauge = tester.widget<SpeedGauge>(find.byType(SpeedGauge));
     expect(gauge.groundSpeed, 42);
     expect(gauge.hasData, isTrue);
-    expect(gauge.label, 'SPD');
+    expect(gauge.unit, 'km/h');
   });
 
   testWidgets('ground speed gauge shows a dash without a GPS fix', (

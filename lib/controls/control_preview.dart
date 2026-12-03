@@ -50,7 +50,7 @@ class ControlPreview extends StatelessWidget {
       // ── Instruments: reuse the real painters ──────────────────────────
       case 'ground_speed_gauge':
         return _Instrument(
-          child: SpeedGauge(groundSpeed: 46, label: 'SPD', size: 96),
+          child: SpeedGauge(groundSpeed: 46, size: 96),
         );
       case 'vertical_speed_gauge':
         return _Instrument(

@@ -116,17 +116,12 @@ void main() {
     final altitude = tester.getRect(_badge('altitude'));
     final vario = tester.getRect(_badge('vario'));
 
-    // Ground speed and vertical speed are speedometer dials, altitude is an
-    // altimeter wheel and glide ratio stays a text badge.
-    expect(
-      find.descendant(of: _badge('speed'), matching: find.text('36')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: _badge('speed'), matching: find.text('km/h')),
-      findsOneWidget,
-    );
-    expect(tester.widget<SpeedGauge>(_badge('speed')).groundSpeed, 36);
+    // Ground speed and vertical speed are speedometer dials painted on canvas,
+    // so their readings are read from the instrument instead of a Text node.
+    final speedGauge = tester.widget<SpeedGauge>(_badge('speed'));
+    expect(speedGauge.groundSpeed, 36);
+    expect(speedGauge.unit, 'km/h');
+    expect(speedGauge.hasData, isTrue);
     expect(find.text('10.0'), findsOneWidget);
     expect(tester.widget<AltitudeWheel>(_badge('altitude')).altitude, 500);
     expect(

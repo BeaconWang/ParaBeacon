@@ -39,12 +39,10 @@ class GroundSpeedGaugeControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = FlightDataProvider.of(context);
-    final l10n = AppLocalizations.of(context);
     return _GaugeTile(
       builder: (size) => SpeedGauge(
         // FlightData reports ground speed in km/h, the dial's native unit.
         groundSpeed: data.groundSpeed,
-        label: l10n.replay3dStatSpd,
         hasData: data.hasFix,
         size: size,
       ),

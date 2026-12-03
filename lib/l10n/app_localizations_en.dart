@@ -3448,6 +3448,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingVerticalGraphDotSize => 'Dot size';
 
   @override
+  String get settingVarioShowReadout => 'Show reading badge';
+
+  @override
+  String get settingVarioShowScale => 'Show scale';
+
+  @override
   String get settingTextColor => 'Text color';
 
   @override

@@ -432,6 +432,10 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingVerticalGraphStep;
     case 'dotSize':
       return l10n.settingVerticalGraphDotSize;
+    case 'showReadout':
+      return l10n.settingVarioShowReadout;
+    case 'showVarioScale':
+      return l10n.settingVarioShowScale;
     // `format` is shared by the heading and wind-direction controls; both use
     // the same label and option set.
     case 'format':
@@ -825,6 +829,16 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       key: 'liquidGlass',
       label: 'Glass bottle / liquid fill',
       defaultValue: false,
+    ),
+    ControlSetting.toggle(
+      key: 'showReadout',
+      label: 'Show reading badge',
+      defaultValue: true,
+    ),
+    ControlSetting.toggle(
+      key: 'showVarioScale',
+      label: 'Show scale',
+      defaultValue: true,
     ),
   ],
   'vertical_speed': [

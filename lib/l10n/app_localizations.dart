@@ -6422,6 +6422,18 @@ abstract class AppLocalizations {
   /// **'Dot size'**
   String get settingVerticalGraphDotSize;
 
+  /// No description provided for @settingVarioShowReadout.
+  ///
+  /// In en, this message translates to:
+  /// **'Show reading badge'**
+  String get settingVarioShowReadout;
+
+  /// No description provided for @settingVarioShowScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Show scale'**
+  String get settingVarioShowScale;
+
   /// No description provided for @settingTextColor.
   ///
   /// In en, this message translates to:

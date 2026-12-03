@@ -3278,6 +3278,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingVerticalGraphDotSize => '点大小';
 
   @override
+  String get settingVarioShowReadout => '显示读数框';
+
+  @override
+  String get settingVarioShowScale => '显示刻度';
+
+  @override
   String get settingTextColor => '文字颜色';
 
   @override

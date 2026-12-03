@@ -298,6 +298,8 @@ class ControlWidget extends StatelessWidget {
           child: VarioControl(
             maxScale: control.doubleSetting('maxScale', fallback: 7.0),
             liquidGlass: control.boolSetting('liquidGlass', fallback: false),
+            showReadout: control.boolSetting('showReadout', fallback: true),
+            showScale: control.boolSetting('showVarioScale', fallback: true),
           ),
         );
       case 'vertical_speed':

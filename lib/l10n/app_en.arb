@@ -1241,6 +1241,8 @@
   "settingVerticalGraphInterval": "Shown interval",
   "settingVerticalGraphStep": "Vertical step",
   "settingVerticalGraphDotSize": "Dot size",
+  "settingVarioShowReadout": "Show reading badge",
+  "settingVarioShowScale": "Show scale",
   "settingTextColor": "Text color",
   "settingTextOpacity": "Text opacity",
   "settingReceiveTouch": "Receive touch events",

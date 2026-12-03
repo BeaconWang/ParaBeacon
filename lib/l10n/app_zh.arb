@@ -1163,6 +1163,8 @@
   "settingVerticalGraphInterval": "显示时间范围",
   "settingVerticalGraphStep": "垂直刻度",
   "settingVerticalGraphDotSize": "点大小",
+  "settingVarioShowReadout": "显示读数框",
+  "settingVarioShowScale": "显示刻度",
   "settingTextColor": "文字颜色",
   "settingTextOpacity": "文字不透明度",
   "settingReceiveTouch": "接收触摸事件",

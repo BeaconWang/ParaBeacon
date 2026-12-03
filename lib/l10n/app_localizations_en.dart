@@ -3140,6 +3140,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get controlNoSettings => 'This control has no settings.';
 
   @override
+  String get controlSettingsTabAppearance => 'Appearance';
+
+  @override
+  String get controlSettingsTabMap => 'Map';
+
+  @override
+  String get controlSettingsTabLayers => 'Layers';
+
+  @override
+  String get controlSettingsTabPilots => 'Pilots';
+
+  @override
+  String get controlSettingsTabMarkers => 'Markers';
+
+  @override
+  String get controlSettingsTabPrecision => 'Precision';
+
+  @override
   String get controlWindDir => 'Wind Dir';
 
   @override

@@ -2988,6 +2988,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get controlNoSettings => '此控件没有可设置项。';
 
   @override
+  String get controlSettingsTabAppearance => '外观';
+
+  @override
+  String get controlSettingsTabMap => '地图';
+
+  @override
+  String get controlSettingsTabLayers => '图层';
+
+  @override
+  String get controlSettingsTabPilots => '飞行员';
+
+  @override
+  String get controlSettingsTabMarkers => '标记';
+
+  @override
+  String get controlSettingsTabPrecision => '精度';
+
+  @override
   String get controlWindDir => '风向';
 
   @override

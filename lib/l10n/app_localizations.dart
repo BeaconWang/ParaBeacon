@@ -5864,6 +5864,42 @@ abstract class AppLocalizations {
   /// **'This control has no settings.'**
   String get controlNoSettings;
 
+  /// No description provided for @controlSettingsTabAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get controlSettingsTabAppearance;
+
+  /// No description provided for @controlSettingsTabMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get controlSettingsTabMap;
+
+  /// No description provided for @controlSettingsTabLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Layers'**
+  String get controlSettingsTabLayers;
+
+  /// No description provided for @controlSettingsTabPilots.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilots'**
+  String get controlSettingsTabPilots;
+
+  /// No description provided for @controlSettingsTabMarkers.
+  ///
+  /// In en, this message translates to:
+  /// **'Markers'**
+  String get controlSettingsTabMarkers;
+
+  /// No description provided for @controlSettingsTabPrecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Precision'**
+  String get controlSettingsTabPrecision;
+
   /// No description provided for @controlWindDir.
   ///
   /// In en, this message translates to:

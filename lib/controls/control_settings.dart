@@ -292,6 +292,8 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingShowBearing;
     case 'showTask':
       return l10n.settingShowCompetitionTask;
+    case 'filterOtherPilotsByTask':
+      return l10n.competitionMapTaskFilter;
     case 'showTakeoffLine':
       return l10n.settingShowTakeoffLine;
     case 'showTakeoffPoint':

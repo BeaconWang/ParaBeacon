@@ -443,25 +443,35 @@ void main() {
     await tester.tap(find.text('Open settings'));
     await tester.pumpAndSettle();
 
-    final list = find.byType(ListView).first;
-    Future<void> reveal(String label) async {
+    Future<void> openTab(String label) async {
+      final tab = find.widgetWithText(Tab, label);
+      expect(tab, findsOneWidget, reason: 'Missing tab: $label');
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> reveal(String label, {required String tab}) async {
+      await openTab(tab);
       final target = find.text(label);
-      for (
-        var attempt = 0;
-        target.evaluate().isEmpty && attempt < 50;
-        attempt++
-      ) {
-        await tester.drag(list, const Offset(0, -300));
-        await tester.pump(const Duration(milliseconds: 100));
-      }
       expect(target, findsOneWidget, reason: 'Could not find setting: $label');
       await tester.ensureVisible(target);
       await tester.pump();
     }
 
+    for (final tab in [
+      'Appearance',
+      'Map',
+      'Layers',
+      'Pilots',
+      'Markers',
+      'Precision',
+    ]) {
+      expect(find.widgetWithText(Tab, tab), findsOneWidget, reason: tab);
+    }
+
     expect(find.text('Show landing points'), findsNothing);
 
-    await reveal('Show public pilot locations');
+    await reveal('Show public pilot locations', tab: 'Pilots');
     expect(
       find.text(
         'Shows available public pilot locations from ParaBeacon and XContest LiveTrack.',
@@ -469,7 +479,7 @@ void main() {
       findsOneWidget,
     );
 
-    await reveal('Show offline pilots');
+    await reveal('Show offline pilots', tab: 'Pilots');
     final offlinePilotsTile = find.ancestor(
       of: find.text('Show offline pilots'),
       matching: find.byType(SwitchListTile),
@@ -484,7 +494,7 @@ void main() {
       'Show pilot altitude',
       'Show pilot speed',
     ]) {
-      await reveal(label);
+      await reveal(label, tab: 'Pilots');
       expect(find.text(label), findsOneWidget);
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
@@ -493,7 +503,7 @@ void main() {
     expect(control.boolSetting('showPilotAltitude'), isFalse);
     expect(control.boolSetting('showPilotSpeed'), isFalse);
 
-    await reveal('Pilot flight path opacity');
+    await reveal('Pilot flight path opacity', tab: 'Pilots');
     final pilotTrailOpacitySlider = find.byWidgetPredicate(
       (widget) => widget is Slider && widget.value == 50.0,
     );
@@ -502,45 +512,45 @@ void main() {
     await tester.pump();
     expect(control.doubleSetting('pilotTrailOpacity'), 75.0);
 
-    await reveal('Show take-off point');
+    await reveal('Show take-off point', tab: 'Markers');
     expect(find.text('Take-off marker color'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Show take-off point'));
     await tester.pumpAndSettle();
     expect(find.text('Take-off marker color'), findsNothing);
 
-    await reveal('Show default landing point');
+    await reveal('Show default landing point', tab: 'Markers');
     expect(find.text('Default landing marker color'), findsOneWidget);
     await tester.tap(find.text('Show default landing point'));
     await tester.pumpAndSettle();
     expect(find.text('Default landing marker color'), findsNothing);
 
-    await reveal('Show nearest landing point');
+    await reveal('Show nearest landing point', tab: 'Markers');
     expect(find.text('Nearest landing marker color'), findsOneWidget);
     await tester.tap(find.text('Show nearest landing point'));
     await tester.pumpAndSettle();
     expect(find.text('Nearest landing marker color'), findsNothing);
 
-    await reveal('Show line to take-off');
+    await reveal('Show line to take-off', tab: 'Markers');
     expect(find.text('Take-off line color'), findsNothing);
     await tester.tap(find.text('Show line to take-off'));
     await tester.pumpAndSettle();
     expect(find.text('Take-off line color'), findsOneWidget);
 
-    await reveal('Show line to default landing point');
+    await reveal('Show line to default landing point', tab: 'Markers');
     expect(find.text('Default landing line color'), findsNothing);
     await tester.tap(find.text('Show line to default landing point'));
     await tester.pumpAndSettle();
     expect(find.text('Default landing line color'), findsOneWidget);
 
-    await reveal('Show line to nearest landing point');
+    await reveal('Show line to nearest landing point', tab: 'Markers');
     expect(find.text('Nearest landing line color'), findsNothing);
     await tester.tap(find.text('Show line to nearest landing point'));
     await tester.pumpAndSettle();
     expect(find.text('Nearest landing line color'), findsOneWidget);
 
     expect(find.text('Competition task'), findsNothing);
-    await reveal('Filter pilots by current competition task');
+    await reveal('Filter pilots by current competition task', tab: 'Pilots');
     final taskFilterTile = find.ancestor(
       of: find.text('Filter pilots by current competition task'),
       matching: find.byType(SwitchListTile),

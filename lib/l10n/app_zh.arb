@@ -1048,6 +1048,12 @@
   "bringToFront": "移到顶层",
   "sendToBack": "移到底层",
   "controlNoSettings": "此控件没有可设置项。",
+  "controlSettingsTabAppearance": "外观",
+  "controlSettingsTabMap": "地图",
+  "controlSettingsTabLayers": "图层",
+  "controlSettingsTabPilots": "飞行员",
+  "controlSettingsTabMarkers": "标记",
+  "controlSettingsTabPrecision": "精度",
 
   "controlGpsAltitude": "GPS 高度",
   "controlBaroAltitude": "气压高度",

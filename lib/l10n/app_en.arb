@@ -1120,6 +1120,12 @@
   "bringToFront": "Bring to Front",
   "sendToBack": "Send to Back",
   "controlNoSettings": "This control has no settings.",
+  "controlSettingsTabAppearance": "Appearance",
+  "controlSettingsTabMap": "Map",
+  "controlSettingsTabLayers": "Layers",
+  "controlSettingsTabPilots": "Pilots",
+  "controlSettingsTabMarkers": "Markers",
+  "controlSettingsTabPrecision": "Precision",
 
   "controlGpsAltitude": "GPS Altitude",
   "controlBaroAltitude": "Baro Altitude",

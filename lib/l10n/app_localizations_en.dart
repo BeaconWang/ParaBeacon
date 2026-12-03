@@ -991,6 +991,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get xcontestUploadGlider => 'Glider model';
 
   @override
+  String get xcontestUploadTakeoff => 'Takeoff site';
+
+  @override
+  String get xcontestUploadTakeoffHelper =>
+      'XContest requires the takeoff site name; type one or pick a suggestion';
+
+  @override
   String get xcontestUploadPublic => 'Make this flight public';
 
   @override
@@ -1015,9 +1022,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get xcontestUploadAlreadySubmitted =>
       'XContest already has this flight: this IGC was submitted before, so nothing was uploaded again.';
-
-  @override
-  String get xcontestUploadProgressTitle => 'Uploading to XContest';
 
   @override
   String get xcontestUploadStagePreparing => 'Preparing the IGC file…';

@@ -1880,6 +1880,18 @@ abstract class AppLocalizations {
   /// **'Glider model'**
   String get xcontestUploadGlider;
 
+  /// No description provided for @xcontestUploadTakeoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Takeoff site'**
+  String get xcontestUploadTakeoff;
+
+  /// No description provided for @xcontestUploadTakeoffHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest requires the takeoff site name; type one or pick a suggestion'**
+  String get xcontestUploadTakeoffHelper;
+
   /// No description provided for @xcontestUploadPublic.
   ///
   /// In en, this message translates to:
@@ -1921,12 +1933,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'XContest already has this flight: this IGC was submitted before, so nothing was uploaded again.'**
   String get xcontestUploadAlreadySubmitted;
-
-  /// No description provided for @xcontestUploadProgressTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Uploading to XContest'**
-  String get xcontestUploadProgressTitle;
 
   /// No description provided for @xcontestUploadStagePreparing.
   ///

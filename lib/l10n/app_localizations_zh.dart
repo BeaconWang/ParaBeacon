@@ -931,6 +931,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xcontestUploadGlider => '滑翔伞型号';
 
   @override
+  String get xcontestUploadTakeoff => '起飞场';
+
+  @override
+  String get xcontestUploadTakeoffHelper =>
+      'XContest 认领航班必须填写起飞场名称，可直接输入或选择建议项';
+
+  @override
   String get xcontestUploadPublic => '公开此飞行';
 
   @override
@@ -951,9 +958,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get xcontestUploadAlreadySubmitted =>
       'XContest 已收录过这条航迹（IGC 重复提交），本次未重复上传。';
-
-  @override
-  String get xcontestUploadProgressTitle => '正在上传到 XContest';
 
   @override
   String get xcontestUploadStagePreparing => '正在准备 IGC 文件…';

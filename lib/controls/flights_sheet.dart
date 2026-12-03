@@ -236,6 +236,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               // Header.
               _buildHeader(theme, tracks),
               const Divider(height: 1),
+              const _XContestUploadProgressStrip(),
               Expanded(
                 child: tracks.isEmpty
                     ? _empty(theme)
@@ -888,11 +889,18 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       return;
     }
 
+    final service = XContestFlightUploadService.instance;
     final gliderController = TextEditingController(
       text: track.aircraftLabel ?? AircraftSettings.instance.displayName,
     );
+    // XContest refuses a claim without a takeoff site and only suggests names
+    // after typing, so prefill from the reverse-geocoded launch or the last one.
+    final takeoffController = TextEditingController(
+      text: track.takeoffSite ?? (await service.savedTakeoffName()) ?? '',
+    );
     final commentController = TextEditingController();
     var isPublic = false;
+    if (!mounted) return;
     try {
       final expired =
           DateTime.now().toUtc().difference(track.startTime.toUtc()) >
@@ -937,6 +945,17 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                     onChanged: (_) => setDialogState(() {}),
                   ),
                   const SizedBox(height: 8),
+                  TextField(
+                    controller: takeoffController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: l10n.xcontestUploadTakeoff,
+                      helperText: l10n.xcontestUploadTakeoffHelper,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 8),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.xcontestUploadPublic),
@@ -964,10 +983,13 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 child: Text(l10n.cancel),
               ),
               FilledButton.icon(
-                onPressed: gliderController.text.trim().isEmpty
+                onPressed:
+                    gliderController.text.trim().isEmpty ||
+                        takeoffController.text.trim().isEmpty
                     ? null
                     : () => Navigator.of(dialogContext).pop({
                         'glider': gliderController.text.trim(),
+                        'takeoff': takeoffController.text.trim(),
                         'public': isPublic,
                         'comment': commentController.text.trim(),
                       }),
@@ -980,25 +1002,15 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       );
       if (options == null || !mounted) return;
       final isPublicFlight = options['public'] == true;
-      final service = XContestFlightUploadService.instance;
+      final takeoffName = (options['takeoff'] as String?)?.trim() ?? '';
+      unawaited(service.rememberTakeoffName(takeoffName));
       final upload = service.uploadManually(
         track,
         gliderName: options['glider'] as String,
         isPublic: isPublicFlight,
         comment: options['comment'] as String,
+        takeoffName: takeoffName,
       );
-      // `uploadManually` reports its first stage synchronously, so an upload is
-      // known to be running by the time the progress dialog is opened. The
-      // dialog closes itself once the notifier goes idle again.
-      if (service.progress.value != null) {
-        unawaited(
-          showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => const _XContestUploadProgressDialog(),
-          ),
-        );
-      }
       refreshDetail?.call();
       final success = await upload;
       if (!mounted) return;
@@ -1018,6 +1030,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       );
     } finally {
       gliderController.dispose();
+      takeoffController.dispose();
       commentController.dispose();
     }
   }
@@ -2584,66 +2597,46 @@ FlightDerivedStats _flightDerivedStatsWorker(
   maximumVerticalSpeedMs: request.maximumVerticalSpeedMs,
 );
 
-/// Modal progress for an XContest upload: names the step currently running and
-/// dismisses itself once the service reports no upload in flight.
-class _XContestUploadProgressDialog extends StatefulWidget {
-  const _XContestUploadProgressDialog();
-
-  @override
-  State<_XContestUploadProgressDialog> createState() =>
-      _XContestUploadProgressDialogState();
-}
-
-class _XContestUploadProgressDialogState
-    extends State<_XContestUploadProgressDialog> {
-  final ValueNotifier<XContestUploadProgress?> _progress =
-      XContestFlightUploadService.instance.progress;
-
-  @override
-  void initState() {
-    super.initState();
-    _progress.addListener(_dismissWhenIdle);
-    _dismissWhenIdle();
-  }
-
-  @override
-  void dispose() {
-    _progress.removeListener(_dismissWhenIdle);
-    super.dispose();
-  }
-
-  void _dismissWhenIdle() {
-    if (_progress.value != null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _progress.value != null) return;
-      Navigator.of(context).maybePop();
-    });
-  }
+/// Inline progress for an XContest upload: a thin strip under the list header
+/// that names the step currently running. Deliberately not a dialog, so the
+/// sheet stays usable while the gate answers.
+class _XContestUploadProgressStrip extends StatelessWidget {
+  const _XContestUploadProgressStrip();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return PopScope(
-      canPop: false,
-      child: AlertDialog(
-        title: Text(l10n.xcontestUploadProgressTitle),
-        content: ValueListenableBuilder<XContestUploadProgress?>(
-          valueListenable: _progress,
-          builder: (context, progress, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const LinearProgressIndicator(),
-              const SizedBox(height: 16),
-              Text(
-                _stageLabel(l10n, progress?.stage),
-                style: theme.textTheme.bodyMedium,
+    return ValueListenableBuilder<XContestUploadProgress?>(
+      valueListenable: XContestFlightUploadService.instance.progress,
+      builder: (context, progress, _) {
+        if (progress == null) return const SizedBox.shrink();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _stageLabel(l10n, progress.stage),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
+            const LinearProgressIndicator(minHeight: 2),
+          ],
+        );
+      },
     );
   }
 

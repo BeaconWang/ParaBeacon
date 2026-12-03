@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'aircraft_settings.dart';
 import 'flight_export_service.dart';
@@ -63,6 +64,30 @@ class XContestFlightUploadService extends ChangeNotifier {
 
   /// Server-provided reason for the most recent failed upload, if any.
   String? get lastUploadError => _lastError;
+
+  static const _kTakeoffPreference = 'pb.xcontest.takeoff';
+
+  /// Last takeoff site used for a claim, kept to prefill the upload dialog.
+  Future<String?> savedTakeoffName() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final value = preferences.getString(_kTakeoffPreference)?.trim();
+      return value == null || value.isEmpty ? null : value;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> rememberTakeoffName(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(_kTakeoffPreference, trimmed);
+    } on Object {
+      // Best effort: the name is only a convenience default.
+    }
+  }
 
   void _report(FlightTrack track, XContestUploadStage stage) {
     progress.value = XContestUploadProgress(
@@ -231,12 +256,14 @@ class XContestFlightUploadService extends ChangeNotifier {
     required String gliderName,
     required bool isPublic,
     required String comment,
+    required String takeoffName,
   }) => _upload(
     track,
     isPublic: isPublic,
     automatic: false,
     gliderName: gliderName,
     comment: comment,
+    takeoffName: takeoffName,
   );
 
   Future<bool> _upload(
@@ -245,6 +272,7 @@ class XContestFlightUploadService extends ChangeNotifier {
     required bool automatic,
     String? gliderName,
     String comment = '',
+    String? takeoffName,
   }) async {
     final auth = XContestAuthService.instance;
     if (!auth.isSignedIn || !auth.canUploadTracklogs) {
@@ -271,6 +299,24 @@ class XContestFlightUploadService extends ChangeNotifier {
       return true;
     }
 
+    // XContest refuses to complete a claim without the takeoff site, and it only
+    // offers suggestions after a name is typed, so a name has to come from the
+    // pilot (dialog) or from the reverse-geocoded launch of the flight.
+    final takeoff = (takeoffName ?? track.takeoffSite ?? await savedTakeoffName())
+        ?.trim() ??
+        '';
+    if (takeoff.isEmpty) {
+      debugPrint('xcontest upload skipped: no takeoff site name');
+      if (automatic && track.xcontestAutoUploadPending) {
+        track
+          ..xcontestAutoUploadPending = false
+          ..xcontestAutoUploadDueAt = null
+          ..xcontestAutoUploadRetryAt = null;
+        await _persist(track);
+      }
+      return false;
+    }
+
     final retryAutomatically = automatic || track.xcontestAutoUploadPending;
     _activeUploads.add(track.localId);
     _report(track, XContestUploadStage.preparing);
@@ -290,6 +336,7 @@ class XContestFlightUploadService extends ChangeNotifier {
             : (track.aircraftLabel ?? AircraftSettings.instance.displayName),
         isPublic: isPublic,
         comment: comment.trim(),
+        takeoffName: takeoff,
       );
       track
         ..xcontestUploadStatus = isPublic
@@ -358,6 +405,7 @@ class XContestFlightUploadService extends ChangeNotifier {
     required String gliderName,
     required bool isPublic,
     required String comment,
+    required String takeoffName,
   }) async {
     debugPrint('xcontest upload: claim flow v2');
     final initialHash = sha1.convert(utf8.encode(_seedMaterial)).toString();
@@ -406,6 +454,7 @@ class XContestFlightUploadService extends ChangeNotifier {
         'login[username]': username,
         'login[password]': password,
         'flight[comment]': comment,
+        'flight[takeoff_name]': takeoffName,
         'flight[class]': faiClass,
         'flight[is_active]': isPublic ? 'Y' : 'N',
         'flight[glider_name]': gliderName,
@@ -471,6 +520,7 @@ class XContestFlightUploadService extends ChangeNotifier {
       comment: comment,
       gliderCategory: track.aircraftCategory,
       engineType: track.aircraftEngineType,
+      takeoffName: takeoffName,
     );
     final authTicket = decoded['authTicket'];
     debugPrint(
@@ -582,6 +632,7 @@ class XContestFlightUploadService extends ChangeNotifier {
     required String gliderName,
     required bool isPublic,
     required String comment,
+    required String takeoffName,
     String? gliderCategory,
     String? engineType,
   }) {
@@ -589,6 +640,7 @@ class XContestFlightUploadService extends ChangeNotifier {
       MapEntry('flight[class]', faiClass),
       MapEntry('flight[is_active]', isPublic ? 'Y' : 'N'),
       MapEntry('flight[comment]', comment),
+      MapEntry('flight[takeoff_name]', takeoffName),
       MapEntry('flight[glider_name]', gliderName),
       if (gliderCategory != null && gliderCategory.isNotEmpty)
         MapEntry('flight[glider_catg]', gliderCategory),

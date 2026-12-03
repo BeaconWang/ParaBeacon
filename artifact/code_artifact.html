@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>彩色气压升降指示表预览 (Variometer Gauges)</title>
+  <!-- 加载 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 加载 Inter 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    /* 数字等宽对齐，防止数值跳动时左右晃动 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 仪表盘细腻金属/陶瓷质感微阴影 */
+    .gauge-housing {
+      box-shadow:
+        0 20px 40px -15px rgba(15, 23, 42, 0.14),
+        0 4px 12px -2px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    .dark-housing {
+      box-shadow:
+        0 24px 48px -12px rgba(0, 0, 0, 0.65),
+        0 4px 16px -2px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    /* 自定义滑块样式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #8b5cf6 0%, #3b82f6 25%, #06b6d4 45%, #94a3b8 50%, #10b981 55%, #f59e0b 75%, #ef4444 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #0f172a;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+      margin-top: -7px;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-300" id="app-body">
+  <div class="max-w-5xl mx-auto px-4 py-8 sm:py-12">
+    <!-- 顶部标题栏与主题切换 -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-purple-500/15 text-emerald-700 dark:text-emerald-300 mb-2" id="badge-pill">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Barometric Variometer & Ground Speed UI · 多彩航空/运动仪表预览
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">飞行与运动多彩仪表盘控件</h1>
+        <p class="text-sm text-slate-500 mt-1" id="sub-title">包含「弧形平均升降表」、「直线型升降指示表」、「XCTrack 升降柱」、「汽车码表风格地速表」与「垂直历史曲线图」</p>
+      </div>
+
+      <!-- 浅色 / 深色背景切换按钮 -->
+      <button
+        id="theme-toggle"
+        type="button"
+        class="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-100 transition-all"
+      >
+        <span id="theme-icon">🌙</span>
+        <span id="theme-label">切换深色背景</span>
+      </button>
+    </header>
+
+    <!-- 四个控件展示卡片网格（桌面端 2x2 对称大视野布局） -->
+    <main class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+      <!-- 卡片 1：弧形平均升降表 -->
+      <section
+        id="card-arc"
+        class="gauge-housing rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/90 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
+      >
+        <div class="mb-4">
+          <h2 class="text-lg font-bold">弧形平均升降表</h2>
+          <p class="text-xs text-slate-500 mt-0.5" id="desc-arc">高仿真航空仪表盘 · 右侧开口彩虹刻度环 + 立体金属指针</p>
+        </div>
+
+        <!-- 弧形 SVG 容器 -->
+        <div class="flex-1 flex items-center justify-center py-4">
+          <div class="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
+            <svg id="arc-svg" viewBox="0 0 280 280" class="w-full h-full overflow-visible">
+              <defs>
+                <!-- 表圈立体金属渐变 -->
+                <linearGradient id="bezelRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f8fafc" />
+                  <stop offset="50%" stop-color="#cbd5e1" />
+                  <stop offset="100%" stop-color="#94a3b8" />
+                </linearGradient>
+
+                <linearGradient id="bezelInnerGradient" x1="100%" y1="100%" x2="0%" y2="0%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="55%" stop-color="#f1f5f9" />
+                  <stop offset="100%" stop-color="#e2e8f0" />
+                </linearGradient>
+
+                <!-- 玻璃高光反光层 -->
+                <linearGradient id="glassReflection" x1="15%" y1="0%" x2="85%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55" />
+                  <stop offset="42%" stop-color="#ffffff" stop-opacity="0.08" />
+                  <stop offset="43%" stop-color="#ffffff" stop-opacity="0.0" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.05" />
+                </linearGradient>
+
+                <!-- 全彩彩虹光谱底轨（模拟航空表多色分段） -->
+                <linearGradient id="rainbowTrackGradient" x1="15%" y1="90%" x2="85%" y2="10%">
+                  <stop offset="0%" stop-color="#9333ea" stop-opacity="0.35" />
+                  <stop offset="22%" stop-color="#3b82f6" stop-opacity="0.35" />
+                  <stop offset="42%" stop-color="#06b6d4" stop-opacity="0.35" />
+                  <stop offset="50%" stop-color="#10b981" stop-opacity="0.4" />
+                  <stop offset="68%" stop-color="#84cc16" stop-opacity="0.38" />
+                  <stop offset="84%" stop-color="#f59e0b" stop-opacity="0.4" />
+                  <stop offset="100%" stop-color="#ef4444" stop-opacity="0.42" />
+                </linearGradient>
+
+                <!-- 上升彩色渐变（翠绿 -> 明黄 -> 琥珀橙 -> 炽热红） -->
+                <linearGradient id="climbGradient" x1="0%" y1="80%" x2="90%" y2="10%">
+                  <stop offset="0%" stop-color="#10b981" />
+                  <stop offset="35%" stop-color="#84cc16" />
+                  <stop offset="68%" stop-color="#f59e0b" />
+                  <stop offset="100%" stop-color="#ef4444" />
+                </linearGradient>
+
+                <!-- 下降彩色渐变（青绿 -> 天蓝 -> 宝蓝 -> 霓虹紫） -->
+                <linearGradient id="sinkGradient" x1="0%" y1="20%" x2="90%" y2="90%">
+                  <stop offset="0%" stop-color="#06b6d4" />
+                  <stop offset="35%" stop-color="#0ea5e9" />
+                  <stop offset="70%" stop-color="#3b82f6" />
+                  <stop offset="100%" stop-color="#9333ea" />
+                </linearGradient>
+
+                <!-- 发光与投影滤镜 -->
+                <filter id="arcGlow" x="-25%" y="-25%" width="150%" height="150%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+
+                <filter id="needleDropShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.35" />
+                </filter>
+
+                <filter id="dialInnerShadow" x="-15%" y="-15%" width="130%" height="130%">
+                  <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.12" />
+                </filter>
+              </defs>
+
+              <!-- 0. 仿真仪表物理外框与凹陷表盘底面 -->
+              <circle
+                id="dial-outer-bezel"
+                cx="140"
+                cy="140"
+                r="132"
+                fill="url(#bezelRingGradient)"
+                filter="url(#dialInnerShadow)"
+              />
+              <!-- 表圈四角仿真固定螺丝 -->
+              <g opacity="0.55">
+                <circle cx="38" cy="38" r="4.5" fill="#64748b" />
+                <line x1="35.5" y1="35.5" x2="40.5" y2="40.5" stroke="#e2e8f0" stroke-width="1.2" />
+                <circle cx="242" cy="38" r="4.5" fill="#64748b" />
+                <line x1="239.5" y1="40.5" x2="244.5" y2="35.5" stroke="#e2e8f0" stroke-width="1.2" />
+                <circle cx="38" cy="242" r="4.5" fill="#64748b" />
+                <line x1="35.5" y1="244.5" x2="40.5" y2="239.5" stroke="#e2e8f0" stroke-width="1.2" />
+                <circle cx="242" cy="242" r="4.5" fill="#64748b" />
+                <line x1="239.5" y1="239.5" x2="244.5" y2="244.5" stroke="#e2e8f0" stroke-width="1.2" />
+              </g>
+
+              <!-- 表盘内凹主背景 -->
+              <circle
+                id="dial-face-bg"
+                cx="140"
+                cy="140"
+                r="121"
+                fill="url(#bezelInnerGradient)"
+                stroke="#cbd5e1"
+                stroke-width="1.5"
+              />
+
+              <!-- 1. 外侧细导轨（右侧开口） -->
+              <path
+                id="arc-outline"
+                fill="none"
+                stroke="#94a3b8"
+                stroke-width="1.2"
+                stroke-dasharray="3 3"
+                stroke-linecap="round"
+                opacity="0.5"
+              />
+
+              <!-- 2. 彩虹全彩底轨（右侧开口） -->
+              <path
+                id="arc-track"
+                fill="none"
+                stroke="url(#rainbowTrackGradient)"
+                stroke-width="11"
+                stroke-linecap="round"
+              />
+
+              <!-- 2.5 精细彩色刻度与数字环（由 JS 自动沿右侧开口圆周生成） -->
+              <g id="arc-scale-group"></g>
+
+              <!-- 3. 动态高饱和彩色进度弧 -->
+              <path
+                id="arc-progress"
+                fill="none"
+                stroke="url(#climbGradient)"
+                stroke-width="11"
+                stroke-linecap="round"
+                filter="url(#arcGlow)"
+              />
+
+              <!-- 4. 顶部（12点钟）与底部（6点钟）仿真物理限位刻度 + 左侧零点高亮标记 -->
+              <line
+                id="arc-top-tick"
+                x1="140"
+                y1="30"
+                x2="140"
+                y2="45"
+                stroke="#f59e0b"
+                stroke-width="3.5"
+                stroke-linecap="round"
+              />
+              <line
+                id="arc-bottom-tick"
+                x1="140"
+                y1="235"
+                x2="140"
+                y2="250"
+                stroke="#3b82f6"
+                stroke-width="3.5"
+                stroke-linecap="round"
+              />
+              <line
+                id="arc-zero-tick"
+                x1="28"
+                y1="140"
+                x2="46"
+                y2="140"
+                stroke="#10b981"
+                stroke-width="4.5"
+                stroke-linecap="round"
+              />
+
+              <!-- 5. 仿真航空长指针（从中心延伸向弧线刻度，带有平衡尾翼与立体阴影） -->
+              <g id="arc-needle-group" transform="rotate(180 140 140)" filter="url(#needleDropShadow)">
+                <!-- 指针反向平衡短尾 -->
+                <polygon
+                  points="140,136 116,138 116,142 140,144"
+                  fill="#475569"
+                />
+                <!-- 指针发光主刃（指向圆环轨道外沿） -->
+                <polygon
+                  id="arc-needle-blade"
+                  points="140,134.5 236,139.2 236,140.8 140,145.5"
+                  fill="#10b981"
+                />
+                <!-- 指针高亮白芯脊线，增加立体感 -->
+                <line
+                  x1="145"
+                  y1="140"
+                  x2="232"
+                  y2="140"
+                  stroke="#ffffff"
+                  stroke-width="1.2"
+                  stroke-linecap="round"
+                  opacity="0.85"
+                />
+                <!-- 轨道接触点亮珠 -->
+                <circle
+                  id="arc-needle-dot"
+                  cx="236"
+                  cy="140"
+                  r="4.5"
+                  fill="#10b981"
+                  stroke="#ffffff"
+                  stroke-width="1.8"
+                />
+              </g>
+
+              <!-- 6. 中央微凹数字视窗（避免长指针遮挡数字，营造双层表盘景深） -->
+              <circle
+                id="arc-center-cap"
+                cx="140"
+                cy="140"
+                r="56"
+                fill="#ffffff"
+                stroke="#e2e8f0"
+                stroke-width="2.5"
+                filter="url(#dialInnerShadow)"
+              />
+              <!-- 视窗彩色微光细内圈 -->
+              <circle
+                id="arc-center-ring"
+                cx="140"
+                cy="140"
+                r="51"
+                fill="none"
+                stroke="#10b981"
+                stroke-width="1.5"
+                stroke-opacity="0.45"
+              />
+
+              <!-- 7. 圆内垂直居中三行文字：AVG / 0.0 / m/s -->
+              <text
+                id="arc-label-avg"
+                x="140"
+                y="107"
+                text-anchor="middle"
+                font-size="13"
+                font-weight="800"
+                letter-spacing="2"
+                fill="#64748b"
+              >
+                AVG
+              </text>
+
+              <text
+                id="arc-value-text"
+                x="140"
+                y="153"
+                text-anchor="middle"
+                font-size="42"
+                font-weight="800"
+                class="tabular-nums"
+                fill="#0f172a"
+              >
+                0.0
+              </text>
+
+              <text
+                id="arc-label-unit"
+                x="140"
+                y="179"
+                text-anchor="middle"
+                font-size="14"
+                font-weight="700"
+                fill="#64748b"
+              >
+                m/s
+              </text>
+
+              <!-- 8. 表盘弧面玻璃高光反光遮罩（不阻挡鼠标事件） -->
+              <circle
+                cx="140"
+                cy="140"
+                r="121"
+                fill="url(#glassReflection)"
+                pointer-events="none"
+              />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 底部状态小标签 -->
+        <div class="flex items-center justify-between text-xs pt-3 border-t border-slate-200/70" id="footer-arc">
+          <span class="text-slate-400">量程：-4.0 ~ +4.0 m/s</span>
+          <span id="arc-status-badge" class="px-2.5 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-600">
+            平飞 / 稳定
+          </span>
+        </div>
+      </section>
+
+      <!-- 卡片 2：直线型气压升降指示表 -->
+      <section
+        id="card-linear"
+        class="gauge-housing rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/90 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
+      >
+        <div class="mb-4">
+          <h2 class="text-lg font-bold">直线型气压升降指示表</h2>
+          <p class="text-xs text-slate-500 mt-0.5" id="desc-linear">仿真多色光谱标尺 · 立体发光游标卡尺 + 数字视窗</p>
+        </div>
+
+        <!-- 直线型标尺 SVG 容器 -->
+        <div class="flex-1 flex items-center justify-center py-2">
+          <svg id="linear-svg" viewBox="0 0 320 340" class="w-full max-w-[320px] h-auto overflow-visible">
+            <defs>
+              <!-- 垂直主轴多彩光谱渐变 -->
+              <linearGradient id="linearAxisGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#ef4444" />
+                <stop offset="18%" stop-color="#f97316" />
+                <stop offset="35%" stop-color="#eab308" />
+                <stop offset="48%" stop-color="#10b981" />
+                <stop offset="52%" stop-color="#06b6d4" />
+                <stop offset="70%" stop-color="#3b82f6" />
+                <stop offset="88%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#9333ea" />
+              </linearGradient>
+
+              <!-- 标尺槽背景微光渐变 -->
+              <linearGradient id="linearWellGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.14" />
+                <stop offset="25%" stop-color="#f59e0b" stop-opacity="0.10" />
+                <stop offset="50%" stop-color="#10b981" stop-opacity="0.12" />
+                <stop offset="75%" stop-color="#3b82f6" stop-opacity="0.10" />
+                <stop offset="100%" stop-color="#9333ea" stop-opacity="0.14" />
+              </linearGradient>
+
+              <!-- 指针发光效果 -->
+              <filter id="pointerGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+
+              <filter id="readoutBoxShadow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.12" />
+              </filter>
+            </defs>
+
+            <!-- 右侧仿真仪器标尺底槽（增强立体层次与全彩氛围） -->
+            <rect
+              id="linear-scale-well"
+              x="194"
+              y="12"
+              width="74"
+              height="316"
+              rx="18"
+              fill="url(#linearWellGradient)"
+              stroke="#cbd5e1"
+              stroke-width="1.5"
+            />
+
+            <!-- 左侧仿真数字显示屏胶囊框（默认 Y 居中于 170，随游标上下同步移动） -->
+            <g id="linear-readout-group" transform="translate(0, 170)" filter="url(#readoutBoxShadow)">
+              <rect
+                id="linear-readout-box"
+                x="18"
+                y="-44"
+                width="126"
+                height="88"
+                rx="20"
+                fill="#ffffff"
+                stroke="#cbd5e1"
+                stroke-width="2"
+              />
+              <!-- 显示屏顶部彩色状态指示灯条 -->
+              <rect
+                id="linear-readout-led"
+                x="56"
+                y="-36"
+                width="50"
+                height="4"
+                rx="2"
+                fill="#10b981"
+              />
+              <text
+                id="linear-value-text"
+                x="128"
+                y="2"
+                text-anchor="end"
+                dominant-baseline="central"
+                font-size="44"
+                font-weight="800"
+                class="tabular-nums"
+                fill="#0f172a"
+              >
+                0.0
+              </text>
+              <text
+                id="linear-unit-text"
+                x="128"
+                y="32"
+                text-anchor="end"
+                font-size="12"
+                font-weight="700"
+                fill="#64748b"
+              >
+                m/s
+              </text>
+            </g>
+
+            <!-- 右侧垂直主轴 + 上下向右折角封口（还原原图结构并赋予多彩光谱渐变） -->
+            <path
+              d="M 218 24 L 210 24 L 210 316 L 218 316"
+              fill="none"
+              stroke="url(#linearAxisGradient)"
+              stroke-width="4.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+
+            <!-- 刻度线与数字容器（由 JS 动态生成，每个刻度带独立区间色彩） -->
+            <g id="linear-ticks-group"></g>
+
+            <!-- 动态水平指示游标（从垂直轴向左延伸，带机械卡尺三角头与高亮光晕） -->
+            <g id="linear-pointer-group" transform="translate(0, 170)">
+              <!-- 指示线背景光晕条 -->
+              <line
+                id="linear-pointer-glow"
+                x1="150"
+                y1="0"
+                x2="210"
+                y2="0"
+                stroke="#10b981"
+                stroke-width="9"
+                stroke-linecap="round"
+                opacity="0.32"
+              />
+              <!-- 指示线主体 -->
+              <line
+                id="linear-pointer-line"
+                x1="150"
+                y1="0"
+                x2="210"
+                y2="0"
+                stroke="#10b981"
+                stroke-width="4"
+                stroke-linecap="round"
+                filter="url(#pointerGlow)"
+              />
+              <!-- 左侧箭头端点（指向数字屏） -->
+              <polygon
+                id="linear-pointer-arrow"
+                points="146,0 156,-5.5 156,5.5"
+                fill="#10b981"
+              />
+              <!-- 垂直轴交点立体游标滑块 -->
+              <circle
+                id="linear-pointer-dot"
+                cx="210"
+                cy="0"
+                r="6.5"
+                fill="#10b981"
+                stroke="#ffffff"
+                stroke-width="2.2"
+              />
+            </g>
+          </svg>
+        </div>
+
+        <!-- 底部说明小标签 -->
+        <div class="flex items-center justify-between text-xs pt-3 border-t border-slate-200/70" id="footer-linear">
+          <span class="text-slate-400">分度：主刻度 1.0 / 次刻度 0.5</span>
+          <span id="linear-direction-text" class="font-semibold text-emerald-600">● 零点基准 (0.0)</span>
+        </div>
+      </section>
+
+      <!-- 卡片 3：XCTrack 风格垂直升降柱 (Vario Bar) -->
+      <section
+        id="card-variobar"
+        class="gauge-housing rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/90 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
+      >
+        <div class="mb-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold">XCTrack 升降柱</h2>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-600">VARIO BAR</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5" id="desc-variobar">经典滑翔伞飞行仪表 · 多彩分段光柱 + 峰值保持浮标</p>
+        </div>
+
+        <!-- XCTrack Vario Bar SVG 容器 -->
+        <div class="flex-1 flex items-center justify-center py-2">
+          <svg id="variobar-svg" viewBox="0 0 260 340" class="w-full max-w-[260px] h-auto overflow-visible">
+            <defs>
+              <!-- 升降柱上升多彩渐变（保留原有绿->黄->橙->红 Key Color，并在极端强升区延伸亮品红） -->
+              <linearGradient id="varioClimbFill" x1="0%" y1="100%" x2="0%" y2="0%">
+                <stop offset="0%" stop-color="#10b981" />
+                <stop offset="22%" stop-color="#84cc16" />
+                <stop offset="45%" stop-color="#eab308" />
+                <stop offset="68%" stop-color="#f59e0b" />
+                <stop offset="86%" stop-color="#ef4444" />
+                <stop offset="100%" stop-color="#ec4899" />
+              </linearGradient>
+
+              <!-- 升降柱下降多彩渐变（保留原有青->天蓝->宝蓝->紫 Key Color，并在极端急降区延伸深靛紫与洋红紫） -->
+              <linearGradient id="varioSinkFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#06b6d4" />
+                <stop offset="24%" stop-color="#0ea5e9" />
+                <stop offset="50%" stop-color="#3b82f6" />
+                <stop offset="72%" stop-color="#6366f1" />
+                <stop offset="88%" stop-color="#8b5cf6" />
+                <stop offset="100%" stop-color="#c026d3" />
+              </linearGradient>
+
+              <!-- 峰值光晕 -->
+              <filter id="varioBarGlow" x="-30%" y="-15%" width="160%" height="130%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+
+              <!-- 栅格分割遮罩（模拟 XCTrack 经典的分段格子/刻度槽感） -->
+              <pattern id="segmentGrid" width="64" height="7.3" patternUnits="userSpaceOnUse">
+                <rect x="0" y="0" width="64" height="5.6" fill="#ffffff" />
+                <rect x="0" y="5.6" width="64" height="1.7" fill="#000000" />
+              </pattern>
+              <mask id="varioSegmentMask">
+                <rect x="78" y="24" width="64" height="292" fill="url(#segmentGrid)" />
+              </mask>
+            </defs>
+
+            <!-- 1. 仪表外框槽体 -->
+            <rect
+              id="variobar-housing"
+              x="68"
+              y="14"
+              width="84"
+              height="312"
+              rx="16"
+              fill="#f1f5f9"
+              stroke="#cbd5e1"
+              stroke-width="2"
+            />
+
+            <!-- 2. 内部深色/浅色反差凹槽底板 -->
+            <rect
+              id="variobar-well"
+              x="76"
+              y="22"
+              width="68"
+              height="296"
+              rx="10"
+              fill="#e2e8f0"
+            />
+
+            <!-- 3. 背景微弱分段底格（未激活态） -->
+            <rect
+              id="variobar-inactive-grid"
+              x="78"
+              y="24"
+              width="64"
+              height="292"
+              rx="8"
+              fill="#94a3b8"
+              opacity="0.22"
+              mask="url(#varioSegmentMask)"
+            />
+
+            <!-- 4. 动态双向彩色能量柱（从中间 0 基准线向上或向下增长） -->
+            <rect
+              id="variobar-active-rect"
+              x="78"
+              y="170"
+              width="64"
+              height="0"
+              fill="url(#varioClimbFill)"
+              mask="url(#varioSegmentMask)"
+              filter="url(#varioBarGlow)"
+            />
+
+            <!-- 5. 峰值保持指示线（Peak Hold Marker，记录近期最大爬升或最大下沉） -->
+            <g id="variobar-peak-group" transform="translate(0, 170)">
+              <rect
+                id="variobar-peak-bar"
+                x="76"
+                y="-2"
+                width="68"
+                height="4"
+                rx="2"
+                fill="#f59e0b"
+              />
+            </g>
+
+            <!-- 6. 穿过光柱的水平刻度参照线与右侧数字标签（由 JS 生成） -->
+            <g id="variobar-scale-group"></g>
+
+            <!-- 7. 中央 0.0 黄金基准线与两侧三角卡口 -->
+            <g id="variobar-zero-line">
+              <line
+                x1="64"
+                y1="170"
+                x2="156"
+                y2="170"
+                stroke="#0f172a"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                id="variobar-zero-stroke"
+              />
+              <polygon points="62,170 69,165.5 69,174.5" fill="#10b981" />
+              <polygon points="158,170 151,165.5 151,174.5" fill="#10b981" />
+            </g>
+
+            <!-- 8. 顶部集成数字读数徽章（XCTrack 常见顶置/悬浮读数框） -->
+            <g id="variobar-badge-group" transform="translate(184, 146)">
+              <rect
+                id="variobar-readout-box"
+                x="0"
+                y="0"
+                width="68"
+                height="48"
+                rx="12"
+                fill="#ffffff"
+                stroke="#10b981"
+                stroke-width="2"
+                filter="url(#readoutBoxShadow)"
+              />
+              <text
+                id="variobar-value-text"
+                x="34"
+                y="21"
+                text-anchor="middle"
+                dominant-baseline="central"
+                font-size="22"
+                font-weight="800"
+                class="tabular-nums"
+                fill="#10b981"
+              >
+                0.0
+              </text>
+              <text
+                x="34"
+                y="38"
+                text-anchor="middle"
+                font-size="9.5"
+                font-weight="700"
+                fill="#64748b"
+              >
+                m/s
+              </text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 底部峰值重置与状态 -->
+        <div class="flex items-center justify-between text-xs pt-3 border-t border-slate-200/70" id="footer-variobar">
+          <span id="variobar-peak-text" class="text-slate-400 tabular-nums">峰值保持：0.0 m/s</span>
+          <button
+            type="button"
+            id="reset-peak-btn"
+            class="px-2 py-0.5 rounded-md font-semibold bg-slate-500/10 text-slate-600 hover:bg-slate-500/20 transition"
+          >
+            重置峰值
+          </button>
+        </div>
+      </section>
+
+      <!-- 卡片 4：地速表（类似汽车码表） -->
+      <section
+        id="card-speed"
+        class="gauge-housing rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/90 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
+      >
+        <div class="mb-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold">地速表 (Ground Speed)</h2>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600">GS · KM/H</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5" id="desc-speed">经典汽车码表造型 · 270° 多彩速度弧 + 立体中轴指针</p>
+        </div>
+
+        <!-- 汽车码表风格 SVG 容器 -->
+        <div class="flex-1 flex items-center justify-center py-4">
+          <div class="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
+            <svg id="speed-svg" viewBox="0 0 280 280" class="w-full h-full overflow-visible">
+              <defs>
+                <!-- 速度光谱渐变（0 -> 100 km/h：青蓝 -> 翠绿 -> 金黄 -> 橙红） -->
+                <linearGradient id="speedSpectrumGradient" x1="15%" y1="85%" x2="85%" y2="85%">
+                  <stop offset="0%" stop-color="#06b6d4" />
+                  <stop offset="32%" stop-color="#10b981" />
+                  <stop offset="68%" stop-color="#f59e0b" />
+                  <stop offset="100%" stop-color="#ef4444" />
+                </linearGradient>
+
+                <linearGradient id="speedTrackBgGradient" x1="15%" y1="85%" x2="85%" y2="85%">
+                  <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.22" />
+                  <stop offset="32%" stop-color="#10b981" stop-opacity="0.22" />
+                  <stop offset="68%" stop-color="#f59e0b" stop-opacity="0.24" />
+                  <stop offset="100%" stop-color="#ef4444" stop-opacity="0.28" />
+                </linearGradient>
+              </defs>
+
+              <!-- 外金属表圈 -->
+              <circle
+                id="speed-outer-bezel"
+                cx="140"
+                cy="140"
+                r="132"
+                fill="url(#bezelRingGradient)"
+                filter="url(#dialInnerShadow)"
+              />
+
+              <!-- 表盘内凹背景 -->
+              <circle
+                id="speed-face-bg"
+                cx="140"
+                cy="140"
+                r="121"
+                fill="url(#bezelInnerGradient)"
+                stroke="#cbd5e1"
+                stroke-width="1.5"
+              />
+
+              <!-- 码表底轨（270° 底部开口） -->
+              <path
+                id="speed-track-bg"
+                fill="none"
+                stroke="url(#speedTrackBgGradient)"
+                stroke-width="12"
+                stroke-linecap="round"
+              />
+
+              <!-- 动态彩色速度进度弧 -->
+              <path
+                id="speed-progress-arc"
+                fill="none"
+                stroke="url(#speedSpectrumGradient)"
+                stroke-width="12"
+                stroke-linecap="round"
+                filter="url(#arcGlow)"
+              />
+
+              <!-- 码表刻度与数字（0 - 100，由 JS 自动生成） -->
+              <g id="speed-ticks-group"></g>
+
+              <!-- 底部数字液晶读数视窗（位于码表底部开口正中） -->
+              <g transform="translate(86, 196)">
+                <rect
+                  id="speed-lcd-box"
+                  x="0"
+                  y="0"
+                  width="108"
+                  height="48"
+                  rx="12"
+                  fill="#ffffff"
+                  stroke="#cbd5e1"
+                  stroke-width="1.8"
+                  filter="url(#dialInnerShadow)"
+                />
+                <text
+                  id="speed-value-text"
+                  x="54"
+                  y="21"
+                  text-anchor="middle"
+                  dominant-baseline="central"
+                  font-size="25"
+                  font-weight="800"
+                  class="tabular-nums"
+                  fill="#0f172a"
+                >
+                  42
+                </text>
+                <text
+                  x="54"
+                  y="39"
+                  text-anchor="middle"
+                  font-size="10"
+                  font-weight="700"
+                  letter-spacing="1"
+                  fill="#64748b"
+                >
+                  GS · km/h
+                </text>
+              </g>
+
+              <!-- 汽车码表风格立体指针（默认指向 135° 即 0 刻度处） -->
+              <g id="speed-needle-group" transform="rotate(135 140 140)" filter="url(#needleDropShadow)">
+                <!-- 指针配重短尾 -->
+                <polygon
+                  points="140,134.5 112,137.5 112,142.5 140,145.5"
+                  fill="#334155"
+                />
+                <!-- 指针主刃 -->
+                <polygon
+                  id="speed-needle-blade"
+                  points="140,133.5 234,139 234,141 140,146.5"
+                  fill="#10b981"
+                />
+                <!-- 指针高光脊线 -->
+                <line
+                  x1="142"
+                  y1="140"
+                  x2="230"
+                  y2="140"
+                  stroke="#ffffff"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  opacity="0.9"
+                />
+              </g>
+
+              <!-- 中央机械旋转轴帽（汽车码表标志性中轴圆帽） -->
+              <circle
+                id="speed-hub-outer"
+                cx="140"
+                cy="140"
+                r="18"
+                fill="#1e293b"
+                stroke="#94a3b8"
+                stroke-width="2"
+                filter="url(#needleDropShadow)"
+              />
+              <circle
+                id="speed-hub-inner"
+                cx="140"
+                cy="140"
+                r="8"
+                fill="#10b981"
+                stroke="#ffffff"
+                stroke-width="1.8"
+              />
+
+              <!-- 玻璃高光反光层 -->
+              <circle
+                cx="140"
+                cy="140"
+                r="121"
+                fill="url(#glassReflection)"
+                pointer-events="none"
+              />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 底部状态小标签 -->
+        <div class="flex items-center justify-between text-xs pt-3 border-t border-slate-200/70" id="footer-speed">
+          <span class="text-slate-400">量程：0 ~ 100 km/h</span>
+          <span id="speed-status-badge" class="px-2.5 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-600">
+            巡航速度 (42 km/h)
+          </span>
+        </div>
+      </section>
+
+      <!-- 卡片 5：XCTrack 垂直高度与加速度历史曲线图 (VerticalGraphControl) -->
+      <section
+        id="card-vgraph"
+        class="md:col-span-2 gauge-housing rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/90 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
+      >
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-bold">垂直高度与加速度历史曲线图</h2>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600">VERTICAL GRAPH · 60S</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5" id="desc-vgraph">XCTrack 经典历史轨迹图 · 左侧海拔高度折线采样点 + 右侧垂直加速度正负填充区</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1.5 text-sky-600">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>海拔高度 (m)
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-purple-600">
+              <span class="w-3 h-0.5 bg-purple-500"></span>垂直加速度 (m/s²)
+            </span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-lg bg-slate-500/10 text-slate-600 hover:bg-slate-500/15 transition">
+              <input type="checkbox" id="vgraph-accel-toggle" checked class="accent-purple-600 rounded" />
+              <span>显示加速度填充</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 响应式 Canvas 容器（精确还原 _VerticalGraphPainter 绘制逻辑） -->
+        <div id="vgraph-container" class="w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-100/70">
+          <canvas id="vgraph-canvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- 底部实时高度与垂直加速度读数 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-3 mt-4 border-t border-slate-200/70" id="footer-vgraph">
+          <div class="flex items-center gap-4 tabular-nums">
+            <span id="vgraph-alt-readout" class="font-bold text-sky-600">当前海拔：1200.0 m</span>
+            <span id="vgraph-acc-readout" class="font-bold text-purple-600">垂直加速度：0.00 m/s²</span>
+          </div>
+          <button
+            type="button"
+            id="vgraph-reset-btn"
+            class="px-2.5 py-1 rounded-md font-semibold bg-slate-500/10 text-slate-600 hover:bg-slate-500/20 transition"
+          >
+            重置历史轨迹
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 交互控制面板：双通道滑块 + 快捷预设 -->
+    <section
+      id="control-panel"
+      class="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm transition-colors duration-300"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+        <div>
+          <h3 class="text-base font-bold">实时数据模拟控制器</h3>
+          <p class="text-xs text-slate-500">独立调节「垂直升降速率」与「水平地速」，或开启自动波形演示</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <div class="text-xs sm:text-sm font-bold tabular-nums px-3 py-1 rounded-xl bg-slate-100 text-slate-800" id="control-readout">
+            升降：0.0 m/s
+          </div>
+          <div class="text-xs sm:text-sm font-bold tabular-nums px-3 py-1 rounded-xl bg-amber-500/10 text-amber-700" id="speed-control-readout">
+            地速：42 km/h
+          </div>
+        </div>
+      </div>
+
+      <!-- 双滑块控制区 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-5">
+        <!-- 滑块 1：垂直升降速率 -->
+        <div>
+          <div class="flex justify-between text-xs font-semibold text-slate-400 mb-2 tabular-nums">
+            <span>-7.0 (急降)</span>
+            <span>0.0 (平飞)</span>
+            <span>+7.0 (强升)</span>
+          </div>
+          <input
+            id="vario-slider"
+            type="range"
+            min="-7.0"
+            max="7.0"
+            step="0.1"
+            value="0.0"
+            class="w-full"
+          />
+        </div>
+
+        <!-- 滑块 2：水平地速 (km/h) -->
+        <div>
+          <div class="flex justify-between text-xs font-semibold text-slate-400 mb-2 tabular-nums">
+            <span>0 km/h (悬停/顶风)</span>
+            <span>50 km/h</span>
+            <span>100 km/h (全速俯冲)</span>
+          </div>
+          <input
+            id="speed-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="42"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <!-- 预设按钮组 -->
+      <div class="flex flex-wrap gap-2.5">
+        <button
+          type="button"
+          data-preset="3.4"
+          data-speed="28"
+          class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition"
+        >
+          🚀 热气流盘升 (+3.4 m/s · 28 km/h)
+        </button>
+        <button
+          type="button"
+          data-preset="1.6"
+          data-speed="42"
+          class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition"
+        >
+          🌤️ 温和抬升 (+1.6 m/s · 42 km/h)
+        </button>
+        <button
+          type="button"
+          data-preset="0.0"
+          data-speed="45"
+          class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-500/10 text-slate-600 hover:bg-slate-500/20 transition"
+        >
+          ⚖️ 稳态巡航 (0.0 m/s · 45 km/h)
+        </button>
+        <button
+          type="button"
+          data-preset="-1.8"
+          data-speed="64"
+          class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/10 text-sky-600 hover:bg-sky-500/20 transition"
+        >
+          🪂 加速滑翔 (-1.8 m/s · 64 km/h)
+        </button>
+        <button
+          type="button"
+          data-preset="-3.5"
+          data-speed="88"
+          class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 transition"
+        >
+          📉 俯冲脱离 (-3.5 m/s · 88 km/h)
+        </button>
+        <button
+          type="button"
+          id="simulate-btn"
+          class="ml-auto px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 via-cyan-500 to-indigo-500 text-white shadow-sm hover:opacity-95 transition"
+        >
+          ▶ 自动波形演示
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      // ==========================================
+      // 1. 几何与颜色工具函数
+      // ==========================================
+      const CX = 140;
+      const CY = 140;
+      const RADIUS = 98;
+      const MIN_VAL = -4.0;
+      const MAX_VAL = 4.0;
+
+      // 弧形参数：右侧（3点钟 / 0°）留出约 52° 缺口（从 26° 顺时针绕过底部、左侧、顶部到 334°）
+      // SVG 坐标系中：0° 在正右方(3点)，90° 在正下方(6点)，180° 在正左方(9点，零点基准)，270° 在正上方(12点)
+      const RIGHT_GAP_DEG = 52;
+      const START_ANGLE_CW = RIGHT_GAP_DEG / 2;       // 26°（右侧缺口下方端点）
+      const ARC_TOTAL_DEG = 360 - RIGHT_GAP_DEG;      // 308°（圆环总跨度）
+      const ZERO_ANGLE_DEG = 180;                     // 180°（正左侧 9 点钟位置作为 0.0 起点）
+      const HALF_SPAN_DEG = ARC_TOTAL_DEG / 2;        // 154°（从左侧 180° 向上到 334° 或向下到 26° 的最大摆角）
+
+      // 极坐标转笛卡尔坐标
+      function polarToCartesian(cx, cy, r, angleInDegrees) {
+        const rad = (angleInDegrees * Math.PI) / 180.0;
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad)
+        };
+      }
+
+      // 生成 SVG 圆弧路径
+      function describeArc(cx, cy, r, startAngle, endAngle, sweepFlag) {
+        const start = polarToCartesian(cx, cy, r, startAngle);
+        const end = polarToCartesian(cx, cy, r, endAngle);
+        const delta = Math.abs(endAngle - startAngle);
+        const largeArcFlag = delta > 180 ? 1 : 0;
+        return [
+          'M', start.x.toFixed(2), start.y.toFixed(2),
+          'A', r, r, 0, largeArcFlag, sweepFlag, end.x.toFixed(2), end.y.toFixed(2)
+        ].join(' ');
+      }
+
+      // 根据当前速率 (-7.0 ~ +7.0) 返回对应的鲜明状态颜色（保留原有 Key Color，扩展极端区间色彩）
+      function getStateColor(val) {
+        if (Math.abs(val) < 0.05) return '#10b981'; // 零点翠绿 (Key Color)
+        if (val > 0) {
+          if (val < 1.5) return '#10b981'; // 活力绿 (Key Color)
+          if (val < 2.8) return '#f59e0b'; // 琥珀黄橙 (Key Color)
+          if (val < 4.5) return '#ef4444'; // 炽热红 (Key Color)
+          if (val < 6.0) return '#e11d48'; // 玫瑰深红（新增高爬升过渡色）
+          return '#ec4899';                // 霓虹品红（新增 +6 ~ +7 强热气流极值色）
+        } else {
+          const absV = Math.abs(val);
+          if (absV < 1.5) return '#06b6d4'; // 清澈青 (Key Color)
+          if (absV < 2.8) return '#3b82f6'; // 蔚蓝 (Key Color)
+          if (absV < 4.5) return '#8b5cf6'; // 深邃紫 (Key Color)
+          if (absV < 6.0) return '#7c3aed'; // 皇家紫罗兰（新增高下沉过渡色）
+          return '#c026d3';                 // 亮洋红紫（新增 -6 ~ -7 急降极值色）
+        }
+      }
+
+      // ==========================================
+      // 2. 初始化静态 SVG 图形（弧形底轨、刻度环 & 直线刻度）
+      // ==========================================
+      const arcTrack = document.getElementById('arc-track');
+      const arcOutline = document.getElementById('arc-outline');
+      const arcScaleGroup = document.getElementById('arc-scale-group');
+      const arcProgress = document.getElementById('arc-progress');
+      const arcNeedleGroup = document.getElementById('arc-needle-group');
+      const arcNeedleBlade = document.getElementById('arc-needle-blade');
+      const arcNeedleDot = document.getElementById('arc-needle-dot');
+      const arcCenterRing = document.getElementById('arc-center-ring');
+      const arcZeroTick = document.getElementById('arc-zero-tick');
+      const arcValueText = document.getElementById('arc-value-text');
+      const arcStatusBadge = document.getElementById('arc-status-badge');
+
+      // 绘制右侧开口的圆环底轨（从 26° 顺时针画 308° 到 334°）
+      const fullTrackPath = describeArc(CX, CY, RADIUS, START_ANGLE_CW, START_ANGLE_CW + ARC_TOTAL_DEG, 1);
+      const outerOutlinePath = describeArc(CX, CY, RADIUS + 11, START_ANGLE_CW, START_ANGLE_CW + ARC_TOTAL_DEG, 1);
+      arcTrack.setAttribute('d', fullTrackPath);
+      arcOutline.setAttribute('d', outerOutlinePath);
+
+      // 沿圆环轨道生成仿真多彩精细刻度与数字标注（-4 到 +4，含 0.5 细分刻度）
+      for (let step = -8; step <= 8; step++) {
+        const val = step * 0.5;
+        const deg = ZERO_ANGLE_DEG + (val / MAX_VAL) * HALF_SPAN_DEG;
+        const isMajor = step % 2 === 0;
+        const tickColor = getStateColor(val);
+
+        const innerPt = polarToCartesian(CX, CY, isMajor ? RADIUS - 12 : RADIUS - 9, deg);
+        const outerPt = polarToCartesian(CX, CY, RADIUS - 5, deg);
+
+        const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        tick.setAttribute('x1', innerPt.x.toFixed(1));
+        tick.setAttribute('y1', innerPt.y.toFixed(1));
+        tick.setAttribute('x2', outerPt.x.toFixed(1));
+        tick.setAttribute('y2', outerPt.y.toFixed(1));
+        tick.setAttribute('stroke', tickColor);
+        tick.setAttribute('stroke-width', isMajor ? '2.2' : '1.3');
+        tick.setAttribute('stroke-linecap', 'round');
+        tick.setAttribute('opacity', isMajor ? '0.9' : '0.65');
+        arcScaleGroup.appendChild(tick);
+
+        // 偶数整数刻度（-4, -2, 0, +2, +4）在内侧印制迷你刻度值，增强仿真仪器专业感
+        if (step % 4 === 0) {
+          const textPt = polarToCartesian(CX, CY, RADIUS - 23, deg);
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          lbl.setAttribute('x', textPt.x.toFixed(1));
+          lbl.setAttribute('y', textPt.y.toFixed(1));
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.setAttribute('dominant-baseline', 'central');
+          lbl.setAttribute('font-size', '10.5');
+          lbl.setAttribute('font-weight', '800');
+          lbl.setAttribute('fill', tickColor);
+          lbl.textContent = val > 0 ? `+${val}` : String(val);
+          arcScaleGroup.appendChild(lbl);
+        }
+      }
+
+      // 初始化直线型标尺刻度（4 到 -4，含 0.5 次级刻度）
+      const linearTicksGroup = document.getElementById('linear-ticks-group');
+      const AXIS_X = 210;
+      const TOP_Y = 24;
+      const BOTTOM_Y = 316;
+      const MID_Y = (TOP_Y + BOTTOM_Y) / 2; // 170
+      const HALF_HEIGHT = (BOTTOM_Y - TOP_Y) / 2; // 146
+
+      function valueToY(val) {
+        const clamped = Math.max(MIN_VAL, Math.min(MAX_VAL, val));
+        return MID_Y - (clamped / MAX_VAL) * HALF_HEIGHT;
+      }
+
+      // 渲染主刻度和次刻度
+      for (let step = 8; step >= -8; step--) {
+        const val = step * 0.5;
+        const y = valueToY(val);
+        const isMajor = step % 2 === 0;
+        const tickColor = getStateColor(val);
+
+        // 向右伸出的刻度线
+        const tickLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        tickLine.setAttribute('x1', AXIS_X);
+        tickLine.setAttribute('y1', y.toFixed(1));
+        tickLine.setAttribute('x2', isMajor ? AXIS_X + 12 : AXIS_X + 7);
+        tickLine.setAttribute('y2', y.toFixed(1));
+        tickLine.setAttribute('stroke', tickColor);
+        tickLine.setAttribute('stroke-width', isMajor ? '2.6' : '1.6');
+        tickLine.setAttribute('stroke-linecap', 'round');
+        linearTicksGroup.appendChild(tickLine);
+
+        // 整数刻度右侧标注数字
+        if (isMajor && step !== 0) {
+          const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          label.setAttribute('x', AXIS_X + 18);
+          label.setAttribute('y', y.toFixed(1));
+          label.setAttribute('dominant-baseline', 'central');
+          label.setAttribute('font-size', '14.5');
+          label.setAttribute('font-weight', '800');
+          label.setAttribute('fill', tickColor);
+          label.textContent = String(val);
+          linearTicksGroup.appendChild(label);
+        }
+      }
+
+      // 初始化 XCTrack 升降柱（Vario Bar）刻度线与数字（+7 到 -7）
+      const VARIO_BAR_MAX = 7.0;
+      function varioBarValueToY(val) {
+        const clamped = Math.max(-VARIO_BAR_MAX, Math.min(VARIO_BAR_MAX, val));
+        return MID_Y - (clamped / VARIO_BAR_MAX) * HALF_HEIGHT;
+      }
+
+      const variobarScaleGroup = document.getElementById('variobar-scale-group');
+      for (let v = 7; v >= -7; v--) {
+        const y = varioBarValueToY(v);
+        const tickColor = getStateColor(v);
+
+        if (v !== 0) {
+          // 贯穿光柱的半透明细刻度线（XCTrack 经典特征，偶数或极值加粗）
+          const isMajorTick = v % 2 === 0 || Math.abs(v) === 7;
+          const innerLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          innerLine.setAttribute('x1', '76');
+          innerLine.setAttribute('y1', y.toFixed(1));
+          innerLine.setAttribute('x2', '144');
+          innerLine.setAttribute('y2', y.toFixed(1));
+          innerLine.setAttribute('stroke', '#ffffff');
+          innerLine.setAttribute('stroke-width', isMajorTick ? '1.5' : '0.9');
+          innerLine.setAttribute('stroke-opacity', isMajorTick ? '0.75' : '0.4');
+          variobarScaleGroup.appendChild(innerLine);
+        }
+
+        // 左侧刻度数字（+7 到 -7）
+        const numLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        numLabel.setAttribute('x', '56');
+        numLabel.setAttribute('y', y.toFixed(1));
+        numLabel.setAttribute('text-anchor', 'end');
+        numLabel.setAttribute('dominant-baseline', 'central');
+        numLabel.setAttribute('font-size', v === 0 ? '12.5' : '10.5');
+        numLabel.setAttribute('font-weight', '800');
+        numLabel.setAttribute('fill', tickColor);
+        numLabel.textContent = v > 0 ? `+${v}` : String(v);
+        variobarScaleGroup.appendChild(numLabel);
+      }
+
+      // 初始化汽车码表风格地速表（0 ~ 100 km/h，底部开口 270°：从 135° 左下顺时针扫到 405°/45° 右下）
+      const SPEED_MAX = 100;
+      const SPEED_START_DEG = 135;
+      const SPEED_SPAN_DEG = 270;
+      const speedTrackBg = document.getElementById('speed-track-bg');
+      const speedProgressArc = document.getElementById('speed-progress-arc');
+      const speedTicksGroup = document.getElementById('speed-ticks-group');
+      const speedNeedleGroup = document.getElementById('speed-needle-group');
+      const speedNeedleBlade = document.getElementById('speed-needle-blade');
+      const speedHubInner = document.getElementById('speed-hub-inner');
+      const speedValueText = document.getElementById('speed-value-text');
+      const speedLcdBox = document.getElementById('speed-lcd-box');
+      const speedStatusBadge = document.getElementById('speed-status-badge');
+      const speedControlReadout = document.getElementById('speed-control-readout');
+
+      function getSpeedColor(spd) {
+        if (spd < 25) return '#06b6d4'; // 低速青
+        if (spd < 55) return '#10b981'; // 巡航绿
+        if (spd < 80) return '#f59e0b'; // 高速琥珀橙
+        return '#ef4444';               // 极速红
+      }
+
+      // 绘制地速表 270° 底部开口圆弧底轨
+      speedTrackBg.setAttribute('d', describeArc(CX, CY, RADIUS, SPEED_START_DEG, SPEED_START_DEG + SPEED_SPAN_DEG, 1));
+
+      // 生成 0 ~ 100 汽车码表刻度（每 2 km/h 一小格，每 10 km/h 一大格并标数字）
+      for (let spd = 0; spd <= SPEED_MAX; spd += 2) {
+        const deg = SPEED_START_DEG + (spd / SPEED_MAX) * SPEED_SPAN_DEG;
+        const isMajor = spd % 10 === 0;
+        const isMid = spd % 5 === 0 && !isMajor;
+        const tColor = getSpeedColor(spd);
+
+        const rOuter = RADIUS - 5;
+        const rInner = isMajor ? RADIUS - 16 : (isMid ? RADIUS - 12 : RADIUS - 9);
+        const p1 = polarToCartesian(CX, CY, rInner, deg);
+        const p2 = polarToCartesian(CX, CY, rOuter, deg);
+
+        const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        tick.setAttribute('x1', p1.x.toFixed(1));
+        tick.setAttribute('y1', p1.y.toFixed(1));
+        tick.setAttribute('x2', p2.x.toFixed(1));
+        tick.setAttribute('y2', p2.y.toFixed(1));
+        tick.setAttribute('stroke', tColor);
+        tick.setAttribute('stroke-width', isMajor ? '2.5' : '1.2');
+        tick.setAttribute('stroke-linecap', 'round');
+        tick.setAttribute('opacity', isMajor ? '0.95' : '0.6');
+        speedTicksGroup.appendChild(tick);
+
+        if (isMajor) {
+          const textPt = polarToCartesian(CX, CY, RADIUS - 28, deg);
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          lbl.setAttribute('x', textPt.x.toFixed(1));
+          lbl.setAttribute('y', textPt.y.toFixed(1));
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.setAttribute('dominant-baseline', 'central');
+          lbl.setAttribute('font-size', '11.5');
+          lbl.setAttribute('font-weight', '800');
+          lbl.setAttribute('fill', tColor);
+          lbl.textContent = String(spd);
+          speedTicksGroup.appendChild(lbl);
+        }
+      }
+
+      // ==========================================
+      // 3. 动态更新四个控件的函数
+      // ==========================================
+      // 3. 动态更新两个控件的函数
+      // ==========================================
+      const linearValueText = document.getElementById('linear-value-text');
+      const linearReadoutGroup = document.getElementById('linear-readout-group');
+      const linearReadoutBox = document.getElementById('linear-readout-box');
+      const linearReadoutLed = document.getElementById('linear-readout-led');
+      const linearPointerGroup = document.getElementById('linear-pointer-group');
+      const linearPointerGlow = document.getElementById('linear-pointer-glow');
+      const linearPointerLine = document.getElementById('linear-pointer-line');
+      const linearPointerArrow = document.getElementById('linear-pointer-arrow');
+      const linearPointerDot = document.getElementById('linear-pointer-dot');
+      const linearDirectionText = document.getElementById('linear-direction-text');
+      const controlReadout = document.getElementById('control-readout');
+
+      // XCTrack Vario Bar 元素引用
+      const variobarActiveRect = document.getElementById('variobar-active-rect');
+      const variobarPeakGroup = document.getElementById('variobar-peak-group');
+      const variobarPeakBar = document.getElementById('variobar-peak-bar');
+      const variobarBadgeGroup = document.getElementById('variobar-badge-group');
+      const variobarReadoutBox = document.getElementById('variobar-readout-box');
+      const variobarValueText = document.getElementById('variobar-value-text');
+      const variobarPeakText = document.getElementById('variobar-peak-text');
+      const resetPeakBtn = document.getElementById('reset-peak-btn');
+
+      let currentVal = 0.0;
+      let currentSpeed = 42;
+      let peakHoldVal = 0.0;
+      let isDark = false;
+
+      // ==========================================
+      // 3.5 VerticalGraphControl（高度 & 垂直加速度历史图）引擎
+      // ==========================================
+      const vgraphCanvas = document.getElementById('vgraph-canvas');
+      const vgraphContainer = document.getElementById('vgraph-container');
+      const vgraphAccelToggle = document.getElementById('vgraph-accel-toggle');
+      const vgraphAltReadout = document.getElementById('vgraph-alt-readout');
+      const vgraphAccReadout = document.getElementById('vgraph-acc-readout');
+      const vgraphResetBtn = document.getElementById('vgraph-reset-btn');
+
+      const VGRAPH_INTERVAL_SEC = 60.0;
+      const VGRAPH_VERTICAL_STEP = 10.0; // 10m 网格步长，滑块小幅升降也能清晰看到高度阶梯变化
+      const VGRAPH_DOT_SIZE = 2.6;
+      const VGRAPH_FILL_OPACITY = 0.30;
+
+      let vgraphSamples = [];
+      let currentAltitude = 1200.0;
+      let lastTickTimeMs = Date.now();
+
+      function seedVgraphHistory() {
+        const now = Date.now();
+        vgraphSamples = [];
+        let simAlt = 1185.0;
+        // 预填充过去 45 秒的平滑滑翔历史采样点（每 1 秒一个点），让打开页面即可看到丰富图表
+        for (let i = 45; i >= 0; i--) {
+          const t = now - i * 1000;
+          const phase = (45 - i) * 0.16;
+          const vs = Math.sin(phase) * 1.4 + Math.cos(phase * 0.6) * 0.5;
+          simAlt += vs * 1.0;
+          vgraphSamples.push({
+            time: t,
+            altitude: simAlt,
+            verticalSpeed: vs
+          });
+        }
+        currentAltitude = simAlt;
+        lastTickTimeMs = now;
+      }
+
+      // 与 Flutter _VerticalGraphPainter._verticalAccelerationFor 完全一致的三点二阶差分算法
+      function calcVerticalAcceleration(curr, prev, beforePrev) {
+        const currentDt = (curr.time - prev.time) / 1000.0;
+        const previousDt = (prev.time - beforePrev.time) / 1000.0;
+        if (currentDt <= 0 || previousDt <= 0) return 0.0;
+        const currentVs = (curr.verticalSpeed + prev.verticalSpeed) / 2.0;
+        const previousVs = (prev.verticalSpeed + beforePrev.verticalSpeed) / 2.0;
+        return (currentVs - previousVs) / ((currentDt + previousDt) / 2.0);
+      }
+
+      function renderVerticalGraph() {
+        if (!vgraphCanvas || !vgraphContainer) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = vgraphContainer.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+
+        vgraphCanvas.width = Math.round(rect.width * dpr);
+        vgraphCanvas.height = Math.round(rect.height * dpr);
+        const ctx = vgraphCanvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const width = rect.width;
+        const height = rect.height;
+
+        // 背景填充（对应 surfaceContainerHighest）
+        ctx.fillStyle = isDark ? '#0f172a' : '#f1f5f9';
+        ctx.fillRect(0, 0, width, height);
+
+        const windowEnd = vgraphSamples.length > 0 ? vgraphSamples[vgraphSamples.length - 1].time : Date.now();
+        const cutoff = windowEnd - VGRAPH_INTERVAL_SEC * 1000;
+        const recent = vgraphSamples.filter((s) => s.time >= cutoff);
+
+        if (recent.length < 2) {
+          ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+          ctx.font = '600 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Waiting for flight data', width / 2, height / 2);
+          return;
+        }
+
+        const left = 44;
+        const right = 10;
+        const top = 12;
+        const bottom = 22;
+        const gLeft = left;
+        const gRight = Math.max(left + 1, width - right);
+        const gTop = top;
+        const gBottom = Math.max(top + 1, height - bottom);
+        const gWidth = gRight - gLeft;
+        const gHeight = gBottom - gTop;
+        const gCenterY = gTop + gHeight / 2;
+
+        // 计算海拔范围并按 verticalStep 对齐
+        let minAlt = recent[0].altitude;
+        let maxAlt = minAlt;
+        for (let i = 1; i < recent.length; i++) {
+          minAlt = Math.min(minAlt, recent[i].altitude);
+          maxAlt = Math.max(maxAlt, recent[i].altitude);
+        }
+        const step = VGRAPH_VERTICAL_STEP;
+        const range = Math.max(step, maxAlt - minAlt);
+        const center = (minAlt + maxAlt) / 2.0;
+        const graphMin = Math.floor((center - range / 2) / step) * step;
+        const graphMax = Math.ceil((center + range / 2) / step) * step;
+        const altitudeSpan = Math.max(step, graphMax - graphMin);
+
+        // 计算垂直加速度序列
+        const showAccel = vgraphAccelToggle.checked;
+        const accelValues = [];
+        if (showAccel) {
+          accelValues.push(0.0, 0.0);
+          for (let i = 2; i < recent.length; i++) {
+            accelValues.push(calcVerticalAcceleration(recent[i], recent[i - 1], recent[i - 2]));
+          }
+        }
+        const accelAbsMax = accelValues.reduce((acc, v) => Math.max(acc, Math.abs(v)), 0.0);
+        const accelScale = Math.max(1.0, accelAbsMax * 1.15);
+
+        // 绘制水平网格线与左侧海拔刻度数字
+        ctx.strokeStyle = isDark ? 'rgba(248, 250, 252, 0.12)' : 'rgba(15, 23, 42, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        for (let alt = graphMin; alt <= graphMax + step / 2; alt += step) {
+          const y = gBottom - ((alt - graphMin) / altitudeSpan) * gHeight;
+          ctx.beginPath();
+          ctx.moveTo(gLeft, y);
+          ctx.lineTo(gRight, y);
+          ctx.stroke();
+
+          ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+          ctx.fillText(Math.round(alt).toString(), left - 6, y);
+        }
+
+        // 右侧垂直加速度量程标注 (+scale, 0, -scale)
+        if (showAccel) {
+          ctx.fillStyle = isDark ? '#c084fc' : '#9333ea';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`+${accelScale.toFixed(1)}`, gRight, gTop);
+          ctx.textBaseline = 'middle';
+          ctx.fillText('0', gRight, gCenterY);
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`-${accelScale.toFixed(1)}`, gRight, gBottom);
+        }
+
+        // 底部时间轴标注 (60s -> 0s)
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.textBaseline = 'top';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${Math.round(VGRAPH_INTERVAL_SEC)}s`, gLeft, gBottom + 4);
+        ctx.textAlign = 'right';
+        ctx.fillText('0s', gRight, gBottom + 4);
+
+        const windowMs = VGRAPH_INTERVAL_SEC * 1000.0;
+        const getAltPoint = (s) => {
+          const ageMs = windowEnd - s.time;
+          const x = gLeft + (1.0 - Math.max(0, Math.min(1, ageMs / windowMs))) * gWidth;
+          const y = gBottom - Math.max(0, Math.min(1, (s.altitude - graphMin) / altitudeSpan)) * gHeight;
+          return { x, y };
+        };
+
+        const getAccelPoint = (idx) => {
+          const s = recent[idx];
+          const ageMs = windowEnd - s.time;
+          const x = gLeft + (1.0 - Math.max(0, Math.min(1, ageMs / windowMs))) * gWidth;
+          const acc = accelValues[idx];
+          const y = gCenterY - Math.max(-1, Math.min(1, acc / accelScale)) * (gHeight / 2.0);
+          return { x, y };
+        };
+
+        // 绘制垂直加速度正绿/负红零点过零分割填充区域与紫罗兰折线
+        if (showAccel && accelValues.length > 1) {
+          const posFill = `rgba(16, 185, 129, ${VGRAPH_FILL_OPACITY})`;
+          const negFill = `rgba(239, 68, 68, ${VGRAPH_FILL_OPACITY})`;
+
+          for (let i = 1; i < accelValues.length; i++) {
+            const prevV = accelValues[i - 1];
+            const currV = accelValues[i];
+            const prevP = getAccelPoint(i - 1);
+            const currP = getAccelPoint(i);
+
+            if (prevV === 0 || currV === 0 || Math.sign(prevV) === Math.sign(currV)) {
+              ctx.fillStyle = (prevV + currV) >= 0 ? posFill : negFill;
+              ctx.beginPath();
+              ctx.moveTo(prevP.x, gCenterY);
+              ctx.lineTo(prevP.x, prevP.y);
+              ctx.lineTo(currP.x, currP.y);
+              ctx.lineTo(currP.x, gCenterY);
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              // 过零点精确线性插值分割正负面积
+              const fraction = prevV / (prevV - currV);
+              const crossX = prevP.x + (currP.x - prevP.x) * fraction;
+
+              ctx.fillStyle = prevV > 0 ? posFill : negFill;
+              ctx.beginPath();
+              ctx.moveTo(prevP.x, gCenterY);
+              ctx.lineTo(prevP.x, prevP.y);
+              ctx.lineTo(crossX, gCenterY);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = currV > 0 ? posFill : negFill;
+              ctx.beginPath();
+              ctx.moveTo(crossX, gCenterY);
+              ctx.lineTo(currP.x, currP.y);
+              ctx.lineTo(currP.x, gCenterY);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // 垂直加速度曲线
+          ctx.strokeStyle = isDark ? '#c084fc' : '#9333ea';
+          ctx.lineWidth = 1.4;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i < accelValues.length; i++) {
+            const p = getAccelPoint(i);
+            if (i === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        }
+
+        // 绘制海拔高度主折线
+        ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
+        ctx.lineWidth = 2.0;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < recent.length; i++) {
+          const p = getAltPoint(recent[i]);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+
+        // 绘制采样点圆点
+        ctx.fillStyle = isDark ? '#34d399' : '#059669';
+        for (let i = 0; i < recent.length; i++) {
+          const p = getAltPoint(recent[i]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, VGRAPH_DOT_SIZE, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 更新底部状态文字
+        const latestAlt = recent[recent.length - 1].altitude;
+        const latestAcc = accelValues.length > 0 ? accelValues[accelValues.length - 1] : 0;
+        vgraphAltReadout.textContent = `当前海拔：${latestAlt.toFixed(1)} m`;
+        vgraphAccReadout.textContent = `垂直加速度：${latestAcc >= 0 ? '+' : ''}${latestAcc.toFixed(2)} m/s²`;
+      }
+
+      // 持续后台积分更新高度（即使不开启自动波形演示，拖动滑块设定上升/下降率后海拔也会实时爬升或下降）
+      setInterval(() => {
+        const now = Date.now();
+        const dt = Math.min(0.5, (now - lastTickTimeMs) / 1000.0);
+        lastTickTimeMs = now;
+        currentAltitude += currentVal * dt;
+        vgraphSamples.push({
+          time: now,
+          altitude: currentAltitude,
+          verticalSpeed: currentVal
+        });
+        // 清理超过 70 秒的旧采样
+        const minKeep = now - 70000;
+        while (vgraphSamples.length > 2 && vgraphSamples[0].time < minKeep) {
+          vgraphSamples.shift();
+        }
+        renderVerticalGraph();
+      }, 250);
+
+      vgraphAccelToggle.addEventListener('change', renderVerticalGraph);
+      vgraphResetBtn.addEventListener('click', () => {
+        const now = Date.now();
+        currentAltitude = 1200.0;
+        vgraphSamples = [{ time: now, altitude: currentAltitude, verticalSpeed: currentVal }];
+        renderVerticalGraph();
+      });
+      window.addEventListener('resize', renderVerticalGraph);
+
+      resetPeakBtn.addEventListener('click', () => {
+        peakHoldVal = currentVal;
+        updateGauges(currentVal);
+      });
+
+      function updateSpeedGauge(rawSpeed) {
+        const spd = Math.max(0, Math.min(SPEED_MAX, Math.round(Number(rawSpeed))));
+        currentSpeed = spd;
+        const sColor = getSpeedColor(spd);
+        const targetDeg = SPEED_START_DEG + (spd / SPEED_MAX) * SPEED_SPAN_DEG;
+
+        // 旋转码表指针
+        speedNeedleGroup.setAttribute('transform', `rotate(${targetDeg.toFixed(1)} ${CX} ${CY})`);
+        speedNeedleBlade.setAttribute('fill', sColor);
+        speedHubInner.setAttribute('fill', sColor);
+
+        // 更新彩色进度弧
+        if (spd <= 0) {
+          speedProgressArc.setAttribute('d', '');
+        } else {
+          speedProgressArc.setAttribute('d', describeArc(CX, CY, RADIUS, SPEED_START_DEG, targetDeg, 1));
+        }
+
+        // 更新底部数字液晶屏
+        speedValueText.textContent = String(spd);
+        speedValueText.setAttribute('fill', isDark ? '#f8fafc' : '#0f172a');
+        speedLcdBox.setAttribute('stroke', sColor);
+
+        // 更新底部状态标签与控制器读数
+        speedControlReadout.textContent = `地速：${spd} km/h`;
+        speedStatusBadge.style.backgroundColor = `${sColor}20`;
+        speedStatusBadge.style.color = sColor;
+        if (spd === 0) {
+          speedStatusBadge.textContent = '静止 / 悬停 (0 km/h)';
+        } else if (spd < 25) {
+          speedStatusBadge.textContent = `低速盘旋 (${spd} km/h)`;
+        } else if (spd < 55) {
+          speedStatusBadge.textContent = `正常巡航 (${spd} km/h)`;
+        } else if (spd < 80) {
+          speedStatusBadge.textContent = `加速滑翔 (${spd} km/h)`;
+        } else {
+          speedStatusBadge.textContent = `高速俯冲 (${spd} km/h)`;
+        }
+      }
+
+      function updateGauges(rawVal) {
+        const val = Math.max(-VARIO_BAR_MAX, Math.min(VARIO_BAR_MAX, Number(rawVal)));
+        currentVal = val;
+        const formatted = (Math.abs(val) < 0.05 ? 0 : val).toFixed(1);
+        const stateColor = getStateColor(val);
+
+        // 更新顶部控制器读数
+        controlReadout.textContent = `升降：${val > 0.05 ? '+' : ''}${formatted} m/s`;
+
+        // 更新峰值保持（记录绝对值更大的极值，若回归0附近可手动重置）
+        if (Math.abs(val) > Math.abs(peakHoldVal)) {
+          peakHoldVal = val;
+        }
+
+        // --- A. 更新弧形平均升降表（右侧开口，左侧 180° 为 0.0 基准，量程保持 -4 ~ +4 并限位） ---
+        const clampedDialVal = Math.max(MIN_VAL, Math.min(MAX_VAL, val));
+        const targetDeg = ZERO_ANGLE_DEG + (clampedDialVal / MAX_VAL) * HALF_SPAN_DEG;
+        arcNeedleGroup.setAttribute('transform', `rotate(${targetDeg.toFixed(1)} ${CX} ${CY})`);
+        arcNeedleBlade.setAttribute('fill', stateColor);
+        arcNeedleDot.setAttribute('fill', stateColor);
+        arcCenterRing.setAttribute('stroke', stateColor);
+        arcZeroTick.setAttribute('stroke', stateColor);
+
+        arcValueText.textContent = formatted;
+        arcValueText.setAttribute('fill', Math.abs(val) < 0.05 ? (isDark ? '#f8fafc' : '#0f172a') : stateColor);
+
+        if (Math.abs(val) < 0.05) {
+          arcProgress.setAttribute('d', '');
+          arcStatusBadge.textContent = '平飞 / 稳定';
+          arcStatusBadge.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+          arcStatusBadge.style.color = '#10b981';
+        } else if (val > 0) {
+          // 正值：从左侧 180° 顺时针向上延伸至 targetDeg
+          arcProgress.setAttribute('d', describeArc(CX, CY, RADIUS, ZERO_ANGLE_DEG, targetDeg, 1));
+          arcProgress.setAttribute('stroke', 'url(#climbGradient)');
+          arcStatusBadge.textContent = `平均上升 +${formatted} m/s`;
+          arcStatusBadge.style.backgroundColor = `${stateColor}22`;
+          arcStatusBadge.style.color = stateColor;
+        } else {
+          // 负值：从左侧 180° 逆时针向下延伸至 targetDeg
+          arcProgress.setAttribute('d', describeArc(CX, CY, RADIUS, ZERO_ANGLE_DEG, targetDeg, 0));
+          arcProgress.setAttribute('stroke', 'url(#sinkGradient)');
+          arcStatusBadge.textContent = `平均下降 ${formatted} m/s`;
+          arcStatusBadge.style.backgroundColor = `${stateColor}22`;
+          arcStatusBadge.style.color = stateColor;
+        }
+
+        // --- B. 更新直线型气压升降指示表 ---
+        const targetY = valueToY(val);
+        // 左侧数值胶囊框跟随箭头同步上下移动（限制在 56 ~ 284 之间，避免上下极端值超出画布边界）
+        const clampedBoxY = Math.max(56, Math.min(284, targetY));
+        linearReadoutGroup.setAttribute('transform', `translate(0, ${clampedBoxY.toFixed(1)})`);
+        linearValueText.textContent = formatted;
+        linearValueText.setAttribute('fill', Math.abs(val) < 0.05 ? (isDark ? '#f8fafc' : '#0f172a') : stateColor);
+        linearReadoutLed.setAttribute('fill', stateColor);
+        linearReadoutBox.setAttribute('stroke', Math.abs(val) < 0.05 ? (isDark ? '#334155' : '#cbd5e1') : stateColor);
+
+        // 水平指示游标沿垂直轴上下平滑移动
+        linearPointerGroup.setAttribute('transform', `translate(0, ${targetY.toFixed(1)})`);
+        linearPointerGlow.setAttribute('stroke', stateColor);
+        linearPointerLine.setAttribute('stroke', stateColor);
+        linearPointerArrow.setAttribute('fill', stateColor);
+        linearPointerDot.setAttribute('fill', stateColor);
+
+        // 底部方向文案联动
+        linearDirectionText.style.color = stateColor;
+        if (Math.abs(val) < 0.05) {
+          linearDirectionText.textContent = '● 零点基准 (0.0)';
+        } else if (val > 0) {
+          linearDirectionText.textContent = `▲ 爬升中 (+${formatted} m/s)`;
+        } else {
+          linearDirectionText.textContent = `▼ 下降中 (${formatted} m/s)`;
+        }
+
+        // --- C. 更新 XCTrack 升降柱 (Vario Bar: -7.0 ~ +7.0 m/s) ---
+        const varioTargetY = varioBarValueToY(val);
+        if (Math.abs(val) < 0.05) {
+          variobarActiveRect.setAttribute('y', MID_Y);
+          variobarActiveRect.setAttribute('height', '0');
+        } else if (val > 0) {
+          const barHeight = MID_Y - varioTargetY;
+          variobarActiveRect.setAttribute('y', varioTargetY.toFixed(1));
+          variobarActiveRect.setAttribute('height', barHeight.toFixed(1));
+          variobarActiveRect.setAttribute('fill', 'url(#varioClimbFill)');
+        } else {
+          const barHeight = varioTargetY - MID_Y;
+          variobarActiveRect.setAttribute('y', MID_Y);
+          variobarActiveRect.setAttribute('height', barHeight.toFixed(1));
+          variobarActiveRect.setAttribute('fill', 'url(#varioSinkFill)');
+        }
+
+        // 更新峰值保持浮标位置
+        const peakY = varioBarValueToY(peakHoldVal);
+        const peakColor = getStateColor(peakHoldVal);
+        variobarPeakGroup.setAttribute('transform', `translate(0, ${peakY.toFixed(1)})`);
+        variobarPeakBar.setAttribute('fill', peakColor);
+        const peakFormatted = (Math.abs(peakHoldVal) < 0.05 ? 0 : peakHoldVal).toFixed(1);
+        variobarPeakText.textContent = `峰值保持：${peakHoldVal > 0.05 ? '+' : ''}${peakFormatted} m/s`;
+
+        // 更新右侧随动数字读数徽章（跟随光柱顶端上下浮动，限位防溢出）
+        const badgeY = Math.max(24, Math.min(268, varioTargetY - 24));
+        variobarBadgeGroup.setAttribute('transform', `translate(168, ${badgeY.toFixed(1)})`);
+        variobarReadoutBox.setAttribute('stroke', stateColor);
+        variobarValueText.setAttribute('fill', stateColor);
+        variobarValueText.textContent = val > 0.05 ? `+${formatted}` : formatted;
+      }
+
+      // ==========================================
+      // 4. 滑块、预设、自动演示与深浅主题交互
+      // ==========================================
+      const slider = document.getElementById('vario-slider');
+      const speedSlider = document.getElementById('speed-slider');
+      const presetBtns = document.querySelectorAll('.preset-btn');
+      const simulateBtn = document.getElementById('simulate-btn');
+      const themeToggle = document.getElementById('theme-toggle');
+
+      let simTimer = null;
+      let simPhase = 0;
+
+      function stopSimulation() {
+        if (simTimer) {
+          clearInterval(simTimer);
+          simTimer = null;
+          simulateBtn.textContent = '▶ 自动波形演示';
+        }
+      }
+
+      slider.addEventListener('input', (e) => {
+        stopSimulation();
+        updateGauges(parseFloat(e.target.value));
+      });
+
+      speedSlider.addEventListener('input', (e) => {
+        stopSimulation();
+        updateSpeedGauge(parseFloat(e.target.value));
+      });
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopSimulation();
+          const targetVal = parseFloat(btn.getAttribute('data-preset'));
+          const targetSpd = parseFloat(btn.getAttribute('data-speed'));
+          slider.value = targetVal;
+          speedSlider.value = targetSpd;
+          updateGauges(targetVal);
+          updateSpeedGauge(targetSpd);
+        });
+      });
+
+      simulateBtn.addEventListener('click', () => {
+        if (simTimer) {
+          stopSimulation();
+          return;
+        }
+        simulateBtn.textContent = '⏹ 停止演示';
+        simTimer = setInterval(() => {
+          simPhase += 0.07;
+          const waveVal = Math.sin(simPhase) * 4.8 + Math.sin(simPhase * 2.3) * 1.8;
+          const clamped = Math.max(-VARIO_BAR_MAX, Math.min(VARIO_BAR_MAX, Number(waveVal.toFixed(1))));
+          // 地速与爬升/滑翔联动波动（滑翔加速、盘升减速）
+          const simSpd = Math.round(48 - clamped * 4.5 + Math.cos(simPhase * 0.8) * 14);
+          const clampedSpd = Math.max(0, Math.min(SPEED_MAX, simSpd));
+          slider.value = clamped;
+          speedSlider.value = clampedSpd;
+          updateGauges(clamped);
+          updateSpeedGauge(clampedSpd);
+        }, 50);
+      });
+
+      // 深浅模式切换（同步切换仿真表盘与显示屏质感）
+      themeToggle.addEventListener('click', () => {
+        isDark = !isDark;
+        const body = document.getElementById('app-body');
+        const cardArc = document.getElementById('card-arc');
+        const cardLinear = document.getElementById('card-linear');
+        const cardVariobar = document.getElementById('card-variobar');
+        const cardSpeed = document.getElementById('card-speed');
+        const cardVgraph = document.getElementById('card-vgraph');
+        const vgraphContainerEl = document.getElementById('vgraph-container');
+        const controlPanel = document.getElementById('control-panel');
+        const dialFaceBg = document.getElementById('dial-face-bg');
+        const dialOuterBezel = document.getElementById('dial-outer-bezel');
+        const speedFaceBg = document.getElementById('speed-face-bg');
+        const speedOuterBezel = document.getElementById('speed-outer-bezel');
+        const arcCenterCap = document.getElementById('arc-center-cap');
+        const linearScaleWell = document.getElementById('linear-scale-well');
+        const variobarHousing = document.getElementById('variobar-housing');
+        const variobarWell = document.getElementById('variobar-well');
+        const variobarZeroStroke = document.getElementById('variobar-zero-stroke');
+        const footers = [
+          document.getElementById('footer-arc'),
+          document.getElementById('footer-linear'),
+          document.getElementById('footer-variobar'),
+          document.getElementById('footer-speed'),
+          document.getElementById('footer-vgraph')
+        ];
+        const themeIcon = document.getElementById('theme-icon');
+        const themeLabel = document.getElementById('theme-label');
+
+        if (isDark) {
+          body.classList.remove('bg-slate-50', 'text-slate-900');
+          body.classList.add('bg-slate-950', 'text-slate-100');
+
+          [cardArc, cardLinear, cardVariobar, cardSpeed, cardVgraph].forEach((c) => {
+            c.classList.remove('from-white', 'to-slate-50/90', 'border-slate-200/90', 'gauge-housing');
+            c.classList.add('from-slate-900', 'to-slate-950', 'border-slate-800', 'dark-housing');
+          });
+          vgraphContainerEl.classList.remove('border-slate-200/80', 'bg-slate-100/70');
+          vgraphContainerEl.classList.add('border-slate-800', 'bg-slate-950');
+          controlPanel.classList.remove('bg-white', 'border-slate-200/80');
+          controlPanel.classList.add('bg-slate-900', 'border-slate-800');
+
+          // 深色座舱表盘切换
+          dialOuterBezel.setAttribute('fill', '#334155');
+          dialFaceBg.setAttribute('fill', '#0f172a');
+          dialFaceBg.setAttribute('stroke', '#334155');
+          speedOuterBezel.setAttribute('fill', '#334155');
+          speedFaceBg.setAttribute('fill', '#0f172a');
+          speedFaceBg.setAttribute('stroke', '#334155');
+          speedLcdBox.setAttribute('fill', '#1e293b');
+          arcCenterCap.setAttribute('fill', '#1e293b');
+          arcCenterCap.setAttribute('stroke', '#334155');
+          linearReadoutBox.setAttribute('fill', '#0f172a');
+          linearScaleWell.setAttribute('stroke', '#334155');
+          variobarHousing.setAttribute('fill', '#0f172a');
+          variobarHousing.setAttribute('stroke', '#334155');
+          variobarWell.setAttribute('fill', '#1e293b');
+          variobarReadoutBox.setAttribute('fill', '#0f172a');
+          variobarZeroStroke.setAttribute('stroke', '#f8fafc');
+
+          footers.forEach((f) => {
+            f.classList.remove('border-slate-200/70');
+            f.classList.add('border-slate-800');
+          });
+          themeToggle.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+          themeToggle.classList.add('bg-slate-800', 'text-slate-200', 'border-slate-700');
+          controlReadout.classList.remove('bg-slate-100', 'text-slate-800');
+          controlReadout.classList.add('bg-slate-800', 'text-slate-200');
+          themeIcon.textContent = '☀️';
+          themeLabel.textContent = '切换浅色背景';
+        } else {
+          body.classList.remove('bg-slate-950', 'text-slate-100');
+          body.classList.add('bg-slate-50', 'text-slate-900');
+
+          [cardArc, cardLinear, cardVariobar, cardSpeed, cardVgraph].forEach((c) => {
+            c.classList.remove('from-slate-900', 'to-slate-950', 'border-slate-800', 'dark-housing');
+            c.classList.add('from-white', 'to-slate-50/90', 'border-slate-200/90', 'gauge-housing');
+          });
+          vgraphContainerEl.classList.remove('border-slate-800', 'bg-slate-950');
+          vgraphContainerEl.classList.add('border-slate-200/80', 'bg-slate-100/70');
+          controlPanel.classList.remove('bg-slate-900', 'border-slate-800');
+          controlPanel.classList.add('bg-white', 'border-slate-200/80');
+
+          // 浅色精密仪表盘切换
+          dialOuterBezel.setAttribute('fill', 'url(#bezelRingGradient)');
+          dialFaceBg.setAttribute('fill', 'url(#bezelInnerGradient)');
+          dialFaceBg.setAttribute('stroke', '#cbd5e1');
+          speedOuterBezel.setAttribute('fill', 'url(#bezelRingGradient)');
+          speedFaceBg.setAttribute('fill', 'url(#bezelInnerGradient)');
+          speedFaceBg.setAttribute('stroke', '#cbd5e1');
+          speedLcdBox.setAttribute('fill', '#ffffff');
+          arcCenterCap.setAttribute('fill', '#ffffff');
+          arcCenterCap.setAttribute('stroke', '#e2e8f0');
+          linearReadoutBox.setAttribute('fill', '#ffffff');
+          linearScaleWell.setAttribute('stroke', '#cbd5e1');
+          variobarHousing.setAttribute('fill', '#f1f5f9');
+          variobarHousing.setAttribute('stroke', '#cbd5e1');
+          variobarWell.setAttribute('fill', '#e2e8f0');
+          variobarReadoutBox.setAttribute('fill', '#ffffff');
+          variobarZeroStroke.setAttribute('stroke', '#0f172a');
+
+          footers.forEach((f) => {
+            f.classList.remove('border-slate-800');
+            f.classList.add('border-slate-200/70');
+          });
+          themeToggle.classList.remove('bg-slate-800', 'text-slate-200', 'border-slate-700');
+          themeToggle.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+          controlReadout.classList.remove('bg-slate-800', 'text-slate-200');
+          controlReadout.classList.add('bg-slate-100', 'text-slate-800');
+          themeIcon.textContent = '🌙';
+          themeLabel.textContent = '切换深色背景';
+        }
+        updateGauges(currentVal);
+        updateSpeedGauge(currentSpeed);
+        renderVerticalGraph();
+      });
+
+      // 初始化默认状态（升降 0.0 m/s，地速 42 km/h，预置 45s 历史高度轨迹）
+      seedVgraphHistory();
+      updateGauges(0.0);
+      updateSpeedGauge(42);
+      renderVerticalGraph();
+    })();
+  </script>
+</body>
+</html>

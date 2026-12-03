@@ -756,7 +756,7 @@ const Map<String, List<ControlSetting>> _typeSettings = {
     ControlSetting.slider(
       key: 'verticalStep',
       label: 'Vertical step',
-      defaultValue: 50.0,
+      defaultValue: 10.0,
       min: 5.0,
       max: 500.0,
       divisions: 99,
@@ -765,10 +765,10 @@ const Map<String, List<ControlSetting>> _typeSettings = {
     ControlSetting.slider(
       key: 'dotSize',
       label: 'Dot size',
-      defaultValue: 3.0,
+      defaultValue: 2.6,
       min: 1.0,
       max: 8.0,
-      divisions: 14,
+      divisions: 35,
       unit: 'px',
     ),
     ControlSetting.toggle(
@@ -815,7 +815,7 @@ const Map<String, List<ControlSetting>> _typeSettings = {
     ControlSetting.slider(
       key: 'maxScale',
       label: 'Scale (max)',
-      defaultValue: 8.0,
+      defaultValue: 7.0,
       min: 2.0,
       max: 12.0,
       divisions: 10,

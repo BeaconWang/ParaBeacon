@@ -280,8 +280,8 @@ class ControlWidget extends StatelessWidget {
           borderRadius: innerRadius,
           child: VerticalGraphControl(
             intervalSeconds: control.doubleSetting('interval', fallback: 60.0),
-            verticalStep: control.doubleSetting('verticalStep', fallback: 50.0),
-            dotSize: control.doubleSetting('dotSize', fallback: 3.0),
+            verticalStep: control.doubleSetting('verticalStep', fallback: 10.0),
+            dotSize: control.doubleSetting('dotSize', fallback: 2.6),
             showVerticalAcceleration: control.boolSetting(
               'showVerticalAcceleration',
               fallback: true,
@@ -296,7 +296,7 @@ class ControlWidget extends StatelessWidget {
         return ClipRRect(
           borderRadius: innerRadius,
           child: VarioControl(
-            maxScale: control.doubleSetting('maxScale', fallback: 8.0),
+            maxScale: control.doubleSetting('maxScale', fallback: 7.0),
             liquidGlass: control.boolSetting('liquidGlass', fallback: false),
           ),
         );

@@ -3158,6 +3158,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get controlSettingsTabPrecision => 'Precision';
 
   @override
+  String get controlSettingsTabThermal => 'Thermal assistant';
+
+  @override
   String get controlWindDir => 'Wind Dir';
 
   @override
@@ -3836,15 +3839,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingShowThermal => 'Show thermal assistant';
-
-  @override
-  String get settingThermalAssist => 'Thermal assistant';
-
-  @override
-  String get settingThermalAssistZoom => 'Zoom only';
-
-  @override
-  String get settingThermalAssistBubbles => 'Zoom + bubbles';
 
   @override
   String get settingThermalActionSound => 'Thermal action sound';

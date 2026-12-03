@@ -462,6 +462,7 @@ void main() {
       'Appearance',
       'Map',
       'Layers',
+      'Thermal assistant',
       'Pilots',
       'Markers',
       'Precision',
@@ -469,14 +470,10 @@ void main() {
       expect(find.widgetWithText(Tab, tab), findsOneWidget, reason: tab);
     }
 
-    // The redesigned thermal assistant is configured on the Layers tab.
-    await reveal('Thermal assistant', tab: 'Layers');
+    // The thermal assistant has its own tab.
+    await reveal('Thermal action sound', tab: 'Thermal assistant');
+    expect(find.text('Show thermal assistant'), findsOneWidget);
     expect(find.text('Thermal action sound'), findsOneWidget);
-    await tester.ensureVisible(find.text('Zoom + bubbles'));
-    await tester.tap(find.text('Zoom + bubbles'));
-    await tester.pumpAndSettle();
-    expect(control.setting('thermalAssist'), 'bubbles');
-    expect(find.text('Zoom + bubbles'), findsOneWidget);
 
     expect(find.text('Show landing points'), findsNothing);
 

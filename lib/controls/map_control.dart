@@ -311,11 +311,6 @@ class MapControl extends StatefulWidget {
   /// Draw the thermal / climb-assistant ring when climbing.
   final bool showThermal;
 
-  /// Thermal-assistant mode: 'zoom' (only zoom in on strong lift) or 'bubbles'
-  /// (zoom in and paint the drifting bubble trail). Ignored when [showThermal]
-  /// is off. See [ThermalAssistMode].
-  final String thermalAssistMode;
-
   /// Play a chime when the assistant detects a strong climb.
   final bool thermalActionSound;
 
@@ -435,7 +430,6 @@ class MapControl extends StatefulWidget {
     String? tileSource,
     this.showTrack = true,
     this.showThermal = true,
-    this.thermalAssistMode = 'zoom',
     this.thermalActionSound = false,
     this.showAirspace = true,
     this.airspaceCount = 20,
@@ -579,9 +573,6 @@ class _MapControlState extends State<MapControl> {
   /// Drives [_thermalZoomProgress]; only alive while a ramp is in flight.
   Timer? _thermalZoomTimer;
 
-  /// Drifting bubble samples of the current climb (oldest first).
-  final List<_ThermalBubble> _thermalBubbles = [];
-
   /// Turn hint shown while circling a known core, if any.
   ThermalTurnHint? _thermalHint;
 
@@ -690,23 +681,15 @@ class _MapControlState extends State<MapControl> {
         : null;
   }
 
-  /// The assistant mode for this control: the "show thermal" toggle still acts
-  /// as the master switch.
-  ThermalAssistMode get _thermalMode => ThermalAssistMode.fromSetting(
-    enabled: widget.showThermal,
-    mode: widget.thermalAssistMode,
-  );
-
-  /// Feeds one GPS sample into the assistant: latches strong lift, records the
-  /// bubble trail and derives the turn hint.
+  /// Feeds one GPS sample into the assistant: latches strong lift and derives
+  /// the turn hint. The path itself is drawn as the bubble trail on the track
+  /// layer, not here.
   void _updateThermalAssistant(LatLng position, FlightData data) {
-    final mode = _thermalMode;
-    if (mode == ThermalAssistMode.off) {
+    if (!widget.showThermal) {
       if (_thermalStrongLift) {
         _thermalStrongLift = false;
         _startThermalZoomRamp();
       }
-      _thermalBubbles.clear();
       _thermalHint = null;
       return;
     }
@@ -720,31 +703,7 @@ class _MapControlState extends State<MapControl> {
       _startThermalZoomRamp();
     }
 
-    if (mode == ThermalAssistMode.bubbles) {
-      _recordThermalBubble(position, climb);
-    } else if (_thermalBubbles.isNotEmpty) {
-      _thermalBubbles.clear();
-    }
-
     _updateThermalHint(position, data);
-  }
-
-  /// Keeps the last [kThermalBubbleLifetime] of climbing samples, newest last.
-  void _recordThermalBubble(LatLng position, double climbMps) {
-    final now = DateTime.now();
-    if (climbMps >= 0.3) {
-      _thermalBubbles.add(
-        _ThermalBubble(position: position, climbMps: climbMps, time: now),
-      );
-      if (_thermalBubbles.length > kThermalBubbleLimit) {
-        _thermalBubbles.removeRange(
-          0,
-          _thermalBubbles.length - kThermalBubbleLimit,
-        );
-      }
-    }
-    final cutoff = now.subtract(kThermalBubbleLifetime);
-    _thermalBubbles.removeWhere((bubble) => bubble.time.isBefore(cutoff));
   }
 
   /// Chooses between "tighten the turn" (core ahead of the nose) and "flatten
@@ -939,10 +898,7 @@ class _MapControlState extends State<MapControl> {
     }
     // Turning the assistant off must clear its overlay and give the pilot
     // their zoom back instead of leaving the map zoomed in.
-    if ((oldWidget.showThermal && !widget.showThermal) ||
-        (oldWidget.thermalAssistMode != widget.thermalAssistMode &&
-            _thermalMode == ThermalAssistMode.off)) {
-      _thermalBubbles.clear();
+    if (oldWidget.showThermal && !widget.showThermal) {
       _thermalHint = null;
       if (_thermalStrongLift) {
         _thermalStrongLift = false;
@@ -1701,9 +1657,12 @@ class _MapControlState extends State<MapControl> {
                 if (connectionLines.isNotEmpty)
                   PolylineLayer(polylines: connectionLines),
 
-                // Recorded flight track coloured by vertical speed.
+                // Recorded flight path, drawn exactly like the prototype:
+                // a cased vario-coloured line with the bubble trail on top.
                 if (widget.showTrack)
                   PolylineLayer(polylines: _buildTrackPolylines()),
+                if (widget.showTrack)
+                  CircleLayer(circles: _buildTrackBubbles()),
                 if (otherPilotTrails.isNotEmpty)
                   PolylineLayer(polylines: otherPilotTrails),
 
@@ -1798,7 +1757,7 @@ class _MapControlState extends State<MapControl> {
           // Thermal assistant: what the assistant is doing right now - the
           // strong-lift latch, the zoom multiplier and the turn hint. Top
           // centre, so it never collides with the status or zoom chips.
-          if (_thermalMode != ThermalAssistMode.off &&
+          if (widget.showThermal &&
               (_thermalStrongLift ||
                   _thermalZoomProgress > 0.01 ||
                   _thermalHint != null))
@@ -2037,33 +1996,32 @@ class _MapControlState extends State<MapControl> {
 
   // ── Overlay builders ───────────────────────────────────────────────────────
 
-  /// Builds the recorded-flight-track polylines, coloured by vertical speed
-  /// with a continuous gradient (feature 20).
+  /// The recorded track samples inside the "tracklog length" window.
   ///
-  /// The path is painted the way the thermal-assistant blueprint
-  /// (`artifact/map_control_thermal_assistant.html`) does it: one dark casing
-  /// stroke underneath, then the vario-coloured stroke on top, both with round
-  /// caps so the line reads as a single ribbon over any basemap.
-  ///
-  /// Adjacent segments of identical colour are merged into runs to keep the
-  /// layer element count low.
-  List<Polyline> _buildTrackPolylines() {
+  /// `tracklogMinutes == 0` keeps the whole flight; otherwise only the most
+  /// recent N minutes are returned (one sample of lead-in kept so the path
+  /// still reaches the window edge).
+  List<dynamic> _trackSamples() {
     final track = FlightRecorder.instance.currentTrack;
     final all = track?.samples ?? const [];
-    if (all.length < 2) return const [];
+    if (all.isEmpty || widget.tracklogMinutes <= 0) return all;
+    final cutoff = DateTime.now().subtract(
+      Duration(seconds: (widget.tracklogMinutes * 60).round()),
+    );
+    final start = all.indexWhere((s) => s.time.isAfter(cutoff));
+    if (start <= 0) return all;
+    return all.sublist(math.max(0, start - 1));
+  }
 
-    // Tracklog length: keep only the most recent N minutes when configured
-    // (0 == draw the whole track). Mirrors XCTrack's "Tracklog length".
-    final List<dynamic> samples;
-    if (widget.tracklogMinutes > 0) {
-      final cutoff = DateTime.now().subtract(
-        Duration(seconds: (widget.tracklogMinutes * 60).round()),
-      );
-      final start = all.indexWhere((s) => s.time.isAfter(cutoff));
-      samples = start <= 0 ? all : all.sublist(math.max(0, start - 1));
-    } else {
-      samples = all;
-    }
+  /// Builds the recorded flight path line exactly like the prototype: a dark
+  /// casing stroke under a vario-coloured stroke, per segment, with round caps.
+  ///
+  /// Widths follow the prototype's two states: 5.2 px casing over a 3.2 px line
+  /// while the thermal assistant is on, 4.2/2.6 when it is off. Both scale with
+  /// the "thickness of lines" setting. Adjacent segments of the same colour are
+  /// merged into runs to keep the layer element count low.
+  List<Polyline> _buildTrackPolylines() {
+    final samples = _trackSamples();
     if (samples.length < 2) return const [];
 
     // Lightly decimate very long tracks to keep rendering smooth.
@@ -2086,14 +2044,13 @@ class _MapControlState extends State<MapControl> {
 
     double vario(int i) => (pts[i].data.verticalSpeed as double);
 
-    // Widths match the blueprint: 3.2 px of colour inside a 5.2 px casing,
-    // both scaled by the "thickness of lines" setting.
-    final strokeWidth = 3.2 * widget.lineThickness;
-    final casingWidth = 5.2 * widget.lineThickness;
+    final assistantOn = widget.showThermal;
+    final strokeWidth = (assistantOn ? 3.2 : 2.6) * widget.lineThickness;
+    final casingWidth = (assistantOn ? 5.2 : 4.2) * widget.lineThickness;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final out = <Polyline>[
-      // Casing: a single dark ribbon under the whole track. Drawing it once
-      // instead of per run keeps the rim continuous at colour changes.
+      // Casing: one dark ribbon under the whole track, so the rim stays
+      // continuous where the colour changes.
       Polyline(
         points: [for (int i = 0; i < pts.length; i++) at(i)],
         strokeWidth: casingWidth,
@@ -2102,11 +2059,9 @@ class _MapControlState extends State<MapControl> {
         strokeJoin: StrokeJoin.round,
       ),
     ];
-    int runStart = 0;
-    // A segment's colour is derived from the vario at its *end* point using
-    // the same palette as the Vario bar.
-    Color runColor = varioColorFor(vario(1));
 
+    var runStart = 1;
+    var runColor = thermalPathColorFor(vario(1));
     void flush(int endExclusive) {
       if (endExclusive - runStart < 2) return;
       out.add(
@@ -2120,15 +2075,60 @@ class _MapControlState extends State<MapControl> {
       );
     }
 
-    for (int i = 2; i < pts.length; i++) {
-      final c = varioColorFor(vario(i));
-      if (c != runColor) {
+    for (var i = 2; i < pts.length; i++) {
+      final color = thermalPathColorFor(vario(i));
+      if (color != runColor) {
         flush(i);
         runStart = i - 1; // share the endpoint for visual continuity
-        runColor = c;
+        runColor = color;
       }
     }
     flush(pts.length);
+    return out;
+  }
+
+  /// Builds the bubble trail along the recorded path, with the prototype's
+  /// geometry and colours.
+  ///
+  /// Every sampled position becomes a circle sized by its climb rate (2.6-8.2
+  /// px) and tinted with the prototype's see-you ramp. The trail keeps growing
+  /// for as long as the flight is recorded: bubbles never drift with the wind -
+  /// they stay exactly on the path - and only fade with age down to
+  /// [kBubbleFloorOpacity] (20 %).
+  List<CircleMarker> _buildTrackBubbles() {
+    final samples = _trackSamples();
+    if (samples.isEmpty) return const [];
+
+    // Bound the circle count on long flights by thinning the trail rather than
+    // truncating it, so the path still reaches back to take-off.
+    const maxBubbles = 2000;
+    final stride = (samples.length / maxBubbles).ceil().clamp(1, 1000);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rim = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
+    final now = DateTime.now();
+    final out = <CircleMarker>[];
+    for (var i = 0; i < samples.length; i += stride) {
+      final sample = samples[i];
+      final data = sample.data;
+      if (data.hasFix != true) continue;
+      final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
+      final opacity = thermalBubbleOpacity(ageSeconds);
+      final vario = data.verticalSpeed as double;
+      out.add(
+        CircleMarker(
+          point: _shift(
+            LatLng(data.latitude, data.longitude),
+            widget.tileSource,
+          ),
+          // Pixels, not metres: the bubbles keep the prototype's on-screen size
+          // (2.6 px of sink up to 8.2 px of strong lift) at any zoom.
+          radius: thermalBubbleRadiusPx(vario),
+          color: thermalPathColorFor(vario).withValues(alpha: opacity),
+          borderColor: rim.withValues(alpha: opacity),
+          borderStrokeWidth: 1.25,
+        ),
+      );
+    }
     return out;
   }
 
@@ -2345,14 +2345,7 @@ class _MapControlState extends State<MapControl> {
   /// (bottom), then the current core's estimated blue position ring, then the
   /// current core dot on top.
   List<CircleMarker> _buildThermalCircles() {
-    final mode = _thermalMode;
-    if (mode == ThermalAssistMode.off) return const [];
     final out = <CircleMarker>[];
-
-    // Bubble trail of the current climb, drawn under the cores.
-    if (mode == ThermalAssistMode.bubbles) {
-      out.addAll(_buildThermalBubbles());
-    }
 
     // Previously-worked cores ("Show N latest thermals"): older = more faded.
     if (widget.latestThermals > 0) {
@@ -2406,63 +2399,6 @@ class _MapControlState extends State<MapControl> {
       borderColor: const Color(0xE04040A0), // argb(224, 64, 64, 160) bluish
       borderStrokeWidth: 2,
     );
-  }
-
-  /// The bubble trail of the current climb: every climbing sample becomes a
-  /// circle whose radius follows the vario and whose position slides downwind
-  /// with its age, so the trail shows where the thermal actually sits instead
-  /// of retracing the circling path.
-  List<CircleMarker> _buildThermalBubbles() {
-    if (_thermalBubbles.isEmpty) return const [];
-    final now = DateTime.now();
-    final lifetimeMs = kThermalBubbleLifetime.inMilliseconds;
-    final out = <CircleMarker>[];
-    for (final bubble in _thermalBubbles) {
-      final ageMs = now.difference(bubble.time).inMilliseconds;
-      if (ageMs < 0 || ageMs > lifetimeMs) continue;
-      final age = ageMs / lifetimeMs;
-      final fade = (age * 0.7).clamp(0.0, 0.7);
-      final drifted = _applyBubbleDrift(bubble.position, ageMs / 1000.0);
-      out.add(
-        CircleMarker(
-          point: _shift(LatLng(drifted[0], drifted[1]), widget.tileSource),
-          radius: thermalBubbleRadiusM(bubble.climbMps, age),
-          useRadiusInMeter: true,
-          color: thermalColorFor(bubble.climbMps, fade),
-          borderColor: Color.fromARGB(
-            (255 - fade * 255).round().clamp(0, 255),
-            26,
-            32,
-            44,
-          ),
-          borderStrokeWidth: 1.2,
-        ),
-      );
-    }
-    return out;
-  }
-
-  /// Moves a bubble downwind by the distance the airmass travelled in its
-  /// lifetime. Returns `[lat, lon]`.
-  List<double> _applyBubbleDrift(LatLng pos, double ageSeconds) {
-    final w = _wind;
-    if (w == null) return [pos.latitude, pos.longitude];
-    final driftM = thermalDriftMeters(
-      windSpeedMps: w.speedMps,
-      ageSeconds: ageSeconds,
-      windAlgorithm: widget.windAlgorithm,
-    );
-    if (driftM <= 0) return [pos.latitude, pos.longitude];
-    // The airmass travels towards the wind's from-direction plus 180 degrees.
-    final rad = (w.fromDirectionDeg + 180) * math.pi / 180.0;
-    const mPerDegLat = 111320.0;
-    final mPerDegLon =
-        mPerDegLat * math.cos(pos.latitude * math.pi / 180.0).abs();
-    return [
-      pos.latitude + (driftM * math.cos(rad)) / mPerDegLat,
-      pos.longitude +
-          (driftM * math.sin(rad)) / (mPerDegLon < 1e-6 ? 1e-6 : mPerDegLon),
-    ];
   }
 
   /// Applies wind-drift compensation to a thermal core position according to
@@ -2629,19 +2565,6 @@ class _MapControlState extends State<MapControl> {
       ),
     );
   }
-}
-
-/// One climbing sample of the thermal-assistant bubble trail.
-class _ThermalBubble {
-  const _ThermalBubble({
-    required this.position,
-    required this.climbMps,
-    required this.time,
-  });
-
-  final LatLng position;
-  final double climbMps;
-  final DateTime time;
 }
 
 /// A map layer that paints a dashed reference grid, used as a stand-in for the

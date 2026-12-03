@@ -1054,6 +1054,7 @@
   "controlSettingsTabPilots": "飞行员",
   "controlSettingsTabMarkers": "标记",
   "controlSettingsTabPrecision": "精度",
+  "controlSettingsTabThermal": "热气流助理",
 
   "controlGpsAltitude": "GPS 高度",
   "controlBaroAltitude": "气压高度",
@@ -1319,9 +1320,6 @@
   "settingLatestThermals": "显示最近 N 个热气流",
   "settingShowTrack": "显示飞行航迹",
   "settingShowThermal": "显示热气流助手",
-  "settingThermalAssist": "热气流助理",
-  "settingThermalAssistZoom": "仅缩放",
-  "settingThermalAssistBubbles": "缩放 + 气泡",
   "settingThermalActionSound": "热气流动作声音",
   "mapThermalStrongLift": "强上升气流",
   "mapThermalTighten": "收紧转弯靠近核心",

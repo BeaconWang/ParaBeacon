@@ -1,41 +1,15 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
-/// Presentation rules for the map's thermal assistant.
-///
-/// The assistant follows the behaviour prototyped in
-/// `artifact/map_control_thermal_assistant.html`: a strong climb gently zooms
-/// the map in, and (in [ThermalAssistMode.bubbles]) the climb is painted as a
-/// drift-compensated trail of bubbles whose size and colour follow the vario.
-///
-/// The pure helpers here are shared by the map control and its tests so the
-/// thresholds, ramp and bubble geometry stay in one place.
-enum ThermalAssistMode {
-  /// The thermal assistant leaves the map untouched.
-  off,
-
-  /// Zoom in while the climb is strong, without drawing bubbles.
-  zoom,
-
-  /// Zoom in and paint the drifting bubble trail.
-  bubbles;
-
-  /// Resolves the persisted setting into a mode. A control with the thermal
-  /// layer switched off is [ThermalAssistMode.off] no matter what the mode
-  /// value says, so the older `showThermal` toggle keeps working.
-  static ThermalAssistMode fromSetting({required bool enabled, String? mode}) {
-    if (!enabled) return ThermalAssistMode.off;
-    switch (mode) {
-      case 'off':
-        return ThermalAssistMode.off;
-      case 'bubbles':
-        return ThermalAssistMode.bubbles;
-      case 'zoom':
-      default:
-        return ThermalAssistMode.zoom;
-    }
-  }
-}
+// Presentation rules shared by the map's thermal assistant and the drawn
+// flight path, taken from the prototype
+// (artifact/map_control_thermal_assistant.html): the six-band see-you colour
+// ramp, the 2.6-8.2 px bubble geometry, the strong-lift thresholds and the
+// zoom gain.
+//
+// Two behaviours are deliberately different from the prototype, per later
+// requests: bubbles never drift with the wind (so they trace the path exactly)
+// and they fade with age down to a floor of kBubbleFloorOpacity instead of
+// shrinking to nothing.
 
 /// Turn correction the assistant suggests while circling a known core:
 /// steer further into the core, or widen the circle to keep it inside.
@@ -52,57 +26,71 @@ const double kThermalStrongLiftReleaseMps = 1.8;
 /// Extra zoom levels applied on top of the current zoom while lift is strong.
 const double kThermalZoomLevels = 1.6;
 
-/// How long a bubble stays on the map before it is dropped.
-const Duration kThermalBubbleLifetime = Duration(seconds: 90);
+/// Bubble geometry of the prototype, in screen pixels:
+/// `radius = 2.6 + normLift * 5.6`, so a bubble is never smaller than 2.6 px
+/// and never larger than 8.2 px.
+const double kBubbleMinRadiusPx = 2.6;
+const double kBubbleLiftRadiusPx = 5.6;
 
-/// Maximum number of bubbles kept, which bounds the overlay's cost.
-const int kThermalBubbleLimit = 240;
+/// Opacity the oldest bubbles settle at, so the trail never disappears.
+const double kBubbleFloorOpacity = 0.2;
+
+/// How long a bubble takes to fade from fully opaque to
+/// [kBubbleFloorOpacity]. Long enough that a whole climb stays readable.
+const Duration kBubbleFadeSpan = Duration(minutes: 5);
+
+/// The prototype's flight-path / bubble ramp: six discrete bands from deep
+/// blue (sink) through light blue, green and yellow to orange and red for a
+/// strong core. Used verbatim for both the path line and its bubbles.
+Color thermalPathColorFor(double vario) {
+  if (vario < -0.4) return const Color(0xFF1D4ED8); // deep blue (sink)
+  if (vario < 0.3) return const Color(0xFF0EA5E9); // light blue
+  if (vario < 1.1) return const Color(0xFF22C55E); // green
+  if (vario < 2.0) return const Color(0xFFEAB308); // yellow
+  if (vario < 3.0) return const Color(0xFFF97316); // orange
+  return const Color(0xFFDC2626); // red core
+}
 
 /// Climb-assistant colour ramp: grey for sink, then green for weak lift,
-/// yellow around 1–2 m/s and red for strong lift.
+/// yellow around 1-2 m/s and red for strong lift.
 ///
-/// [fade] ∈ [0,1] fades aged marks exactly like XCTrack does: 0 for the newest
+/// [fade] in [0,1] fades aged marks exactly like XCTrack does: 0 for the newest
 /// sample (fully opaque), 1 for the oldest (alpha 55).
 Color thermalColorFor(double climbMps, double fade) {
   final f = fade.clamp(0.0, 1.0);
   final alpha = (255 - f * 200).clamp(0.0, 255.0).round();
   if (climbMps < 0) {
-    // Sink → grey.
+    // Sink -> grey.
     return Color.fromARGB(alpha, 128, 128, 128);
   } else if (climbMps < 1.0) {
-    // Grey → green.
+    // Grey -> green.
     final x = (climbMps * 128).round().clamp(0, 128);
     return Color.fromARGB(alpha, 128 - x, 128 + x, 128 - x);
   } else if (climbMps < 2.0) {
-    // Green → yellow.
+    // Green -> yellow.
     final r = ((climbMps - 1.0) * 255).round().clamp(0, 255);
     return Color.fromARGB(alpha, r, 255, 0);
   }
-  // Yellow → red.
+  // Yellow -> red.
   final g = (255 - (climbMps - 2.0) * 255 / 3).clamp(0.0, 255.0).round();
   return Color.fromARGB(alpha, 255, g, 0);
 }
 
-/// Bubble radius in metres for a sample that was climbing at [climbMps].
-///
-/// Bubbles grow with the climb rate and shrink as they age ([fade] near 1), so
-/// the freshest, strongest part of the spiral is the most prominent.
-double thermalBubbleRadiusM(double climbMps, double fade) {
+/// Bubble radius in screen pixels for a sample that was climbing at
+/// [climbMps]: the prototype's curve, where the climb rate alone sets the size
+/// (2.6 px of sink up to 8.2 px of strong lift). Age is expressed through
+/// [thermalBubbleOpacity] instead of shrinking the bubble.
+double thermalBubbleRadiusPx(double climbMps) {
   final normLift = ((climbMps + 0.8) / 4.3).clamp(0.0, 1.0);
-  final freshness = 0.55 + 0.45 * (1 - fade.clamp(0.0, 1.0));
-  return (14.0 + normLift * 34.0) * freshness;
+  return kBubbleMinRadiusPx + normLift * kBubbleLiftRadiusPx;
 }
 
-/// Distance in metres that a bubble recorded [ageSeconds] ago has drifted
-/// downwind. Thermals rise and travel with the airmass, so older samples slide
-/// away from the circling path.
-double thermalDriftMeters({
-  required double windSpeedMps,
-  required double ageSeconds,
-  required String windAlgorithm,
-}) {
-  if (windSpeedMps < 0.5 || windAlgorithm == 'none') return 0;
-  // Particle-drift keeps the trail slightly tighter than the classic model.
-  final factor = windAlgorithm == 'particle' ? 0.75 : 0.5;
-  return windSpeedMps * math.max(0.0, ageSeconds) * factor;
+/// Opacity of a bubble recorded [ageSeconds] ago: fully opaque when new, then
+/// a straight fade to [kBubbleFloorOpacity] over [kBubbleFadeSpan], where it
+/// stays so the whole path remains visible.
+double thermalBubbleOpacity(double ageSeconds) {
+  if (ageSeconds <= 0) return 1.0;
+  final progress = ageSeconds / kBubbleFadeSpan.inSeconds;
+  if (progress >= 1) return kBubbleFloorOpacity;
+  return 1.0 - (1.0 - kBubbleFloorOpacity) * progress;
 }

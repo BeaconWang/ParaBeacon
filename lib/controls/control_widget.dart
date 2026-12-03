@@ -506,7 +506,6 @@ class ControlWidget extends StatelessWidget {
         final source = control.setting('tileSource');
         final rot = control.setting('rotation');
         final windAlg = control.setting('windAlgorithm');
-        final thermalAssist = control.setting('thermalAssist');
         Color mapColor(String key, int fallback) {
           final value = control.intSetting(key, fallback: fallback);
           return Color(value == 0 ? fallback : value);
@@ -564,7 +563,6 @@ class ControlWidget extends StatelessWidget {
                 .doubleSetting('latestThermals', fallback: 8.0)
                 .round(),
             windAlgorithm: windAlg is String ? windAlg : 'classic',
-            thermalAssistMode: thermalAssist is String ? thermalAssist : 'zoom',
             thermalActionSound: control.boolSetting(
               'thermalActionSound',
               fallback: false,

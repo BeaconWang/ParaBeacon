@@ -5900,6 +5900,12 @@ abstract class AppLocalizations {
   /// **'Precision'**
   String get controlSettingsTabPrecision;
 
+  /// No description provided for @controlSettingsTabThermal.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal assistant'**
+  String get controlSettingsTabThermal;
+
   /// No description provided for @controlWindDir.
   ///
   /// In en, this message translates to:
@@ -7171,24 +7177,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show thermal assistant'**
   String get settingShowThermal;
-
-  /// No description provided for @settingThermalAssist.
-  ///
-  /// In en, this message translates to:
-  /// **'Thermal assistant'**
-  String get settingThermalAssist;
-
-  /// No description provided for @settingThermalAssistZoom.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom only'**
-  String get settingThermalAssistZoom;
-
-  /// No description provided for @settingThermalAssistBubbles.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom + bubbles'**
-  String get settingThermalAssistBubbles;
 
   /// No description provided for @settingThermalActionSound.
   ///

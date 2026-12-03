@@ -39,7 +39,15 @@ Future<void> showControlSettingsSheet(
 /// Only the map control carries enough settings to be split up; every other
 /// control folds its whole schema into [_SettingsGroup.appearance], so it keeps
 /// rendering as one plain list.
-enum _SettingsGroup { appearance, map, layers, pilots, markers, precision }
+enum _SettingsGroup {
+  appearance,
+  map,
+  layers,
+  thermal,
+  pilots,
+  markers,
+  precision,
+}
 
 /// Styling rows shared by every control, plus the hit-testing switch.
 const Set<String> _appearanceKeys = {
@@ -69,22 +77,27 @@ const Set<String> _mapTabKeys = {
   'showStatus',
 };
 
-/// Own track, thermals, wind and the other overlays drawn on the map.
+/// Own track, wind and the other overlays drawn on the map.
 const Set<String> _layersTabKeys = {
   'pilotArrowCoef',
   'lineThickness',
   'tracklogMinutes',
-  'latestThermals',
   'showTrack',
-  'showThermal',
-  'thermalAssist',
-  'thermalActionSound',
-  'windAlgorithm',
   'showWind',
   'showSun',
   'showBearing',
   'showAirspace',
   'airspaceCount',
+};
+
+/// Everything that drives the thermal assistant: the on/off switch, its action
+/// sound, how many worked cores stay on the map and how wind feeds the core
+/// estimate.
+const Set<String> _thermalTabKeys = {
+  'showThermal',
+  'thermalActionSound',
+  'latestThermals',
+  'windAlgorithm',
 };
 
 /// Live pilots and the competition-task filter.
@@ -193,6 +206,7 @@ class _ControlSettingsSheetState extends State<_ControlSettingsSheet>
     if (_appearanceKeys.contains(key)) return _SettingsGroup.appearance;
     if (_typeId != 'map') return _SettingsGroup.appearance;
     if (_mapTabKeys.contains(key)) return _SettingsGroup.map;
+    if (_thermalTabKeys.contains(key)) return _SettingsGroup.thermal;
     if (_markersTabKeys.contains(key)) return _SettingsGroup.markers;
     if (_pilotsTabKeys.contains(key)) return _SettingsGroup.pilots;
     if (key.endsWith('Decimals')) return _SettingsGroup.precision;
@@ -207,6 +221,7 @@ class _ControlSettingsSheetState extends State<_ControlSettingsSheet>
         _SettingsGroup.appearance => l10n.controlSettingsTabAppearance,
         _SettingsGroup.map => l10n.controlSettingsTabMap,
         _SettingsGroup.layers => l10n.controlSettingsTabLayers,
+        _SettingsGroup.thermal => l10n.controlSettingsTabThermal,
         _SettingsGroup.pilots => l10n.controlSettingsTabPilots,
         _SettingsGroup.markers => l10n.controlSettingsTabMarkers,
         _SettingsGroup.precision => l10n.controlSettingsTabPrecision,

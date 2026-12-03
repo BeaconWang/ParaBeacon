@@ -3006,6 +3006,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get controlSettingsTabPrecision => '精度';
 
   @override
+  String get controlSettingsTabThermal => '热气流助理';
+
+  @override
   String get controlWindDir => '风向';
 
   @override
@@ -3663,15 +3666,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingShowThermal => '显示热气流助手';
-
-  @override
-  String get settingThermalAssist => '热气流助理';
-
-  @override
-  String get settingThermalAssistZoom => '仅缩放';
-
-  @override
-  String get settingThermalAssistBubbles => '缩放 + 气泡';
 
   @override
   String get settingThermalActionSound => '热气流动作声音';

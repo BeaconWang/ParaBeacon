@@ -17,6 +17,19 @@ import 'xcontest_live_tracking_service.dart';
 import 'user_agent_settings.dart';
 import 'xcontest_auth_service.dart';
 
+/// Steps a tracklog upload goes through, reported so the UI can show which one
+/// is currently running (the gate answers slowly, especially while it validates
+/// the IGC and builds the claim form).
+enum XContestUploadStage { preparing, authorising, uploading, claiming }
+
+/// The upload currently in flight.
+class XContestUploadProgress {
+  const XContestUploadProgress({required this.trackId, required this.stage});
+
+  final String trackId;
+  final XContestUploadStage stage;
+}
+
 class XContestFlightUploadService extends ChangeNotifier {
   XContestFlightUploadService._() : _client = UserAgentHttpClient();
 
@@ -39,6 +52,24 @@ class XContestFlightUploadService extends ChangeNotifier {
   Timer? _retryTimer;
   bool _started = false;
   bool _retrying = false;
+  String? _lastError;
+
+  /// Stage of the upload in flight; `null` when nothing is running.
+  ///
+  /// Not disposed on [dispose] because a request that is still in progress may
+  /// complete afterwards and clear it.
+  final ValueNotifier<XContestUploadProgress?> progress =
+      ValueNotifier<XContestUploadProgress?>(null);
+
+  /// Server-provided reason for the most recent failed upload, if any.
+  String? get lastUploadError => _lastError;
+
+  void _report(FlightTrack track, XContestUploadStage stage) {
+    progress.value = XContestUploadProgress(
+      trackId: track.localId,
+      stage: stage,
+    );
+  }
 
   bool isUploading(FlightTrack track) =>
       _activeUploads.contains(track.localId) ||
@@ -87,7 +118,9 @@ class XContestFlightUploadService extends ChangeNotifier {
           track.xcontestUploadStatus ==
               XContestFlightUploadStatus.uploadedPrivate ||
           track.xcontestUploadStatus ==
-              XContestFlightUploadStatus.uploadedPublic) {
+              XContestFlightUploadStatus.uploadedPublic ||
+          track.xcontestUploadStatus ==
+              XContestFlightUploadStatus.alreadyUploaded) {
         continue;
       }
       final visibility = liveTracking.liveClaimVisibilityFor(track.startTime);
@@ -122,6 +155,8 @@ class XContestFlightUploadService extends ChangeNotifier {
                 XContestFlightUploadStatus.uploadedPrivate &&
             track.xcontestUploadStatus !=
                 XContestFlightUploadStatus.uploadedPublic &&
+            track.xcontestUploadStatus !=
+                XContestFlightUploadStatus.alreadyUploaded &&
             !track.xcontestAutoUploadPending) {
           unawaited(_queueAutomaticUpload(track));
         }
@@ -212,10 +247,21 @@ class XContestFlightUploadService extends ChangeNotifier {
     String comment = '',
   }) async {
     final auth = XContestAuthService.instance;
-    if (!auth.isSignedIn || !auth.canUploadTracklogs) return false;
+    if (!auth.isSignedIn || !auth.canUploadTracklogs) {
+      debugPrint(
+        'xcontest upload skipped: isSignedIn=${auth.isSignedIn}, '
+        'hasUsername=${auth.username?.isNotEmpty == true}, '
+        'hasUploadPassword=${auth.uploadPassword?.isNotEmpty == true}',
+      );
+      return false;
+    }
     if (!track.hasSamples ||
         !track.samples.any((sample) => sample.data.hasFix) ||
         isUploading(track)) {
+      debugPrint(
+        'xcontest upload skipped: hasSamples=${track.hasSamples}, '
+        'alreadyUploading=${isUploading(track)}',
+      );
       return false;
     }
     final liveClaimVisibility = XContestLiveTrackingService.instance
@@ -227,6 +273,7 @@ class XContestFlightUploadService extends ChangeNotifier {
 
     final retryAutomatically = automatic || track.xcontestAutoUploadPending;
     _activeUploads.add(track.localId);
+    _report(track, XContestUploadStage.preparing);
     track.xcontestUploadStatus = XContestFlightUploadStatus.uploading;
     await _persist(track);
     try {
@@ -254,10 +301,27 @@ class XContestFlightUploadService extends ChangeNotifier {
         ..xcontestAutoUploadAttempts = 0;
       await _deleteQueuedIgc(track);
       await _persist(track);
+      _lastError = null;
       return true;
-    } on Object {
-      track.xcontestUploadStatus = XContestFlightUploadStatus.failed;
-      if (retryAutomatically) {
+    } on Object catch (error) {
+      debugPrint('xcontest upload failed: $error');
+      // `igcNotUnique` means XContest already holds this flight: retrying the
+      // identical IGC can never succeed, so it becomes a terminal state.
+      final duplicate = error is _XContestRejection && error.isDuplicate;
+      _lastError = duplicate
+          ? null
+          : (error is _XContestRejection ? error.message : null);
+      track.xcontestUploadStatus = duplicate
+          ? XContestFlightUploadStatus.alreadyUploaded
+          : XContestFlightUploadStatus.failed;
+      if (duplicate) {
+        track
+          ..xcontestAutoUploadPending = false
+          ..xcontestAutoUploadDueAt = null
+          ..xcontestAutoUploadRetryAt = null
+          ..xcontestAutoUploadAttempts = 0;
+        await _deleteQueuedIgc(track);
+      } else if (retryAutomatically) {
         track.xcontestAutoUploadAttempts++;
         track
           ..xcontestAutoUploadPending = true
@@ -274,6 +338,9 @@ class XContestFlightUploadService extends ChangeNotifier {
       return false;
     } finally {
       _activeUploads.remove(track.localId);
+      if (progress.value?.trackId == track.localId) {
+        progress.value = null;
+      }
       notifyListeners();
     }
   }
@@ -292,26 +359,39 @@ class XContestFlightUploadService extends ChangeNotifier {
     required bool isPublic,
     required String comment,
   }) async {
+    debugPrint('xcontest upload: claim flow v2');
     final initialHash = sha1.convert(utf8.encode(_seedMaterial)).toString();
     final ticketUri = Uri.https(_apiHost, '${_apiPrefix}gate/ticket/', {
       'key': _clientKey,
       'hash': initialHash,
     });
+    _report(track, XContestUploadStage.authorising);
     final ticketResponse = await _client
         .get(ticketUri, headers: const {'Accept': 'application/json'})
         .timeout(const Duration(seconds: 20));
+    debugPrint(
+      'xcontest ticket response: ${ticketResponse.statusCode} '
+      '${_truncate(ticketResponse.body)}',
+    );
     if (ticketResponse.statusCode < 200 || ticketResponse.statusCode >= 300) {
-      throw const FormatException('xcontest_ticket_failed');
+      throw FormatException(
+        'xcontest_ticket_failed_${ticketResponse.statusCode}'
+        '${_serverMessageSuffix(ticketResponse.body)}',
+      );
     }
     final ticketJson = jsonDecode(ticketResponse.body);
     if (ticketJson is! Map<String, dynamic> ||
         ticketJson['ticket'] is! String) {
-      throw const FormatException('xcontest_ticket_invalid');
+      throw FormatException(
+        'xcontest_ticket_invalid: ${_truncate(ticketResponse.body, 200)}',
+      );
     }
     final ticket = ticketJson['ticket'] as String;
     final uploadHash = sha1
         .convert(utf8.encode('$ticket$_seedMaterial'))
         .toString();
+    final faiClass =
+        track.aircraftFaiClass ?? AircraftSettings.instance.faiClass;
     final uploadUri = Uri.https(_apiHost, '${_apiPrefix}gate/request/', {
       'flight': '',
       'key': _clientKey,
@@ -326,8 +406,7 @@ class XContestFlightUploadService extends ChangeNotifier {
         'login[username]': username,
         'login[password]': password,
         'flight[comment]': comment,
-        'flight[class]':
-            track.aircraftFaiClass ?? AircraftSettings.instance.faiClass,
+        'flight[class]': faiClass,
         'flight[is_active]': isPublic ? 'Y' : 'N',
         'flight[glider_name]': gliderName,
         if (track.aircraftCategory?.isNotEmpty == true)
@@ -342,17 +421,242 @@ class XContestFlightUploadService extends ChangeNotifier {
           filename: '${_safeFileStem(track.localId)}.igc',
         ),
       );
+    final redactedFields = <String, String>{
+      for (final entry in request.fields.entries)
+        entry.key: entry.key == 'login[password]' ? '***' : entry.value,
+    };
+    debugPrint(
+      'xcontest upload request: ${igc.length} bytes, fields=$redactedFields',
+    );
+    _report(track, XContestUploadStage.uploading);
     final streamed = await _client
         .send(request)
         .timeout(const Duration(seconds: 90));
     final response = await http.Response.fromStream(streamed);
+    debugPrint(
+      'xcontest upload response: ${response.statusCode} '
+      '${_truncate(response.body)}',
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw FormatException('xcontest_upload_http_${response.statusCode}');
+      throw FormatException(
+        'xcontest_upload_http_${response.statusCode}'
+        '${_serverMessageSuffix(response.body)}',
+      );
     }
     final decoded = jsonDecode(response.body);
-    if (decoded is! Map<String, dynamic> || decoded['success'] != true) {
-      throw const FormatException('xcontest_upload_rejected');
+    if (decoded is! Map<String, dynamic>) {
+      throw _rejectionFromBody(response.body);
     }
+    if (decoded['success'] == true) return;
+
+    // A first upload of a flight is answered with the validation form instead of
+    // a finished claim: XContest has stored the IGC already and expects the
+    // choice fields back (its "phase 2"). Warnings such as `igcValidity` are
+    // claimable, while `errors` (e.g. `igcNotUnique`) are not.
+    final form = decoded['form'];
+    final formMap = form is Map<String, dynamic> ? form : null;
+    if (formMap == null) {
+      throw _rejectionFromBody(response.body);
+    }
+    final controlErrors = _controlErrorCodes(formMap);
+    debugPrint('xcontest form control errors: $controlErrors');
+    if (controlErrors.values.any((codes) => codes.contains('igcNotUnique'))) {
+      throw _rejectionFromBody(response.body);
+    }
+    final claimFields = _claimFields(
+      form: formMap,
+      faiClass: faiClass,
+      gliderName: gliderName,
+      isPublic: isPublic,
+      comment: comment,
+      gliderCategory: track.aircraftCategory,
+      engineType: track.aircraftEngineType,
+    );
+    final authTicket = decoded['authTicket'];
+    debugPrint(
+      'xcontest claim request: ${claimFields.length} fields '
+      '${claimFields.map((field) => field.key).toList()}',
+    );
+    _report(track, XContestUploadStage.claiming);
+    final claimResponse = await _client
+        .post(
+          Uri.https(_apiHost, '${_apiPrefix}gate/request/', {
+            'flight': '',
+            'key': _clientKey,
+            'ticket': ticket,
+            'authticket': authTicket is String ? authTicket : '',
+            'hash': uploadHash,
+            'lng': 'en',
+          }),
+          headers: const {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: claimFields
+              .map(
+                (field) =>
+                    '${Uri.encodeQueryComponent(field.key)}='
+                    '${Uri.encodeQueryComponent(field.value)}',
+              )
+              .join('&'),
+        )
+        .timeout(const Duration(seconds: 60));
+    debugPrint(
+      'xcontest claim response: ${claimResponse.statusCode} '
+      '${_truncate(claimResponse.body)}',
+    );
+    if (claimResponse.statusCode < 200 || claimResponse.statusCode >= 300) {
+      throw FormatException(
+        'xcontest_claim_http_${claimResponse.statusCode}'
+        '${_serverMessageSuffix(claimResponse.body)}',
+      );
+    }
+    final claimDecoded = jsonDecode(claimResponse.body);
+    if (claimDecoded is! Map<String, dynamic>) {
+      throw _rejectionFromBody(claimResponse.body);
+    }
+    if (_isClaimAccepted(claimDecoded)) {
+      debugPrint('xcontest claim accepted: success=${claimDecoded['success']}');
+      return;
+    }
+    throw _rejectionFromBody(claimResponse.body);
+  }
+
+  /// The gate answers a completed claim either with `success:true` or with the
+  /// submitted form marked valid and free of control errors.
+  static bool _isClaimAccepted(Map<String, dynamic> decoded) {
+    if (decoded['success'] == true) return true;
+    final form = decoded['form'];
+    if (form is! Map<String, dynamic>) return false;
+    if (form['isValid'] != true) return false;
+    return _controlErrorCodes(form).isEmpty;
+  }
+
+  /// Keeps a debug dump short enough for one console/logcat line.
+  static String _truncate(String value, [int maxLength = 2000]) =>
+      value.length <= maxLength ? value : '${value.substring(0, maxLength)}…';
+
+  /// Extracts the API's `error.message` so a rejection stays diagnosable.
+  static String _serverMessageSuffix(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        final message = error is Map<String, dynamic>
+            ? error['message']
+            : decoded['message'];
+        if (message is String && message.trim().isNotEmpty) {
+          return ': ${message.trim()}';
+        }
+      }
+    } on Object {
+      // Non-JSON body: the raw response dump already carries the information.
+    }
+    return '';
+  }
+
+  /// Error codes reported per form control; empty when the form only carries
+  /// claimable warnings such as an unvalidated IGC.
+  static Map<String, List<String>> _controlErrorCodes(
+    Map<String, dynamic> form,
+  ) {
+    final result = <String, List<String>>{};
+    final controls = form['controls'];
+    if (controls is! Map<String, dynamic>) return result;
+    for (final control in controls.values) {
+      if (control is! Map<String, dynamic>) continue;
+      final errors = control['errors'];
+      if (errors is! Map || errors.isEmpty) continue;
+      final ident = control['ident'];
+      result[ident is String ? ident : 'control'] = errors.keys
+          .map((key) => key.toString())
+          .toList();
+    }
+    return result;
+  }
+
+  /// Builds the phase-2 claim body: the pilot's own choices plus the contest
+  /// and segment selections the gate proposed in its validation form.
+  static List<MapEntry<String, String>> _claimFields({
+    required Map<String, dynamic> form,
+    required String faiClass,
+    required String gliderName,
+    required bool isPublic,
+    required String comment,
+    String? gliderCategory,
+    String? engineType,
+  }) {
+    final fields = <MapEntry<String, String>>[
+      MapEntry('flight[class]', faiClass),
+      MapEntry('flight[is_active]', isPublic ? 'Y' : 'N'),
+      MapEntry('flight[comment]', comment),
+      MapEntry('flight[glider_name]', gliderName),
+      if (gliderCategory != null && gliderCategory.isNotEmpty)
+        MapEntry('flight[glider_catg]', gliderCategory),
+      if (engineType != null && engineType.isNotEmpty)
+        MapEntry('flight[engine_type]', engineType),
+    ];
+    final controls = form['controls'];
+    if (controls is! Map<String, dynamic>) return fields;
+    for (final control in controls.values) {
+      if (control is! Map<String, dynamic>) continue;
+      final name = control['name'];
+      if (name is! String) continue;
+      if (name == 'flight[contests][]') {
+        final options = control['options'];
+        if (options is! List) continue;
+        for (final option in options) {
+          if (option is! Map<String, dynamic>) continue;
+          if (option['selected'] != true) continue;
+          final value = option['value'];
+          if (value == null) continue;
+          fields.add(MapEntry(name, value.toString()));
+        }
+      } else if (name == 'flight[segment]') {
+        final value = control['value'];
+        if (value == null) continue;
+        fields.add(MapEntry(name, value.toString()));
+      } else {
+        // Controls the gate flagged as missing (e.g. `takeoff_name`) are filled
+        // from its own suggestions so a claim can complete without extra UI.
+        final errors = control['errors'];
+        if (errors is! Map || errors.isEmpty) continue;
+        if (fields.any((field) => field.key == name)) continue;
+        final fallback = _controlDefaultValue(control);
+        if (fallback == null) continue;
+        fields.add(MapEntry(name, fallback));
+        debugPrint(
+          'xcontest claim auto-fill: $name=$fallback from '
+          '${_truncate(jsonEncode(control), 700)}',
+        );
+      }
+    }
+    return fields;
+  }
+
+  /// Picks the value the gate suggests for a control: its current value, then a
+  /// selected option, then the first option/alternative it offers.
+  static String? _controlDefaultValue(Map<String, dynamic> control) {
+    final value = control['value'];
+    if (value is String && value.isNotEmpty) return value;
+    if (value is num) return value.toString();
+    for (final key in const ['options', 'alternatives']) {
+      final list = control[key];
+      if (list is! List) continue;
+      Map<String, dynamic>? first;
+      for (final option in list) {
+        if (option is! Map<String, dynamic>) continue;
+        if (option['selected'] == true) {
+          final selected = option['value'] ?? option['text'] ?? option['id'];
+          if (selected != null) return selected.toString();
+        }
+        first ??= option;
+      }
+      if (first != null) {
+        final fallback = first['value'] ?? first['text'] ?? first['id'];
+        if (fallback != null) return fallback.toString();
+      }
+    }
+    return null;
   }
 
   Future<List<int>> _readQueuedIgc(FlightTrack track) async {
@@ -405,4 +709,69 @@ class XContestFlightUploadService extends ChangeNotifier {
     _client.close();
     super.dispose();
   }
+}
+
+/// A flight refused by the XContest gate, carrying the reason it replied with.
+class _XContestRejection implements Exception {
+  const _XContestRejection(this.message, {required this.isDuplicate});
+
+  /// Server-provided explanation, e.g. a form control's `messages[].label`.
+  final String message;
+
+  /// `igcNotUnique`: XContest already holds an identical IGC for this flight.
+  final bool isDuplicate;
+
+  @override
+  String toString() => 'xcontest_upload_rejected: $message';
+}
+
+/// Reads the `form.controls.*.messages` / `error` envelope XContest replies with
+/// when it refuses a flight, so callers can react to individual error codes.
+_XContestRejection _rejectionFromBody(String body) {
+  final codes = <String>{};
+  String? message;
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) {
+      return _XContestRejection(body.trim(), isDuplicate: false);
+    }
+    final form = decoded['form'];
+    final controls = form is Map<String, dynamic> ? form['controls'] : null;
+    if (controls is Map<String, dynamic>) {
+      for (final control in controls.values) {
+        if (control is! Map<String, dynamic>) continue;
+        final errors = control['errors'];
+        if (errors is Map<String, dynamic>) codes.addAll(errors.keys);
+        final messages = control['messages'];
+        if (messages is List) {
+          for (final entry in messages) {
+            if (entry is! Map<String, dynamic>) continue;
+            final code = entry['code'];
+            if (code is String && code.isNotEmpty) codes.add(code);
+            final label = entry['label'];
+            if (message == null && label is String && label.trim().isNotEmpty) {
+              message = label.trim();
+            }
+          }
+        }
+      }
+    }
+    final error = decoded['error'];
+    if (error is Map<String, dynamic>) {
+      final code = error['code'];
+      if (code is String && code.isNotEmpty) codes.add(code);
+      final errorMessage = error['message'];
+      if (message == null &&
+          errorMessage is String &&
+          errorMessage.trim().isNotEmpty) {
+        message = errorMessage.trim();
+      }
+    }
+  } on Object {
+    return _XContestRejection(body.trim(), isDuplicate: false);
+  }
+  return _XContestRejection(
+    message ?? (codes.isEmpty ? 'unknown rejection' : codes.first),
+    isDuplicate: codes.contains('igcNotUnique'),
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -606,6 +608,8 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadStatus.uploadedPublic =>
       l10n.xcontestUploadStatusPublic,
     XContestFlightUploadStatus.failed => l10n.xcontestUploadStatusFailed,
+    XContestFlightUploadStatus.alreadyUploaded =>
+      l10n.xcontestUploadStatusAlreadyUploaded,
   };
 
   IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>
@@ -615,6 +619,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
         XContestFlightUploadStatus.uploadedPrivate => Icons.cloud_done_outlined,
         XContestFlightUploadStatus.uploadedPublic => Icons.public,
         XContestFlightUploadStatus.failed => Icons.error_outline,
+        XContestFlightUploadStatus.alreadyUploaded => Icons.cloud_done_outlined,
       };
 
   Color _xcontestStatusColor(
@@ -627,6 +632,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadStatus.uploadedPrivate => theme.colorScheme.primary,
     XContestFlightUploadStatus.uploadedPublic => theme.colorScheme.primary,
     XContestFlightUploadStatus.failed => theme.colorScheme.error,
+    XContestFlightUploadStatus.alreadyUploaded => theme.colorScheme.primary,
   };
 
   void _replay(FlightTrack track) {
@@ -974,22 +980,41 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       );
       if (options == null || !mounted) return;
       final isPublicFlight = options['public'] == true;
-      final upload = XContestFlightUploadService.instance.uploadManually(
+      final service = XContestFlightUploadService.instance;
+      final upload = service.uploadManually(
         track,
         gliderName: options['glider'] as String,
         isPublic: isPublicFlight,
         comment: options['comment'] as String,
       );
+      // `uploadManually` reports its first stage synchronously, so an upload is
+      // known to be running by the time the progress dialog is opened. The
+      // dialog closes itself once the notifier goes idle again.
+      if (service.progress.value != null) {
+        unawaited(
+          showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const _XContestUploadProgressDialog(),
+          ),
+        );
+      }
       refreshDetail?.call();
       final success = await upload;
       if (!mounted) return;
       refreshDetail?.call();
+      final alreadyUploaded =
+          track.xcontestUploadStatus ==
+          XContestFlightUploadStatus.alreadyUploaded;
       _snack(
-        success
+        alreadyUploaded
+            ? l10n.xcontestUploadAlreadySubmitted
+            : success
             ? isPublicFlight
                   ? l10n.xcontestUploadSuccessPublic
                   : l10n.xcontestUploadSuccessPrivate
-            : l10n.xcontestUploadFailed,
+            : (XContestFlightUploadService.instance.lastUploadError ??
+                  l10n.xcontestUploadFailed),
       );
     } finally {
       gliderController.dispose();
@@ -2558,3 +2583,76 @@ FlightDerivedStats _flightDerivedStatsWorker(
   windowSeconds: request.windowSeconds,
   maximumVerticalSpeedMs: request.maximumVerticalSpeedMs,
 );
+
+/// Modal progress for an XContest upload: names the step currently running and
+/// dismisses itself once the service reports no upload in flight.
+class _XContestUploadProgressDialog extends StatefulWidget {
+  const _XContestUploadProgressDialog();
+
+  @override
+  State<_XContestUploadProgressDialog> createState() =>
+      _XContestUploadProgressDialogState();
+}
+
+class _XContestUploadProgressDialogState
+    extends State<_XContestUploadProgressDialog> {
+  final ValueNotifier<XContestUploadProgress?> _progress =
+      XContestFlightUploadService.instance.progress;
+
+  @override
+  void initState() {
+    super.initState();
+    _progress.addListener(_dismissWhenIdle);
+    _dismissWhenIdle();
+  }
+
+  @override
+  void dispose() {
+    _progress.removeListener(_dismissWhenIdle);
+    super.dispose();
+  }
+
+  void _dismissWhenIdle() {
+    if (_progress.value != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _progress.value != null) return;
+      Navigator.of(context).maybePop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: Text(l10n.xcontestUploadProgressTitle),
+        content: ValueListenableBuilder<XContestUploadProgress?>(
+          valueListenable: _progress,
+          builder: (context, progress, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const LinearProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                _stageLabel(l10n, progress?.stage),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _stageLabel(AppLocalizations l10n, XContestUploadStage? stage) =>
+      switch (stage) {
+        XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
+        XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
+        XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
+        XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
+        null => l10n.xcontestUploadStageFinishing,
+      };
+}

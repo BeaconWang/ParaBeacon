@@ -1838,6 +1838,12 @@ abstract class AppLocalizations {
   /// **'Upload failed'**
   String get xcontestUploadStatusFailed;
 
+  /// No description provided for @xcontestUploadStatusAlreadyUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Already on XContest'**
+  String get xcontestUploadStatusAlreadyUploaded;
+
   /// No description provided for @xcontestUploadButton.
   ///
   /// In en, this message translates to:
@@ -1909,6 +1915,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'XContest upload failed. The flight remains saved on this device.'**
   String get xcontestUploadFailed;
+
+  /// No description provided for @xcontestUploadAlreadySubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest already has this flight: this IGC was submitted before, so nothing was uploaded again.'**
+  String get xcontestUploadAlreadySubmitted;
+
+  /// No description provided for @xcontestUploadProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading to XContest'**
+  String get xcontestUploadProgressTitle;
+
+  /// No description provided for @xcontestUploadStagePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the IGC file…'**
+  String get xcontestUploadStagePreparing;
+
+  /// No description provided for @xcontestUploadStageAuthorising.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting an upload ticket…'**
+  String get xcontestUploadStageAuthorising;
+
+  /// No description provided for @xcontestUploadStageUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending the tracklog…'**
+  String get xcontestUploadStageUploading;
+
+  /// No description provided for @xcontestUploadStageClaiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming the claim with XContest…'**
+  String get xcontestUploadStageClaiming;
+
+  /// No description provided for @xcontestUploadStageFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing…'**
+  String get xcontestUploadStageFinishing;
 
   /// No description provided for @liveTrackingShowPublic.
   ///

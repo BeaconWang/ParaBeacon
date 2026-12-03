@@ -967,6 +967,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get xcontestUploadStatusFailed => 'Upload failed';
 
   @override
+  String get xcontestUploadStatusAlreadyUploaded => 'Already on XContest';
+
+  @override
   String get xcontestUploadButton => 'Upload to XContest';
 
   @override
@@ -1008,6 +1011,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get xcontestUploadFailed =>
       'XContest upload failed. The flight remains saved on this device.';
+
+  @override
+  String get xcontestUploadAlreadySubmitted =>
+      'XContest already has this flight: this IGC was submitted before, so nothing was uploaded again.';
+
+  @override
+  String get xcontestUploadProgressTitle => 'Uploading to XContest';
+
+  @override
+  String get xcontestUploadStagePreparing => 'Preparing the IGC file…';
+
+  @override
+  String get xcontestUploadStageAuthorising => 'Requesting an upload ticket…';
+
+  @override
+  String get xcontestUploadStageUploading => 'Sending the tracklog…';
+
+  @override
+  String get xcontestUploadStageClaiming =>
+      'Confirming the claim with XContest…';
+
+  @override
+  String get xcontestUploadStageFinishing => 'Finishing…';
 
   @override
   String get liveTrackingShowPublic => 'Show public tracking';

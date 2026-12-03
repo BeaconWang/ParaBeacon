@@ -92,6 +92,11 @@ enum XContestFlightUploadStatus {
   uploadedPrivate,
   uploadedPublic,
   failed,
+
+  /// XContest already holds this exact IGC (`igcNotUnique`). The flight is on
+  /// the server, so the upload queue must stop resubmitting it, but the
+  /// visibility chosen for that earlier submission is unknown.
+  alreadyUploaded,
 }
 
 /// A completed or in-progress flight track: the ordered samples plus rolling

@@ -910,6 +910,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xcontestUploadStatusFailed => '上传失败';
 
   @override
+  String get xcontestUploadStatusAlreadyUploaded => 'XContest 已有该飞行';
+
+  @override
   String get xcontestUploadButton => '上传到 XContest';
 
   @override
@@ -944,6 +947,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get xcontestUploadFailed => 'XContest 上传失败，飞行记录仍保存在本设备。';
+
+  @override
+  String get xcontestUploadAlreadySubmitted =>
+      'XContest 已收录过这条航迹（IGC 重复提交），本次未重复上传。';
+
+  @override
+  String get xcontestUploadProgressTitle => '正在上传到 XContest';
+
+  @override
+  String get xcontestUploadStagePreparing => '正在准备 IGC 文件…';
+
+  @override
+  String get xcontestUploadStageAuthorising => '正在获取上传票据…';
+
+  @override
+  String get xcontestUploadStageUploading => '正在上传航迹…';
+
+  @override
+  String get xcontestUploadStageClaiming => '正在向 XContest 确认认领…';
+
+  @override
+  String get xcontestUploadStageFinishing => '正在收尾…';
 
   @override
   String get liveTrackingShowPublic => '显示公开追踪';

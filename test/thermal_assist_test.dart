@@ -46,10 +46,13 @@ void main() {
   });
 
   test('bubbles fade to a 20% floor and stay there', () {
+    // The trail and the path both fade out over the last minute.
+    expect(kBubbleFadeSpan, const Duration(seconds: 60));
     expect(thermalBubbleOpacity(-1), 1.0);
     expect(thermalBubbleOpacity(0), 1.0);
     final half = kBubbleFadeSpan.inSeconds / 2;
     expect(thermalBubbleOpacity(half.toDouble()), closeTo(0.6, 0.001));
+    expect(thermalBubbleOpacity(30), closeTo(0.6, 0.001));
     expect(
       thermalBubbleOpacity(kBubbleFadeSpan.inSeconds.toDouble()),
       closeTo(kBubbleFloorOpacity, 0.0001),

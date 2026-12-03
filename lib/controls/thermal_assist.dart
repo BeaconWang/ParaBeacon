@@ -36,8 +36,9 @@ const double kBubbleLiftRadiusPx = 5.6;
 const double kBubbleFloorOpacity = 0.2;
 
 /// How long a bubble takes to fade from fully opaque to
-/// [kBubbleFloorOpacity]. Long enough that a whole climb stays readable.
-const Duration kBubbleFadeSpan = Duration(minutes: 5);
+/// [kBubbleFloorOpacity]. Kept short so the trail always shows the last
+/// minute of flight at full strength and anything older at or near the floor.
+const Duration kBubbleFadeSpan = Duration(seconds: 60);
 
 /// The prototype's flight-path / bubble ramp: six discrete bands from deep
 /// blue (sink) through light blue, green and yellow to orange and red for a

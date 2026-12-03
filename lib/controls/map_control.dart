@@ -2033,6 +2033,10 @@ class _MapControlState extends State<MapControl> {
   /// while the thermal assistant is on, 4.2/2.6 when it is off. Both scale with
   /// the "thickness of lines" setting. Adjacent segments of the same colour are
   /// merged into runs to keep the layer element count low.
+  ///
+  /// Like the bubbles, the line fades with age: a segment recorded now is fully
+  /// opaque and it reaches [kBubbleFloorOpacity] after [kBubbleFadeSpan], so
+  /// the recent minute of flight stands out and older track recedes.
   List<Polyline> _buildTrackPolylines() {
     final samples = _trackSamples();
     if (samples.length < 2) return const [];
@@ -2061,27 +2065,47 @@ class _MapControlState extends State<MapControl> {
     final strokeWidth = (assistantOn ? 3.2 : 2.6) * widget.lineThickness;
     final casingWidth = (assistantOn ? 5.2 : 4.2) * widget.lineThickness;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final out = <Polyline>[
-      // Casing: one dark ribbon under the whole track, so the rim stays
-      // continuous where the colour changes.
-      Polyline(
-        points: [for (int i = 0; i < pts.length; i++) at(i)],
-        strokeWidth: casingWidth,
-        color: dark ? const Color(0xD9020617) : const Color(0xB81E293B),
-        strokeCap: StrokeCap.round,
-        strokeJoin: StrokeJoin.round,
-      ),
-    ];
+    // Casing tint: a slightly translucent dark rim that also fades with age.
+    final casingBase = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
+    final casingAlpha = dark ? 0.85 : 0.72;
+
+    final now = DateTime.now();
+    double opacityAt(int i) {
+      final sample = pts[i];
+      final age = now.difference(sample.time).inMilliseconds / 1000.0;
+      return thermalBubbleOpacity(age);
+    }
+
+    // Quantise the fade into a dozen buckets so a long track does not turn
+    // into one polyline per sample; runs still split on every colour change.
+    const fadeSteps = 12;
+    int fadeStepAt(int i) => ((1.0 - opacityAt(i)) * fadeSteps).round();
+
+    final casing = <Polyline>[];
+    final lines = <Polyline>[];
 
     var runStart = 1;
     var runColor = thermalPathColorFor(vario(1));
+    var runStep = fadeStepAt(1);
+    var runOpacity = opacityAt(1);
+
     void flush(int endExclusive) {
       if (endExclusive - runStart < 2) return;
-      out.add(
+      final points = [for (var i = runStart; i < endExclusive; i++) at(i)];
+      casing.add(
         Polyline(
-          points: [for (int i = runStart; i < endExclusive; i++) at(i)],
+          points: points,
+          strokeWidth: casingWidth,
+          color: casingBase.withValues(alpha: casingAlpha * runOpacity),
+          strokeCap: StrokeCap.round,
+          strokeJoin: StrokeJoin.round,
+        ),
+      );
+      lines.add(
+        Polyline(
+          points: points,
           strokeWidth: strokeWidth,
-          color: runColor,
+          color: runColor.withValues(alpha: runOpacity),
           strokeCap: StrokeCap.round,
           strokeJoin: StrokeJoin.round,
         ),
@@ -2090,14 +2114,18 @@ class _MapControlState extends State<MapControl> {
 
     for (var i = 2; i < pts.length; i++) {
       final color = thermalPathColorFor(vario(i));
-      if (color != runColor) {
+      final step = fadeStepAt(i);
+      if (color != runColor || step != runStep) {
         flush(i);
         runStart = i - 1; // share the endpoint for visual continuity
         runColor = color;
+        runStep = step;
+        runOpacity = opacityAt(runStart);
       }
     }
     flush(pts.length);
-    return out;
+    // All casings first so every rim sits under every coloured stroke.
+    return [...casing, ...lines];
   }
 
   /// Builds the bubble trail along the recorded path, with the prototype's
@@ -2107,7 +2135,7 @@ class _MapControlState extends State<MapControl> {
   /// px) and tinted with the prototype's see-you ramp. The trail keeps growing
   /// for as long as the flight is recorded: bubbles never drift with the wind -
   /// they stay exactly on the path - and only fade with age down to
-  /// [kBubbleFloorOpacity] (20 %).
+  /// [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one minute).
   List<CircleMarker> _buildTrackBubbles() {
     final samples = _trackSamples();
     if (samples.isEmpty) return const [];

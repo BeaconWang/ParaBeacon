@@ -1967,7 +1967,7 @@
   "altitudeAnnouncementEventGlide": "死区",
   "altitudeAnnouncementEventAltitudeRecord": "新的最高高度",
   "altitudeAnnouncementGlideEnabled": "死区播报",
-  "altitudeAnnouncementGlideDescription": "垂直速度处于死区时升降音保持静音。飞行中垂直速度在死区内停留设定的延时后播报，之后只要仍在死区内，就按设定的间隔重复播报。",
+  "altitudeAnnouncementGlideDescription": "垂直速度处于死区时升降音保持静音。飞行中垂直速度在死区内停留设定的延时后播报，之后只要仍在死区内，最多按设定的间隔播报一次，反复进出死区也不会额外播报。",
   "altitudeAnnouncementGlideRange": "死区范围：{minimum} 至 {maximum} m/s",
   "@altitudeAnnouncementGlideRange": {
     "placeholders": {
@@ -1975,8 +1975,16 @@
       "maximum": { "type": "String" }
     }
   },
+  "altitudeAnnouncementGlideUseVarioThresholds": "使用升降音阈值",
+  "altitudeAnnouncementGlideVarioThresholds": "升降音静音区间：下降 {sink} 至上升 {lift} m/s",
+  "@altitudeAnnouncementGlideVarioThresholds": {
+    "placeholders": {
+      "sink": { "type": "String" },
+      "lift": { "type": "String" }
+    }
+  },
   "altitudeAnnouncementGlideDelay": "进入死区 {seconds} 秒后播报",
-  "altitudeAnnouncementGlideRepeat": "停留在死区内时每 {seconds} 秒重复播报",
+  "altitudeAnnouncementGlideRepeat": "最多每 {seconds} 秒播报一次",
   "@altitudeAnnouncementGlideRepeat": {
     "placeholders": {
       "seconds": { "type": "String" }

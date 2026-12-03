@@ -17,7 +17,7 @@ void main() {
     addTearDown(() async {
       await LocaleController.instance.setLanguage(AppLanguage.system);
     });
-    await tester.binding.setSurfaceSize(const Size(800, 3000));
+    await tester.binding.setSurfaceSize(const Size(800, 3400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -133,6 +133,18 @@ void main() {
     );
 
     expect(find.text('死区播报'), findsOneWidget);
+    expect(find.textContaining('升降音静音区间：下降 -2.0 至上升 0.2 m/s'), findsOneWidget);
+    // The vario deadband (sink and lift thresholds) can be adopted as the
+    // dead-zone range with one tap.
+    final useVarioThresholds = find.byKey(
+      const ValueKey('announcementGlideUseVarioThresholds'),
+    );
+    expect(useVarioThresholds, findsOneWidget);
+    await tester.tap(useVarioThresholds);
+    await tester.pumpAndSettle();
+    expect(AltitudeAnnouncementSettings.instance.glideMinimum, -2.0);
+    expect(AltitudeAnnouncementSettings.instance.glideMaximum, 0.2);
+    expect(find.text('死区范围：-2.0 至 0.2 m/s'), findsOneWidget);
     expect(find.text('新的最高高度播报'), findsOneWidget);
     expect(find.textContaining('继续飞行'), findsWidgets);
     // BLE connect/disconnect previews plus takeoff, continue flight, landing,

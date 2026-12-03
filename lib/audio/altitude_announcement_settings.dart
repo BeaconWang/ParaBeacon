@@ -96,8 +96,12 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
   static const maxDuckLevel = 0.9;
 
   /// Limits of the glide dead-zone vertical-speed range (m/s).
-  static const glideRangeMin = -3.0;
-  static const glideRangeMax = 1.0;
+  ///
+  /// They cover the Vario sound threshold sliders (sink -6.0 .. -0.5 m/s, lift
+  /// 0.0 .. 3.0 m/s) so the vario's own silent band can always be adopted as
+  /// the dead zone without clamping.
+  static const glideRangeMin = -6.0;
+  static const glideRangeMax = 3.0;
   static const defaultGlideMinimum = -0.2;
   static const defaultGlideMaximum = 0.0;
 
@@ -107,8 +111,10 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
   static const defaultGlideDelay = 0.1;
 
   /// Limits of the repeat interval while staying in the dead zone (seconds).
+  /// The interval is a hard rate limit: at most one announcement per interval,
+  /// even when the dead zone is entered several times.
   static const minGlideRepeat = 1.0;
-  static const maxGlideRepeat = 10.0;
+  static const maxGlideRepeat = 20.0;
   static const defaultGlideRepeat = 5.0;
 
   /// Limits of the minimum time between two altitude record announcements
@@ -162,8 +168,9 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
   Duration get glideDelay =>
       Duration(milliseconds: (_glideDelaySeconds * 1000).round());
 
-  /// Interval at which the announcement repeats while the vertical speed
-  /// stays in the dead zone.
+  /// Minimum interval between two dead-zone announcements: they repeat at
+  /// this rate while the vertical speed stays in the zone, and re-entering
+  /// the zone inside the interval does not announce again.
   double get glideRepeatSeconds => _glideRepeatSeconds;
   Duration get glideRepeat =>
       Duration(milliseconds: (_glideRepeatSeconds * 1000).round());
@@ -397,6 +404,15 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
     _persistDouble(_kGlideMinimum, nextMinimum);
     _persistDouble(_kGlideMaximum, nextMaximum);
     notifyListeners();
+  }
+
+  /// Adopts the Vario sound deadband (its sink and lift thresholds) as the
+  /// glide dead-zone range.
+  void applyVarioThresholds({
+    required double sinkThreshold,
+    required double liftThreshold,
+  }) {
+    setGlideRange(sinkThreshold, liftThreshold);
   }
 
   void setGlideDelaySeconds(double seconds) {

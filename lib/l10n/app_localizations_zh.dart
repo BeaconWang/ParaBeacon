@@ -5529,11 +5529,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get altitudeAnnouncementGlideDescription =>
-      '垂直速度处于死区时升降音保持静音。飞行中垂直速度在死区内停留设定的延时后播报，之后只要仍在死区内，就按设定的间隔重复播报。';
+      '垂直速度处于死区时升降音保持静音。飞行中垂直速度在死区内停留设定的延时后播报，之后只要仍在死区内，最多按设定的间隔播报一次，反复进出死区也不会额外播报。';
 
   @override
   String altitudeAnnouncementGlideRange(String minimum, String maximum) {
     return '死区范围：$minimum 至 $maximum m/s';
+  }
+
+  @override
+  String get altitudeAnnouncementGlideUseVarioThresholds => '使用升降音阈值';
+
+  @override
+  String altitudeAnnouncementGlideVarioThresholds(String sink, String lift) {
+    return '升降音静音区间：下降 $sink 至上升 $lift m/s';
   }
 
   @override
@@ -5543,7 +5551,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String altitudeAnnouncementGlideRepeat(String seconds) {
-    return '停留在死区内时每 $seconds 秒重复播报';
+    return '最多每 $seconds 秒播报一次';
   }
 
   @override

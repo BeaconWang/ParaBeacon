@@ -10577,7 +10577,7 @@ abstract class AppLocalizations {
   /// No description provided for @altitudeAnnouncementGlideDescription.
   ///
   /// In en, this message translates to:
-  /// **'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then repeats at the set interval while it stays there.'**
+  /// **'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then at most once per interval while it stays there.'**
   String get altitudeAnnouncementGlideDescription;
 
   /// No description provided for @altitudeAnnouncementGlideRange.
@@ -10585,6 +10585,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dead zone: {minimum} to {maximum} m/s'**
   String altitudeAnnouncementGlideRange(String minimum, String maximum);
+
+  /// No description provided for @altitudeAnnouncementGlideUseVarioThresholds.
+  ///
+  /// In en, this message translates to:
+  /// **'Use vario sound thresholds'**
+  String get altitudeAnnouncementGlideUseVarioThresholds;
+
+  /// No description provided for @altitudeAnnouncementGlideVarioThresholds.
+  ///
+  /// In en, this message translates to:
+  /// **'Vario deadband: sink {sink} to lift {lift} m/s'**
+  String altitudeAnnouncementGlideVarioThresholds(String sink, String lift);
 
   /// No description provided for @altitudeAnnouncementGlideDelay.
   ///
@@ -10595,7 +10607,7 @@ abstract class AppLocalizations {
   /// No description provided for @altitudeAnnouncementGlideRepeat.
   ///
   /// In en, this message translates to:
-  /// **'Repeat every {seconds} s while in the zone'**
+  /// **'At most one announcement every {seconds} s'**
   String altitudeAnnouncementGlideRepeat(String seconds);
 
   /// No description provided for @altitudeAnnouncementRecordEnabled.

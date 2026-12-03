@@ -90,14 +90,45 @@ void main() {
         expect(feedRepeat(trigger, 5100, true), isTrue);
       });
 
-      test('after leaving the zone for 3 s, re-entry starts over', () {
+      test('re-entry after a longer excursion is still rate limited', () {
         final trigger = DwellTrigger();
         feedRepeat(trigger, 0, true);
         expect(feedRepeat(trigger, 100, true), isTrue);
+        // Outside for longer than the rearm delay, then back in.
         feedRepeat(trigger, 1000, false);
         feedRepeat(trigger, 4000, false);
         expect(feedRepeat(trigger, 4100, true), isFalse);
-        expect(feedRepeat(trigger, 4200, true), isTrue);
+        expect(feedRepeat(trigger, 4200, true), isFalse);
+        expect(
+          trigger.pendingFor(at(4200), delay, repeat),
+          const Duration(milliseconds: 900),
+        );
+        expect(feedRepeat(trigger, 5100, true), isTrue);
+      });
+
+      test('at most one announcement per interval across repeated entries', () {
+        // 1 s interval, 0.1 s dwell: bouncing in and out of the zone must not
+        // produce more than one announcement per second.
+        const shortRepeat = Duration(seconds: 1);
+        const shortDwell = Duration(milliseconds: 100);
+        bool feedShort(DwellTrigger trigger, int ms, bool inside) =>
+            trigger.update(
+              at(ms),
+              inside: inside,
+              rearming: !inside,
+              dwell: shortDwell,
+              repeatEvery: shortRepeat,
+            );
+        final trigger = DwellTrigger();
+        expect(feedShort(trigger, 0, true), isFalse);
+        expect(feedShort(trigger, 100, true), isTrue);
+        for (var i = 1; i <= 4; i++) {
+          final outside = 100 + i * 150;
+          feedShort(trigger, outside, false);
+          expect(feedShort(trigger, outside + 50, true), isFalse);
+        }
+        expect(feedShort(trigger, 1099, true), isFalse);
+        expect(feedShort(trigger, 1100, true), isTrue);
       });
 
       test('stops repeating outside the zone', () {

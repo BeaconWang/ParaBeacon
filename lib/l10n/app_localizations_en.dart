@@ -5772,11 +5772,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get altitudeAnnouncementGlideDescription =>
-      'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then repeats at the set interval while it stays there.';
+      'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then at most once per interval while it stays there.';
 
   @override
   String altitudeAnnouncementGlideRange(String minimum, String maximum) {
     return 'Dead zone: $minimum to $maximum m/s';
+  }
+
+  @override
+  String get altitudeAnnouncementGlideUseVarioThresholds =>
+      'Use vario sound thresholds';
+
+  @override
+  String altitudeAnnouncementGlideVarioThresholds(String sink, String lift) {
+    return 'Vario deadband: sink $sink to lift $lift m/s';
   }
 
   @override
@@ -5786,7 +5795,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String altitudeAnnouncementGlideRepeat(String seconds) {
-    return 'Repeat every $seconds s while in the zone';
+    return 'At most one announcement every $seconds s';
   }
 
   @override

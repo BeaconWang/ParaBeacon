@@ -7,6 +7,7 @@ import '../audio/ble_sensor_announcement_bridge.dart'
     show speakBleSensorAnnouncementTest;
 import '../audio/announcement_template.dart';
 import '../audio/custom_announcement_rule.dart';
+import '../audio/vario_sound_settings.dart';
 import '../data/flight_state.dart';
 import '../l10n/app_localizations.dart';
 
@@ -161,10 +162,11 @@ class _AltitudeAnnouncementSettingsSheetState
     final settings = AltitudeAnnouncementSettings.instance;
     final speaker = AltitudeAnnouncementSpeaker.instance;
     final flightState = FlightState.instance;
+    final vario = VarioSoundSettings.instance;
     final l10n = AppLocalizations.of(context);
 
     return AnimatedBuilder(
-      animation: Listenable.merge([settings, speaker, flightState]),
+      animation: Listenable.merge([settings, speaker, flightState, vario]),
       builder: (context, _) {
         final theme = Theme.of(context);
         final unavailable =
@@ -280,7 +282,7 @@ class _AltitudeAnnouncementSettingsSheetState
                   ),
                   min: AltitudeAnnouncementSettings.glideRangeMin,
                   max: AltitudeAnnouncementSettings.glideRangeMax,
-                  divisions: 40,
+                  divisions: 90,
                   labels: RangeLabels(
                     settings.glideMinimum.toStringAsFixed(1),
                     settings.glideMaximum.toStringAsFixed(1),
@@ -289,6 +291,31 @@ class _AltitudeAnnouncementSettingsSheetState
                       ? (values) =>
                             settings.setGlideRange(values.start, values.end)
                       : null,
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('announcementGlideUseVarioThresholds'),
+                  onPressed: settings.glideEnabled
+                      ? () => settings.applyVarioThresholds(
+                          sinkThreshold: vario.sinkThreshold,
+                          liftThreshold: vario.liftThreshold,
+                        )
+                      : null,
+                  icon: const Icon(Icons.swap_vert),
+                  label: Text(
+                    l10n.altitudeAnnouncementGlideUseVarioThresholds,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Text(
+                    l10n.altitudeAnnouncementGlideVarioThresholds(
+                      vario.sinkThreshold.toStringAsFixed(1),
+                      vario.liftThreshold.toStringAsFixed(1),
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
                 Text(
                   l10n.altitudeAnnouncementGlideDelay(
@@ -316,7 +343,7 @@ class _AltitudeAnnouncementSettingsSheetState
                   value: settings.glideRepeatSeconds,
                   min: AltitudeAnnouncementSettings.minGlideRepeat,
                   max: AltitudeAnnouncementSettings.maxGlideRepeat,
-                  divisions: 9,
+                  divisions: 19,
                   label: '${settings.glideRepeatSeconds.round()} s',
                   onChanged: settings.glideEnabled
                       ? settings.setGlideRepeatSeconds

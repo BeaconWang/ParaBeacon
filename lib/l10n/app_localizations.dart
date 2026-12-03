@@ -8946,6 +8946,12 @@ abstract class AppLocalizations {
   /// **'Sink'**
   String get shareCardSink;
 
+  /// No description provided for @shareCardFlightSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight summary'**
+  String get shareCardFlightSummary;
+
   /// No description provided for @flightShareCardFooter.
   ///
   /// In en, this message translates to:

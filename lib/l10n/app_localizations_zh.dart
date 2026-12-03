@@ -4624,6 +4624,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareCardSink => '下沉';
 
   @override
+  String get shareCardFlightSummary => '飞行概要';
+
+  @override
   String flightShareCardFooter(int points) {
     return '由 ParaBeacon 记录 · $points 个采样点';
   }

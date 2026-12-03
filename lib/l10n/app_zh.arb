@@ -1645,6 +1645,7 @@
   "shareCardClimb": "爬升",
   "shareCardGlide": "滑翔",
   "shareCardSink": "下沉",
+  "shareCardFlightSummary": "飞行概要",
   "flightShareCardFooter": "由 ParaBeacon 记录 · {points} 个采样点",
   "@flightShareCardFooter": {
     "placeholders": { "points": { "type": "int" } }

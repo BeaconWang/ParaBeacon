@@ -1827,6 +1827,7 @@
   "shareCardClimb": "Climb",
   "shareCardGlide": "Glide",
   "shareCardSink": "Sink",
+  "shareCardFlightSummary": "Flight summary",
   "flightShareCardFooter": "Recorded with ParaBeacon · {points} points",
   "@flightShareCardFooter": {
     "placeholders": { "points": { "type": "int" } }

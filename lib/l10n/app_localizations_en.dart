@@ -4830,6 +4830,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareCardSink => 'Sink';
 
   @override
+  String get shareCardFlightSummary => 'Flight summary';
+
+  @override
   String flightShareCardFooter(int points) {
     return 'Recorded with ParaBeacon · $points points';
   }

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/aircraft_l10n.dart';
 import '../l10n/app_localizations.dart';
 import 'flight_derived_stats.dart';
 import 'flight_details_settings.dart';
@@ -17,6 +18,7 @@ import 'gcj02.dart';
 import 'map_source.dart';
 import 'map_tile_cache.dart';
 import 'share_card_settings.dart';
+import 'xc_scoring.dart';
 
 /// Renders the portrait PNG "share card" for one flight and saves it to the
 /// device photo gallery (falling back to the share sheet when the gallery isn't
@@ -71,7 +73,7 @@ class FlightShareCardService {
     );
     // Summary-only flights have far less content, so they get a shorter poster
     // instead of an almost empty page.
-    final minHeight = track.hasSamples ? _minHeight : 1240.0;
+    final minHeight = track.hasSamples ? _minHeight : 1100.0;
     final cardHeight = math
         .max(minHeight, (contentBottom + _pagePad * 0.6).ceilToDouble())
         .toInt();
@@ -191,6 +193,19 @@ class FlightShareCardService {
       top: y,
     );
 
+    // The complete flight summary always comes first, whatever the record has.
+    y += _cardGap;
+    y = _paintSummarySection(
+      canvas,
+      track,
+      stats,
+      l10n,
+      colorScheme,
+      left: left,
+      width: width,
+      top: y,
+    );
+
     if (track.hasSamples) {
       y += _cardGap;
       y = await _paintTrackSection(
@@ -243,19 +258,6 @@ class FlightShareCardService {
       y = _paintTimeSection(
         canvas,
         stats,
-        l10n,
-        colorScheme,
-        left: left,
-        width: width,
-        top: y,
-      );
-    }
-
-    if (!track.hasSamples) {
-      y += _cardGap;
-      y = _paintSummarySection(
-        canvas,
-        track,
         l10n,
         colorScheme,
         left: left,
@@ -1135,7 +1137,10 @@ class FlightShareCardService {
     );
     final summary = l10n.shareCardMaxFromStartEff(
       _fmtKm(stats.maxDistanceFromStartM),
-      '${(stats.trackEfficiency * 100).toStringAsFixed(0)}%',
+      l10n.flightDetailTrackEfficiencyValue(
+        (stats.trackEfficiency * 100).toStringAsFixed(0),
+        (stats.trackEfficiency * 100).toStringAsFixed(1),
+      ),
     );
     final summaryPainter = _drawText(
       null,
@@ -1153,37 +1158,99 @@ class FlightShareCardService {
     const tileHeight = 104.0;
     final tileWidth = (contentWidth - tileGap) / 2;
 
+    final faiGeometry = XcScoring.faiTriangleGeometry(stats);
+    final flatGeometry = XcScoring.flatTriangleGeometry(stats);
+    final faiTone = _ruleTone(
+      colorScheme,
+      passed: faiGeometry?.meetsFaiShape ?? false,
+      neutralWhenFailed: false,
+    );
+    final flatTone = _ruleTone(
+      colorScheme,
+      passed: flatGeometry?.closesWithinRule ?? false,
+      neutralWhenFailed: true,
+    );
+
     final blocks = <_RouteBlock>[
       _RouteBlock(
         title: l10n.shareCardThreeTurnpointLegs,
         trailing: l10n.shareCardSegments(stats.threeTurnpointLegsM.length),
         body: _legsLine(stats.threeTurnpointLegsM),
         accent: colorScheme.onSurfaceVariant,
+        segments: stats.threeTurnpointLegsM,
+        segmentColors: [
+          colorScheme.primary,
+          colorScheme.secondary,
+          colorScheme.tertiary,
+          colorScheme.error,
+        ],
       ),
       if (stats.faiTriangleM > 0)
         _RouteBlock(
           title:
               '${l10n.flightDetailFaiTriangle} · ${_fmtKm(stats.faiTriangleM)}',
-          trailing: stats.faiClosingM > 0
-              ? l10n.flightDetailClosingValue('${stats.faiClosingM.round()} m')
-              : '',
-          body: _legsLine(stats.faiTriangleLegsM),
+          trailing: '',
+          badge: faiGeometry == null
+              ? null
+              : faiGeometry.meetsFaiShape
+              ? l10n.flightDetailMinLegOk(
+                  _percent1(faiGeometry.minLegRatio),
+                  _percent0(XcScoring.faiMinLegRatio),
+                )
+              : l10n.flightDetailMinLegBelow(
+                  _percent1(faiGeometry.minLegRatio),
+                  _percent0(XcScoring.faiMinLegRatio),
+                ),
+          badgeBackground: faiTone.$1,
+          badgeForeground: faiTone.$2,
+          body: _withClosingLine(
+            l10n,
+            stats.faiClosingM,
+            _legsLine(stats.faiTriangleLegsM),
+          ),
           accent: colorScheme.tertiary,
+          segments: stats.faiTriangleLegsM,
+          segmentColors: [
+            colorScheme.tertiary,
+            colorScheme.error,
+            colorScheme.tertiary,
+          ],
         ),
       if (stats.flatTriangleM > 0)
         _RouteBlock(
           title:
               '${l10n.flightDetailFlatTriangle} · ${_fmtKm(stats.flatTriangleM)}',
-          trailing: stats.flatClosingM > 0
-              ? l10n.flightDetailClosingValue('${stats.flatClosingM.round()} m')
-              : '',
-          body: _legsLine(stats.flatTriangleLegsM),
+          trailing: '',
+          badge: flatGeometry == null
+              ? null
+              : flatGeometry.closesWithinRule
+              ? l10n.flightDetailClosingGapOk(
+                  _percent1(flatGeometry.closingRatio),
+                  _percent0(XcScoring.maxClosingRatio),
+                )
+              : l10n.flightDetailClosingGapOver(
+                  _percent1(flatGeometry.closingRatio),
+                  _percent0(XcScoring.maxClosingRatio),
+                ),
+          badgeBackground: flatTone.$1,
+          badgeForeground: flatTone.$2,
+          body: _withClosingLine(
+            l10n,
+            stats.flatClosingM,
+            _legsLine(stats.flatTriangleLegsM),
+          ),
           accent: colorScheme.secondary,
+          segments: stats.flatTriangleLegsM,
+          segmentColors: [
+            colorScheme.secondary,
+            colorScheme.secondary.withValues(alpha: 0.55),
+            colorScheme.secondary,
+          ],
         ),
     ];
     final blockHeights = [
       for (final block in blocks)
-        _routeBlockHeight(block.body, contentWidth - 36, colorScheme),
+        _routeBlockHeight(block, contentWidth - 36, colorScheme),
     ];
     final blocksHeight =
         blockHeights.fold<double>(0, (sum, h) => sum + h) +
@@ -1243,13 +1310,13 @@ class FlightShareCardService {
   }
 
   double _routeBlockHeight(
-    String body,
+    _RouteBlock block,
     double maxWidth,
     ColorScheme colorScheme,
   ) {
     final painter = _drawText(
       null,
-      body,
+      block.body,
       Offset.zero,
       fontSize: 23,
       weight: FontWeight.w500,
@@ -1258,8 +1325,15 @@ class FlightShareCardService {
       maxLines: 3,
       heightFactor: 1.45,
     );
-    return 18 + 30 + 8 + painter.height + 18;
+    return _routeTitleTop + 30 + _routeBarBlock(block) + painter.height + 18;
   }
+
+  /// Vertical space between the title row and the legs line: the leg bar when
+  /// the route has at least two legs, a plain gap otherwise.
+  static double _routeBarBlock(_RouteBlock block) =>
+      block.segments.length >= 2 ? 26 : 8;
+
+  static const double _routeTitleTop = 15;
 
   void _paintRouteBlock(
     Canvas canvas,
@@ -1276,17 +1350,36 @@ class FlightShareCardService {
         ..strokeWidth = 1.2
         ..color = colorScheme.outlineVariant.withValues(alpha: 0.55),
     );
-    _drawText(
-      canvas,
-      block.title,
-      Offset(rect.left + 18, rect.top + 15),
-      fontSize: 24,
-      weight: FontWeight.w700,
-      color: colorScheme.onSurface,
-      maxWidth: rect.width * 0.58,
-      maxLines: 1,
-    );
-    if (block.trailing.isNotEmpty) {
+
+    var titleWidth = rect.width - 36;
+    final badge = block.badge;
+    if (badge != null) {
+      final painter = _drawText(
+        null,
+        badge,
+        Offset.zero,
+        fontSize: 18,
+        weight: FontWeight.w700,
+        color: block.badgeForeground ?? colorScheme.onSurfaceVariant,
+        maxLines: 1,
+      );
+      final pillRect = Rect.fromLTWH(
+        rect.right - 18 - painter.width - 22,
+        rect.top + _routeTitleTop,
+        painter.width + 22,
+        30,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(pillRect, const Radius.circular(9)),
+        Paint()
+          ..color = block.badgeBackground ?? colorScheme.surfaceContainerHigh,
+      );
+      painter.paint(
+        canvas,
+        Offset(pillRect.left + 11, pillRect.center.dy - painter.height / 2),
+      );
+      titleWidth = pillRect.left - rect.left - 18 - 14;
+    } else if (block.trailing.isNotEmpty) {
       final trailing = _drawText(
         null,
         block.trailing,
@@ -1298,13 +1391,44 @@ class FlightShareCardService {
       );
       trailing.paint(
         canvas,
-        Offset(rect.right - 18 - trailing.width, rect.top + 21),
+        Offset(rect.right - 18 - trailing.width, rect.top + _routeTitleTop + 6),
+      );
+      titleWidth = rect.width - 36 - trailing.width - 14;
+    }
+
+    _drawText(
+      canvas,
+      block.title,
+      Offset(rect.left + 18, rect.top + _routeTitleTop),
+      fontSize: 24,
+      weight: FontWeight.w700,
+      color: colorScheme.onSurface,
+      maxWidth: titleWidth,
+      maxLines: 1,
+    );
+
+    if (block.segments.length >= 2) {
+      _paintLegBar(
+        canvas,
+        Rect.fromLTWH(
+          rect.left + 18,
+          rect.top + _routeTitleTop + 38,
+          rect.width - 36,
+          8,
+        ),
+        block.segments,
+        block.segmentColors,
+        colorScheme,
       );
     }
+
     _drawText(
       canvas,
       block.body,
-      Offset(rect.left + 18, rect.top + 53),
+      Offset(
+        rect.left + 18,
+        rect.top + _routeTitleTop + 30 + _routeBarBlock(block),
+      ),
       fontSize: 23,
       weight: FontWeight.w500,
       color: colorScheme.onSurfaceVariant,
@@ -1312,6 +1436,53 @@ class FlightShareCardService {
       maxLines: 3,
       heightFactor: 1.45,
     );
+  }
+
+  /// Proportional bar showing each leg's share of the route.
+  void _paintLegBar(
+    Canvas canvas,
+    Rect rect,
+    List<double> legsM,
+    List<Color> colors,
+    ColorScheme colorScheme,
+  ) {
+    final total = legsM.fold<double>(0, (sum, leg) => sum + leg);
+    if (total <= 0 || colors.isEmpty) return;
+    final rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(rect.height / 2),
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = colorScheme.surfaceContainerHighest,
+    );
+    canvas.save();
+    canvas.clipRRect(rrect);
+    var x = rect.left;
+    for (var i = 0; i < legsM.length; i++) {
+      final width = rect.width * legsM[i] / total;
+      canvas.drawRect(
+        Rect.fromLTWH(x, rect.top, width, rect.height),
+        Paint()..color = colors[i % colors.length],
+      );
+      x += width;
+    }
+    canvas.restore();
+  }
+
+  /// Colours for a rule verdict pill: positive when it passes, warning (or
+  /// neutral) when it fails.
+  (Color, Color) _ruleTone(
+    ColorScheme colorScheme, {
+    required bool passed,
+    required bool neutralWhenFailed,
+  }) {
+    if (passed) {
+      return (colorScheme.secondaryContainer, colorScheme.onSecondaryContainer);
+    }
+    return neutralWhenFailed
+        ? (colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
+        : (colorScheme.primaryContainer, colorScheme.onPrimaryContainer);
   }
 
   void _paintFigureTile(
@@ -1667,13 +1838,15 @@ class FlightShareCardService {
     );
   }
 
-  // ── Summary-only flights ────────────────────────────────────────────────
+  // ── Flight summary ──────────────────────────────────────────────────────
 
-  /// Replaces the map/profile/route cards when the flight only has a summary
-  /// record (imported flight log without samples).
+  /// The complete flight summary: log window, sample count, launch/landing
+  /// with coordinates and altitudes, aircraft, pilot, trim/glide settings and
+  /// the best XC score. Rendered for every record, sample log or not.
   double _paintSummarySection(
     Canvas? canvas,
     FlightTrack track,
+    FlightDerivedStats stats,
     AppLocalizations l10n,
     ColorScheme colorScheme, {
     required double left,
@@ -1684,21 +1857,98 @@ class FlightShareCardService {
     final contentLeft = left + pad;
     final contentWidth = width - pad * 2;
     const titleHeight = 30.0;
-    const rowHeight = 36.0;
-    final rows = <(String, String)>[
+    const columnGap = 30.0;
+    final cellWidth = (contentWidth - columnGap) / 2;
+    final score = XcScoring.evaluate(stats);
+
+    final cells = <(String, String)>[
+      (l10n.flightDetailStart, _fmtDateTime(track.firstRecordedTime)),
       (
-        l10n.flightDetailStart,
-        '${_fmtDateOnly(track.firstRecordedTime)} ${_fmtClock(track.firstRecordedTime)}',
+        l10n.flightDetailEnd,
+        track.endTime != null ? _fmtDateTime(track.lastRecordedTime) : '—',
       ),
-      if (track.endTime != null)
-        (
-          l10n.flightDetailEnd,
-          '${_fmtDateOnly(track.lastRecordedTime)} ${_fmtClock(track.lastRecordedTime)}',
-        ),
       (l10n.flightDetailDuration, _fmtDurationFull(track.duration)),
       (l10n.flightDetailSamples, '${track.pointCount}'),
+      (
+        l10n.flightDetailTakeoff,
+        _endpointLine(
+          track.takeoffSite,
+          track.takeoffLatitude,
+          track.takeoffLongitude,
+          track.takeoffAltitude,
+        ),
+      ),
+      (
+        l10n.flightDetailLanding,
+        _endpointLine(
+          track.landingSite,
+          track.landingLatitude,
+          track.landingLongitude,
+          track.landingAltitude,
+        ),
+      ),
+      (l10n.flightDetailAircraft, _aircraftLine(track, l10n)),
+      if (track.pilotName?.trim().isNotEmpty ?? false)
+        (l10n.flightDetailPilot, track.pilotName!.trim()),
+      if (!const {'3', '11', '12'}.contains(track.aircraftFaiClass?.trim()) &&
+          (track.aircraftCategory?.isNotEmpty ?? false))
+        (l10n.flightDetailAircraftCategory, track.aircraftCategory!),
+      if (track.aircraftTrimSpeedKmh != null)
+        (
+          l10n.flightDetailAircraftTrimSpeed,
+          '${track.aircraftTrimSpeedKmh!.toStringAsFixed(1)} km/h',
+        ),
+      if (track.aircraftGoalGlideRatio != null)
+        (
+          l10n.flightDetailAircraftGlideRatio,
+          track.aircraftGoalGlideRatio!.toStringAsFixed(2),
+        ),
+      if (track.aircraftTandem != null)
+        (
+          l10n.flightDetailAircraftTandem,
+          track.aircraftTandem!
+              ? l10n.aircraftTandemYes
+              : l10n.aircraftTandemNo,
+        ),
+      if (track.aircraftEngineType?.trim().isNotEmpty ?? false)
+        (l10n.flightDetailAircraftEngine, track.aircraftEngineType!.trim()),
+      if (score != null)
+        (
+          l10n.flightDetailXcScoreOptimal,
+          '${score.best.points.toStringAsFixed(2)} pts · '
+              '${_routeLabel(l10n, score.best.type)} · '
+              '${l10n.flightDetailScoreEquation(score.best.distanceKm.toStringAsFixed(2), score.best.multiplier.toStringAsFixed(1))}',
+        ),
     ];
-    final height = pad + titleHeight + 28 + rows.length * rowHeight + pad;
+
+    final values = [
+      for (final cell in cells)
+        _drawText(
+          null,
+          cell.$2,
+          Offset.zero,
+          fontSize: 22,
+          weight: FontWeight.w600,
+          color: colorScheme.onSurface,
+          maxWidth: cellWidth,
+          maxLines: 2,
+          heightFactor: 1.35,
+        ),
+    ];
+    final rowCount = (cells.length + 1) ~/ 2;
+    final rowHeights = <double>[
+      for (var row = 0; row < rowCount; row++)
+        math.max(
+          62.0,
+          32 +
+              math.max(
+                values[row * 2].height,
+                row * 2 + 1 < values.length ? values[row * 2 + 1].height : 0,
+              ),
+        ),
+    ];
+    final rowsHeight = rowHeights.fold<double>(0, (sum, value) => sum + value);
+    final height = pad + titleHeight + 10 + rowsHeight + pad - 8;
 
     if (canvas == null) return top + height;
 
@@ -1710,7 +1960,7 @@ class FlightShareCardService {
     );
     _drawText(
       canvas,
-      l10n.flightDetailFlight.toUpperCase(),
+      l10n.shareCardFlightSummary.toUpperCase(),
       Offset(contentLeft, top + pad - 2),
       fontSize: 21,
       weight: FontWeight.w700,
@@ -1719,42 +1969,27 @@ class FlightShareCardService {
       maxLines: 1,
       letterSpacing: 1.4,
     );
-    _drawText(
-      canvas,
-      l10n.flightShareCardNoTrack,
-      Offset(contentLeft, top + pad + titleHeight - 8),
-      fontSize: 20,
-      color: colorScheme.onSurfaceVariant,
-      maxWidth: contentWidth,
-      maxLines: 1,
-    );
 
-    var y = top + pad + titleHeight + 28;
-    for (final row in rows) {
-      _drawText(
-        canvas,
-        row.$1,
-        Offset(contentLeft, y + 8),
-        fontSize: 20,
-        color: colorScheme.onSurfaceVariant,
-        maxWidth: contentWidth * 0.4,
-        maxLines: 1,
-      );
-      final value = _drawText(
-        null,
-        row.$2,
-        Offset.zero,
-        fontSize: 22,
-        weight: FontWeight.w600,
-        color: colorScheme.onSurface,
-        maxWidth: contentWidth * 0.58,
-        maxLines: 1,
-      );
-      value.paint(
-        canvas,
-        Offset(contentLeft + contentWidth - value.width, y + 6),
-      );
-      y += rowHeight;
+    var y = top + pad + titleHeight + 10;
+    for (var row = 0; row < rowCount; row++) {
+      for (var column = 0; column < 2; column++) {
+        final index = row * 2 + column;
+        if (index >= cells.length) break;
+        final x = contentLeft + column * (cellWidth + columnGap);
+        _drawText(
+          canvas,
+          cells[index].$1.toUpperCase(),
+          Offset(x, y),
+          fontSize: 17,
+          weight: FontWeight.w700,
+          color: colorScheme.onSurfaceVariant,
+          maxWidth: cellWidth,
+          maxLines: 1,
+          letterSpacing: 1.0,
+        );
+        values[index].paint(canvas, Offset(x, y + 24));
+      }
+      y += rowHeights[row];
     }
     return top + height;
   }
@@ -2162,13 +2397,30 @@ class FlightShareCardService {
 
   static String _legsLine(List<double> legsM) {
     if (legsM.isEmpty) return '—';
+    final total = legsM.fold<double>(0, (sum, leg) => sum + leg);
     return legsM
-        .map(
-          (value) => value >= 1000
+        .map((value) {
+          final label = value >= 1000
               ? '${(value / 1000).toStringAsFixed(2)} km'
-              : '${value.round()} m',
-        )
+              : '${value.round()} m';
+          return total > 0 ? '$label (${_percent1(value / total)}%)' : label;
+        })
         .join('  ·  ');
+  }
+
+  static String _percent0(double ratio) => (ratio * 100).toStringAsFixed(0);
+
+  static String _percent1(double ratio) => (ratio * 100).toStringAsFixed(1);
+
+  /// Prefixes the closing gap to a triangle's legs line.
+  static String _withClosingLine(
+    AppLocalizations l10n,
+    double closingM,
+    String legs,
+  ) {
+    if (closingM <= 0) return legs;
+    final closing = l10n.flightDetailClosingValue('${closingM.round()} m');
+    return legs == '—' ? closing : '$closing  ·  $legs';
   }
 
   static String _fmtDistanceShort(double meters) => meters >= 1000
@@ -2219,20 +2471,77 @@ class FlightShareCardService {
     return '${latitude.abs().toStringAsFixed(4)}°$northSouth, '
         '${longitude.abs().toStringAsFixed(4)}°$eastWest';
   }
+
+  static String _fmtDateTime(DateTime t) =>
+      '${_fmtDateOnly(t)} ${_fmtClock(t)}';
+
+  /// Site name, coordinates and altitude of one end of the flight.
+  static String _endpointLine(
+    String? site,
+    double? latitude,
+    double? longitude,
+    double? altitudeM,
+  ) {
+    final name = site?.trim();
+    final coordinate = _formatCoordinates(latitude, longitude);
+    final parts = <String>[
+      if (name != null && name.isNotEmpty) name,
+      ?coordinate,
+      if (altitudeM != null) '${altitudeM.round()} m',
+    ];
+    return parts.isEmpty ? '—' : parts.join(' · ');
+  }
+
+  /// FAI class, make/model and nickname of the aircraft, when known.
+  String _aircraftLine(FlightTrack track, AppLocalizations l10n) {
+    final manufacturerModel = [
+      track.aircraftManufacturer,
+      track.aircraftModel,
+    ].where((value) => value != null && value.trim().isNotEmpty).join(' ');
+    final parts = <String>[
+      if (track.aircraftFaiClass?.trim().isNotEmpty ?? false)
+        aircraftFaiClassLabel(l10n, track.aircraftFaiClass!.trim()),
+      if (manufacturerModel.isNotEmpty) manufacturerModel,
+      if (track.aircraftName?.trim().isNotEmpty ?? false)
+        track.aircraftName!.trim(),
+    ];
+    return parts.isEmpty ? '—' : parts.join(' · ');
+  }
+
+  String _routeLabel(AppLocalizations l10n, XcRouteType type) => switch (type) {
+    XcRouteType.threeTurnpoint => l10n.flightDetailRouteThreeTurnpoint,
+    XcRouteType.flatTriangle => l10n.flightDetailRouteFlatTriangle,
+    XcRouteType.faiTriangle => l10n.flightDetailRouteFaiTriangle,
+  };
 }
 
-/// One inner card of the route section: a title with an optional trailing
-/// badge and a wrapped legs line.
+/// One inner card of the route section: a title, an optional rule badge or
+/// trailing note, a proportional leg bar and the wrapped legs line.
 class _RouteBlock {
   const _RouteBlock({
     required this.title,
     required this.trailing,
     required this.body,
     required this.accent,
+    this.badge,
+    this.badgeBackground,
+    this.badgeForeground,
+    this.segments = const [],
+    this.segmentColors = const [],
   });
 
   final String title;
   final String trailing;
+
+  /// Rule verdict pill (FAI 28% shape, flat 20% closing).
+  final String? badge;
+  final Color? badgeBackground;
+  final Color? badgeForeground;
+
   final String body;
   final Color accent;
+
+  /// Leg lengths used for the proportional bar.
+  final List<double> segments;
+  final List<Color> segmentColors;
 }

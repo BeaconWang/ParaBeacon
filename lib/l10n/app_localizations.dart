@@ -7172,11 +7172,35 @@ abstract class AppLocalizations {
   /// **'Show flight track'**
   String get settingShowTrack;
 
-  /// No description provided for @settingShowThermal.
+  /// No description provided for @settingThermalAssist.
   ///
   /// In en, this message translates to:
-  /// **'Show thermal assistant'**
-  String get settingShowThermal;
+  /// **'Thermal assistant'**
+  String get settingThermalAssist;
+
+  /// No description provided for @settingThermalAssistOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get settingThermalAssistOff;
+
+  /// No description provided for @settingThermalAssistZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom only'**
+  String get settingThermalAssistZoom;
+
+  /// No description provided for @settingThermalAssistBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubbles'**
+  String get settingThermalAssistBubbles;
+
+  /// No description provided for @settingThermalDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal detection'**
+  String get settingThermalDetect;
 
   /// No description provided for @settingThermalActionSound.
   ///

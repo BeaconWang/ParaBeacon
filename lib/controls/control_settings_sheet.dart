@@ -94,7 +94,8 @@ const Set<String> _layersTabKeys = {
 /// sound, how many worked cores stay on the map and how wind feeds the core
 /// estimate.
 const Set<String> _thermalTabKeys = {
-  'showThermal',
+  'thermalAssist',
+  'thermalDetect',
   'thermalActionSound',
   'latestThermals',
   'windAlgorithm',
@@ -182,6 +183,14 @@ class _ControlSettingsSheetState extends State<_ControlSettingsSheet>
         'showNearestLandingPoint',
         () => legacyVisibility,
       );
+    }
+    // The old "show thermal assistant" toggle folded into the mode setting;
+    // "on" keeps the full assistant (zoom + bubbles) the pilot had before.
+    if (control.type.id == 'map' &&
+        !control.settings.containsKey('thermalAssist') &&
+        control.settings.containsKey('showThermal')) {
+      final enabled = control.boolSetting('showThermal', fallback: true);
+      control.settings['thermalAssist'] = enabled ? 'bubbles' : 'off';
     }
     if (_groups.length > 1) {
       _tabs = TabController(length: _groups.length, vsync: this);

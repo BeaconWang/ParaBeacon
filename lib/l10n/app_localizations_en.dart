@@ -3838,7 +3838,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingShowTrack => 'Show flight track';
 
   @override
-  String get settingShowThermal => 'Show thermal assistant';
+  String get settingThermalAssist => 'Thermal assistant';
+
+  @override
+  String get settingThermalAssistOff => 'Disabled';
+
+  @override
+  String get settingThermalAssistZoom => 'Zoom only';
+
+  @override
+  String get settingThermalAssistBubbles => 'Bubbles';
+
+  @override
+  String get settingThermalDetect => 'Thermal detection';
 
   @override
   String get settingThermalActionSound => 'Thermal action sound';

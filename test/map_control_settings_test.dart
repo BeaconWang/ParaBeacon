@@ -470,10 +470,19 @@ void main() {
       expect(find.widgetWithText(Tab, tab), findsOneWidget, reason: tab);
     }
 
-    // The thermal assistant has its own tab.
+    // The thermal tab holds the assist-mode selector (off / zoom / bubbles)
+    // and an independent detection switch.
     await reveal('Thermal action sound', tab: 'Thermal assistant');
-    expect(find.text('Show thermal assistant'), findsOneWidget);
+    expect(find.text('Bubbles'), findsOneWidget);
+    expect(find.text('Thermal detection'), findsOneWidget);
     expect(find.text('Thermal action sound'), findsOneWidget);
+
+    final zoomOnly = find.text('Zoom only');
+    await tester.ensureVisible(zoomOnly);
+    await tester.pump();
+    await tester.tap(zoomOnly);
+    await tester.pumpAndSettle();
+    expect(control.setting('thermalAssist'), 'zoom');
 
     expect(find.text('Show landing points'), findsNothing);
 

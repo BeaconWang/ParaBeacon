@@ -3665,7 +3665,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingShowTrack => '显示飞行航迹';
 
   @override
-  String get settingShowThermal => '显示热气流助手';
+  String get settingThermalAssist => '热气流助手';
+
+  @override
+  String get settingThermalAssistOff => '禁用';
+
+  @override
+  String get settingThermalAssistZoom => '仅缩放';
+
+  @override
+  String get settingThermalAssistBubbles => '气泡';
+
+  @override
+  String get settingThermalDetect => '热气流探测';
 
   @override
   String get settingThermalActionSound => '热气流动作声音';

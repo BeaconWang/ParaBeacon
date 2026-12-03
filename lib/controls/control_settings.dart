@@ -280,8 +280,10 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingLatestThermals;
     case 'showTrack':
       return l10n.settingShowTrack;
-    case 'showThermal':
-      return l10n.settingShowThermal;
+    case 'thermalAssist':
+      return l10n.settingThermalAssist;
+    case 'thermalDetect':
+      return l10n.settingThermalDetect;
     case 'thermalActionSound':
       return l10n.settingThermalActionSound;
     case 'windAlgorithm':
@@ -578,6 +580,16 @@ String? _settingOptionLabel(
           return l10n.settingWindAlgorithmClassic;
         case 'particle':
           return l10n.settingWindAlgorithmParticle;
+      }
+      return null;
+    case 'thermalAssist':
+      switch (optionKey) {
+        case 'off':
+          return l10n.settingThermalAssistOff;
+        case 'zoom':
+          return l10n.settingThermalAssistZoom;
+        case 'bubbles':
+          return l10n.settingThermalAssistBubbles;
       }
       return null;
 
@@ -1173,16 +1185,21 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       label: 'Show flight track',
       defaultValue: true,
     ),
+    ControlSetting.choice(
+      key: 'thermalAssist',
+      label: 'Thermal assistant',
+      defaultValue: 'bubbles',
+      options: {'off': 'Disabled', 'zoom': 'Zoom only', 'bubbles': 'Bubbles'},
+    ),
     ControlSetting.toggle(
-      key: 'showThermal',
-      label: 'Show thermal assistant',
+      key: 'thermalDetect',
+      label: 'Thermal detection',
       defaultValue: true,
     ),
     ControlSetting.toggle(
       key: 'thermalActionSound',
       label: 'Thermal action sound',
       defaultValue: false,
-      visibleWhenKey: 'showThermal',
     ),
     ControlSetting.choice(
       key: 'windAlgorithm',

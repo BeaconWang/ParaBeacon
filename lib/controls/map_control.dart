@@ -308,8 +308,20 @@ class MapControl extends StatefulWidget {
   /// Draw the recorded flight track (coloured by vertical speed).
   final bool showTrack;
 
-  /// Draw the thermal / climb-assistant ring when climbing.
-  final bool showThermal;
+  /// Thermal assistant mode: `off` disables it, `zoom` keeps the strong-lift
+  /// auto-zoom and turn hints, and `bubbles` additionally draws the
+  /// climb-coloured bubble trail over the recorded track.
+  final String thermalAssist;
+
+  /// Whether detected thermal cores (the current core ring and the previously
+  /// worked cores) are marked on the map.
+  final bool thermalDetect;
+
+  /// True when the assistant runs at all (auto-zoom, hints, chips).
+  bool get thermalAssistEnabled => thermalAssist != 'off';
+
+  /// True when the bubble trail is part of the assistant.
+  bool get thermalBubblesEnabled => thermalAssist == 'bubbles';
 
   /// Play a chime when the assistant detects a strong climb.
   final bool thermalActionSound;
@@ -429,7 +441,8 @@ class MapControl extends StatefulWidget {
     this.follow = true,
     String? tileSource,
     this.showTrack = true,
-    this.showThermal = true,
+    this.thermalAssist = 'bubbles',
+    this.thermalDetect = true,
     this.thermalActionSound = false,
     this.showAirspace = true,
     this.airspaceCount = 20,
@@ -685,7 +698,7 @@ class _MapControlState extends State<MapControl> {
   /// the turn hint. The path itself is drawn as the bubble trail on the track
   /// layer, not here.
   void _updateThermalAssistant(LatLng position, FlightData data) {
-    if (!widget.showThermal) {
+    if (!widget.thermalAssistEnabled) {
       if (_thermalStrongLift) {
         _thermalStrongLift = false;
         _startThermalZoomRamp();
@@ -898,7 +911,7 @@ class _MapControlState extends State<MapControl> {
     }
     // Turning the assistant off must clear its overlay and give the pilot
     // their zoom back instead of leaving the map zoomed in.
-    if (oldWidget.showThermal && !widget.showThermal) {
+    if (oldWidget.thermalAssistEnabled && !widget.thermalAssistEnabled) {
       _thermalHint = null;
       if (_thermalStrongLift) {
         _thermalStrongLift = false;
@@ -1661,14 +1674,14 @@ class _MapControlState extends State<MapControl> {
                 // a cased vario-coloured line with the bubble trail on top.
                 if (widget.showTrack)
                   PolylineLayer(polylines: _buildTrackPolylines()),
-                if (widget.showTrack)
+                if (widget.showTrack && widget.thermalBubblesEnabled)
                   CircleLayer(circles: _buildTrackBubbles()),
                 if (otherPilotTrails.isNotEmpty)
                   PolylineLayer(polylines: otherPilotTrails),
 
                 // XCTrack-style Thermal Assistant: estimated position ring +
                 // climb-coloured core dots (current + N latest thermals).
-                if (widget.showThermal)
+                if (widget.thermalDetect)
                   CircleLayer(circles: _buildThermalCircles()),
 
                 // Other public pilots (drawn under our own position marker).
@@ -1757,7 +1770,7 @@ class _MapControlState extends State<MapControl> {
           // Thermal assistant: what the assistant is doing right now - the
           // strong-lift latch, the zoom multiplier and the turn hint. Top
           // centre, so it never collides with the status or zoom chips.
-          if (widget.showThermal &&
+          if (widget.thermalAssistEnabled &&
               (_thermalStrongLift ||
                   _thermalZoomProgress > 0.01 ||
                   _thermalHint != null))
@@ -2044,7 +2057,7 @@ class _MapControlState extends State<MapControl> {
 
     double vario(int i) => (pts[i].data.verticalSpeed as double);
 
-    final assistantOn = widget.showThermal;
+    final assistantOn = widget.thermalAssistEnabled;
     final strokeWidth = (assistantOn ? 3.2 : 2.6) * widget.lineThickness;
     final casingWidth = (assistantOn ? 5.2 : 4.2) * widget.lineThickness;
     final dark = Theme.of(context).brightness == Brightness.dark;

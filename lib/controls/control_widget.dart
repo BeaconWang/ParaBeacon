@@ -516,6 +516,16 @@ class ControlWidget extends StatelessWidget {
           fallback: true,
         );
 
+        // Layouts saved before the mode setting only carry the old on/off
+        // toggle. Treat "on" as the full assistant (zoom + bubbles) until the
+        // settings sheet rewrites the key.
+        final assistMode = control.setting('thermalAssist');
+        final thermalAssist = assistMode is String
+            ? assistMode
+            : (control.boolSetting('showThermal', fallback: true)
+                  ? 'bubbles'
+                  : 'off');
+
         return ClipRRect(
           borderRadius: innerRadius,
           child: MapControl(
@@ -619,7 +629,8 @@ class ControlWidget extends StatelessWidget {
             ),
             showScale: control.boolSetting('showScale', fallback: true),
             showTrack: control.boolSetting('showTrack', fallback: true),
-            showThermal: control.boolSetting('showThermal', fallback: true),
+            thermalAssist: thermalAssist,
+            thermalDetect: control.boolSetting('thermalDetect', fallback: true),
             showAirspace: control.boolSetting('showAirspace', fallback: true),
             airspaceCount: control
                 .doubleSetting('airspaceCount', fallback: 20.0)

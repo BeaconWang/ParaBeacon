@@ -898,10 +898,18 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       text: track.aircraftLabel ?? AircraftSettings.instance.displayName,
     );
     // XContest refuses a claim without a takeoff site and only suggests names
-    // after typing, so prefill from the reverse-geocoded launch or the last one.
-    final takeoffController = TextEditingController(
-      text: track.takeoffSite ?? (await service.savedTakeoffName()) ?? '',
+    // after typing, so prefill from the flight's own takeoff name first, then
+    // from the last name a claim was made with.
+    final detailTakeoff = track.takeoffSite?.trim() ?? '';
+    final storedTakeoff = detailTakeoff.isEmpty
+        ? ((await service.savedTakeoffName()) ?? '')
+        : detailTakeoff;
+    debugPrint(
+      'xcontest upload dialog: takeoff prefilled from '
+      '${detailTakeoff.isNotEmpty ? 'flight details' : 'last claim'} '
+      '("$storedTakeoff")',
     );
+    final takeoffController = TextEditingController(text: storedTakeoff);
     final commentController = TextEditingController();
     var isPublic = false;
     if (!mounted) return;

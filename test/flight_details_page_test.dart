@@ -7,6 +7,7 @@ import 'package:parabeacon/data/flight_data.dart';
 import 'package:parabeacon/data/flight_derived_stats.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
+import 'package:parabeacon/theme/app_themes.dart';
 
 FlightTrack _sampleTrack() {
   final start = DateTime(2026, 11, 15, 14, 27);
@@ -58,22 +59,24 @@ FlightDerivedStats _stats() => const FlightDerivedStats(
   threeTurnpointLegsM: [1140, 1340, 1460, 1760],
 );
 
-Widget _app(FlightTrack track, FlightDerivedStats stats) => MaterialApp(
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  supportedLocales: AppLocalizations.supportedLocales,
-  home: FlightDetailsPage(
-    track: track,
-    statsLoader: (_) async => stats,
-    onClose: () {},
-    onEditNames: () async {},
-    onEditAircraft: () async {},
-    onDeleteSamples: () async => false,
-    onExportGpx: () async {},
-    onExportIgc: () async {},
-    onExportPdf: () async {},
-    onShareCard: () async {},
-  ),
-);
+Widget _app(FlightTrack track, FlightDerivedStats stats, {ThemeData? theme}) =>
+    MaterialApp(
+      theme: theme,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: FlightDetailsPage(
+        track: track,
+        statsLoader: (_) async => stats,
+        onClose: () {},
+        onEditNames: () async {},
+        onEditAircraft: () async {},
+        onDeleteSamples: () async => false,
+        onExportGpx: () async {},
+        onExportIgc: () async {},
+        onExportPdf: () async {},
+        onShareCard: () async {},
+      ),
+    );
 
 void main() {
   testWidgets('renders the redesigned route and scoring sections', (
@@ -128,6 +131,33 @@ void main() {
     expect(find.text('📄 IGC'), findsOneWidget);
     expect(find.text('📕 PDF'), findsOneWidget);
     expect(find.text('🖼 Share card'), findsOneWidget);
+  });
+
+  testWidgets('takes its colours from the active theme preset', (tester) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final id in [AppThemeId.lightSand, AppThemeId.darkSlate]) {
+      final theme = themeDataFor(id);
+      await tester.pumpWidget(_app(_sampleTrack(), _stats(), theme: theme));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        theme.colorScheme.surface,
+      );
+      // Section captions and the best-score pill follow the theme accent.
+      expect(
+        tester.widget<Text>(find.text('FLIGHT')).style?.color,
+        theme.colorScheme.primary,
+      );
+      expect(
+        tester.widget<Text>(find.text('Best: 5.70 pts')).style?.color,
+        theme.colorScheme.onPrimary,
+      );
+    }
   });
 
   testWidgets('lays out cleanly on a narrow phone', (tester) async {

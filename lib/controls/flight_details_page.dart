@@ -190,7 +190,6 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
       if (site != null && site.isNotEmpty) site,
       _formatDateTime(_track.firstRecordedTime),
     ].join(' · ');
-    final errorColor = Theme.of(context).colorScheme.error;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
@@ -234,7 +233,7 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             _IconTap(
               icon: Icons.data_array,
               tooltip: l10n.flightDetailDeleteSamples,
-              color: errorColor,
+              color: p.error,
               onTap: _deleteSamples,
             ),
           if (_track.hasSamples && widget.onReplay3D != null)
@@ -409,7 +408,12 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
               value: _formatKm(stats.threeTurnpointM),
               legsM: stats.threeTurnpointLegsM,
               legLabel: l10n.flightDetailLegsPrefix,
-              colors: [p.terracottaTone, p.emeraldTone, p.skyTone, p.amberTone],
+              colors: [
+                p.chartPrimary,
+                p.chartSecondary,
+                p.chartTertiary,
+                p.chartQuaternary,
+              ],
             ),
           if (stats.faiTriangleM > 0 && faiGeometry != null)
             _buildRouteGeometryBlock(
@@ -418,7 +422,7 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
               value: _formatKm(stats.faiTriangleM),
               legsM: stats.faiTriangleLegsM,
               legLabel: l10n.flightDetailTriangleLegsPrefix,
-              colors: [p.amberTone, p.roseTone, p.amberTone],
+              colors: [p.chartTertiary, p.chartQuaternary, p.chartTertiary],
               badge: _badge(
                 palette: p,
                 text: faiGeometry.meetsFaiShape
@@ -447,7 +451,11 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
               value: _formatKm(stats.flatTriangleM),
               legsM: stats.flatTriangleLegsM,
               legLabel: l10n.flightDetailTriangleLegsPrefix,
-              colors: [p.skyTone, p.skyTone.withValues(alpha: 0.55), p.skyTone],
+              colors: [
+                p.chartPrimary,
+                p.chartPrimary.withValues(alpha: 0.55),
+                p.chartPrimary,
+              ],
               badge: _badge(
                 palette: p,
                 text: flatGeometry.closesWithinRule
@@ -535,7 +543,11 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
               ),
               Text(
                 '${best.points.toStringAsFixed(2)} pts',
-                style: _mono(p.accentStrong, size: 14, weight: FontWeight.w800),
+                style: _mono(
+                  p.accentSoftText,
+                  size: 14,
+                  weight: FontWeight.w800,
+                ),
               ),
             ],
           ),
@@ -878,7 +890,7 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
               glideSeconds / totalSeconds,
               sinkSeconds / totalSeconds,
             ],
-            colors: [p.emeraldTone, p.skyTone, p.amberTone],
+            colors: [p.chartSecondary, p.chartPrimary, p.chartTertiary],
             trackColor: p.track,
             height: 7,
           ),
@@ -1165,11 +1177,15 @@ enum _BadgeTone { positive, warning, neutral }
 
 // ── Palette ─────────────────────────────────────────────────────────────────
 
-/// Design tokens for the flight details page: warm cream/terracotta in light
-/// mode, deep slate/amber in dark mode.
+/// Design tokens for the flight details page, derived from the active
+/// [ColorScheme] so the page follows the pilot's chosen theme preset.
+///
+/// The card stack mirrors the reference layout (background → card → muted
+/// well) using the theme's surface container ramp, and every accent (section
+/// captions, score callout, buttons, route bars) uses the theme's
+/// primary/secondary/tertiary roles.
 class _FlightPalette {
   const _FlightPalette({
-    required this.isDark,
     required this.background,
     required this.card,
     required this.cardMuted,
@@ -1186,9 +1202,13 @@ class _FlightPalette {
     required this.accentSoftText,
     required this.positiveSoft,
     required this.positiveText,
+    required this.error,
+    required this.chartPrimary,
+    required this.chartSecondary,
+    required this.chartTertiary,
+    required this.chartQuaternary,
   });
 
-  final bool isDark;
   final Color background;
   final Color card;
   final Color cardMuted;
@@ -1206,60 +1226,41 @@ class _FlightPalette {
   final Color positiveSoft;
   final Color positiveText;
 
-  static const Color terracotta = Color(0xFFD16234);
-  static const Color emerald = Color(0xFF10B981);
-  static const Color sky = Color(0xFF0284C7);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color rose = Color(0xFFF43F5E);
+  /// Failure colour for destructive actions and rejected uploads.
+  final Color error;
 
-  Color get terracottaTone => isDark ? const Color(0xFFE58A5E) : terracotta;
-  Color get emeraldTone => isDark ? const Color(0xFF34D399) : emerald;
-  Color get skyTone => isDark ? const Color(0xFF38BDF8) : sky;
-  Color get amberTone => isDark ? const Color(0xFFFBBF24) : amber;
-  Color get roseTone => isDark ? const Color(0xFFFB7185) : rose;
+  /// Chart tones for route legs, phase stacks and the altitude sparkline.
+  final Color chartPrimary;
+  final Color chartSecondary;
+  final Color chartTertiary;
+  final Color chartQuaternary;
 
-  factory _FlightPalette.of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? _dark : _light;
-
-  static const _FlightPalette _light = _FlightPalette(
-    isDark: false,
-    background: Color(0xFFF6F1E7),
-    card: Color(0xFFFDFBF7),
-    cardMuted: Color(0xFFF2E8D8),
-    chip: Color(0xFFF2E8D8),
-    track: Color(0xFFE5D6BE),
-    border: Color(0xFFE5D6BE),
-    textPrimary: Color(0xFF261E17),
-    textMuted: Color(0xFF7C6A58),
-    accent: Color(0xFFB85227),
-    accentStrong: Color(0xFF9A3F1B),
-    onAccent: Color(0xFFFDFBF7),
-    accentSoft: Color(0xFFFEF3C7),
-    accentSoftBorder: Color(0xFFFDE68A),
-    accentSoftText: Color(0xFF92400E),
-    positiveSoft: Color(0xFFD1FAE5),
-    positiveText: Color(0xFF047857),
-  );
-
-  static const _FlightPalette _dark = _FlightPalette(
-    isDark: true,
-    background: Color(0xFF0D1117),
-    card: Color(0xFF161B22),
-    cardMuted: Color(0xFF1C2430),
-    chip: Color(0xFF1C2430),
-    track: Color(0xFF30363D),
-    border: Color(0xFF30363D),
-    textPrimary: Color(0xFFE6EDF3),
-    textMuted: Color(0xFF8B949E),
-    accent: Color(0xFFFBBF24),
-    accentStrong: Color(0xFFF59E0B),
-    onAccent: Color(0xFF0D1117),
-    accentSoft: Color(0x26F59E0B),
-    accentSoftBorder: Color(0x4DF59E0B),
-    accentSoftText: Color(0xFFFCD34D),
-    positiveSoft: Color(0x2622C55E),
-    positiveText: Color(0xFF6EE7B7),
-  );
+  factory _FlightPalette.of(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return _FlightPalette(
+      background: scheme.surface,
+      card: scheme.surfaceContainerLow,
+      cardMuted: scheme.surfaceContainerHigh,
+      chip: scheme.surfaceContainerHigh,
+      track: scheme.surfaceContainerHighest,
+      border: scheme.outlineVariant,
+      textPrimary: scheme.onSurface,
+      textMuted: scheme.onSurfaceVariant,
+      accent: scheme.primary,
+      accentStrong: scheme.primary,
+      onAccent: scheme.onPrimary,
+      accentSoft: scheme.primaryContainer,
+      accentSoftBorder: scheme.primary.withValues(alpha: 0.35),
+      accentSoftText: scheme.onPrimaryContainer,
+      positiveSoft: scheme.secondaryContainer,
+      positiveText: scheme.onSecondaryContainer,
+      error: scheme.error,
+      chartPrimary: scheme.primary,
+      chartSecondary: scheme.secondary,
+      chartTertiary: scheme.tertiary,
+      chartQuaternary: scheme.error,
+    );
+  }
 }
 
 // ── Reusable widgets ────────────────────────────────────────────────────────
@@ -1528,20 +1529,16 @@ class _AltitudeSparkline extends StatelessWidget {
       margin: const EdgeInsets.only(top: 2, bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       decoration: BoxDecoration(
-        color: palette.isDark
-            ? const Color(0xFF0F1622)
-            : const Color(0xFFFAF5EC),
+        color: palette.background,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: palette.border.withValues(alpha: 0.7)),
       ),
       child: CustomPaint(
         painter: _AltitudeSparklinePainter(
           altitudes: altitudes,
-          lineColor: palette.isDark
-              ? palette.amberTone
-              : _FlightPalette.terracotta,
-          startColor: palette.emeraldTone,
-          endColor: palette.roseTone,
+          lineColor: palette.chartPrimary,
+          startColor: palette.chartSecondary,
+          endColor: palette.chartQuaternary,
         ),
         child: const SizedBox.expand(),
       ),
@@ -1728,6 +1725,6 @@ Color _xcontestStatusColor(
   XContestFlightUploadStatus status,
 ) => switch (status) {
   XContestFlightUploadStatus.notUploaded => palette.textMuted,
-  XContestFlightUploadStatus.failed => const Color(0xFFDC2626),
+  XContestFlightUploadStatus.failed => palette.error,
   _ => palette.accent,
 };

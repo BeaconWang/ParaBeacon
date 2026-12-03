@@ -1726,6 +1726,72 @@
   "flightDetailMovingTime": "Moving time",
   "flightDetailExport": "Export",
   "flightDetailSiteNames": "Site names",
+  "flightDetailRouteXcScoring": "Route & XC Scoring",
+  "flightDetailXcScoreOptimal": "XContest Score (Optimal)",
+  "flightDetailBestScore": "Best: {points} pts",
+  "@flightDetailBestScore": {
+    "placeholders": { "points": { "type": "String" } }
+  },
+  "flightDetailRouteValue": "Route: {route}",
+  "@flightDetailRouteValue": {
+    "placeholders": { "route": { "type": "String" } }
+  },
+  "flightDetailRouteThreeTurnpoint": "3-Turnpoint Free",
+  "flightDetailRouteFlatTriangle": "Flat Triangle",
+  "flightDetailRouteFaiTriangle": "FAI Triangle",
+  "flightDetailScoreEquation": "{distance} km × {multiplier}×",
+  "@flightDetailScoreEquation": {
+    "placeholders": {
+      "distance": { "type": "String" },
+      "multiplier": { "type": "String" }
+    }
+  },
+  "flightDetailTrackSubtitle": "(Track {distance} km)",
+  "@flightDetailTrackSubtitle": {
+    "placeholders": { "distance": { "type": "String" } }
+  },
+  "flightDetailLegsPrefix": "Legs",
+  "flightDetailTriangleLegsPrefix": "Legs",
+  "flightDetailMinLegBelow": "Min {ratio}% < {threshold}%",
+  "@flightDetailMinLegBelow": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailMinLegOk": "Min {ratio}% ≥ {threshold}%",
+  "@flightDetailMinLegOk": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailClosingGapOver": "Gap {ratio}% > {threshold}%",
+  "@flightDetailClosingGapOver": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailClosingGapOk": "Gap {ratio}% ≤ {threshold}%",
+  "@flightDetailClosingGapOk": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailClosingValue": "closing {distance}",
+  "@flightDetailClosingValue": {
+    "placeholders": { "distance": { "type": "String" } }
+  },
+  "flightDetailTrackEfficiencyValue": "{percent}% ({exact}%)",
+  "@flightDetailTrackEfficiencyValue": {
+    "placeholders": {
+      "percent": { "type": "String" },
+      "exact": { "type": "String" }
+    }
+  },
+  "flightDetailRouteMetricsUnavailable": "Route metrics unavailable for this flight.",
   "flightExportShareCard": "Share card",
   "flightShareCardNoTrack": "No track",
   "flightShareCardNoAltitude": "No altitude data",

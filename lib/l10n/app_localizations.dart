@@ -8736,6 +8736,114 @@ abstract class AppLocalizations {
   /// **'Site names'**
   String get flightDetailSiteNames;
 
+  /// No description provided for @flightDetailRouteXcScoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Route & XC Scoring'**
+  String get flightDetailRouteXcScoring;
+
+  /// No description provided for @flightDetailXcScoreOptimal.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest Score (Optimal)'**
+  String get flightDetailXcScoreOptimal;
+
+  /// No description provided for @flightDetailBestScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Best: {points} pts'**
+  String flightDetailBestScore(String points);
+
+  /// No description provided for @flightDetailRouteValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Route: {route}'**
+  String flightDetailRouteValue(String route);
+
+  /// No description provided for @flightDetailRouteThreeTurnpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'3-Turnpoint Free'**
+  String get flightDetailRouteThreeTurnpoint;
+
+  /// No description provided for @flightDetailRouteFlatTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat Triangle'**
+  String get flightDetailRouteFlatTriangle;
+
+  /// No description provided for @flightDetailRouteFaiTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'FAI Triangle'**
+  String get flightDetailRouteFaiTriangle;
+
+  /// No description provided for @flightDetailScoreEquation.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} km × {multiplier}×'**
+  String flightDetailScoreEquation(String distance, String multiplier);
+
+  /// No description provided for @flightDetailTrackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'(Track {distance} km)'**
+  String flightDetailTrackSubtitle(String distance);
+
+  /// No description provided for @flightDetailLegsPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get flightDetailLegsPrefix;
+
+  /// No description provided for @flightDetailTriangleLegsPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get flightDetailTriangleLegsPrefix;
+
+  /// No description provided for @flightDetailMinLegBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Min {ratio}% < {threshold}%'**
+  String flightDetailMinLegBelow(String ratio, String threshold);
+
+  /// No description provided for @flightDetailMinLegOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Min {ratio}% ≥ {threshold}%'**
+  String flightDetailMinLegOk(String ratio, String threshold);
+
+  /// No description provided for @flightDetailClosingGapOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap {ratio}% > {threshold}%'**
+  String flightDetailClosingGapOver(String ratio, String threshold);
+
+  /// No description provided for @flightDetailClosingGapOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap {ratio}% ≤ {threshold}%'**
+  String flightDetailClosingGapOk(String ratio, String threshold);
+
+  /// No description provided for @flightDetailClosingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'closing {distance}'**
+  String flightDetailClosingValue(String distance);
+
+  /// No description provided for @flightDetailTrackEfficiencyValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% ({exact}%)'**
+  String flightDetailTrackEfficiencyValue(String percent, String exact);
+
+  /// No description provided for @flightDetailRouteMetricsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Route metrics unavailable for this flight.'**
+  String get flightDetailRouteMetricsUnavailable;
+
   /// No description provided for @flightExportShareCard.
   ///
   /// In en, this message translates to:

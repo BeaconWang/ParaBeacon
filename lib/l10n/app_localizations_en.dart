@@ -4696,6 +4696,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightDetailSiteNames => 'Site names';
 
   @override
+  String get flightDetailRouteXcScoring => 'Route & XC Scoring';
+
+  @override
+  String get flightDetailXcScoreOptimal => 'XContest Score (Optimal)';
+
+  @override
+  String flightDetailBestScore(String points) {
+    return 'Best: $points pts';
+  }
+
+  @override
+  String flightDetailRouteValue(String route) {
+    return 'Route: $route';
+  }
+
+  @override
+  String get flightDetailRouteThreeTurnpoint => '3-Turnpoint Free';
+
+  @override
+  String get flightDetailRouteFlatTriangle => 'Flat Triangle';
+
+  @override
+  String get flightDetailRouteFaiTriangle => 'FAI Triangle';
+
+  @override
+  String flightDetailScoreEquation(String distance, String multiplier) {
+    return '$distance km × $multiplier×';
+  }
+
+  @override
+  String flightDetailTrackSubtitle(String distance) {
+    return '(Track $distance km)';
+  }
+
+  @override
+  String get flightDetailLegsPrefix => 'Legs';
+
+  @override
+  String get flightDetailTriangleLegsPrefix => 'Legs';
+
+  @override
+  String flightDetailMinLegBelow(String ratio, String threshold) {
+    return 'Min $ratio% < $threshold%';
+  }
+
+  @override
+  String flightDetailMinLegOk(String ratio, String threshold) {
+    return 'Min $ratio% ≥ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOver(String ratio, String threshold) {
+    return 'Gap $ratio% > $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOk(String ratio, String threshold) {
+    return 'Gap $ratio% ≤ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingValue(String distance) {
+    return 'closing $distance';
+  }
+
+  @override
+  String flightDetailTrackEfficiencyValue(String percent, String exact) {
+    return '$percent% ($exact%)';
+  }
+
+  @override
+  String get flightDetailRouteMetricsUnavailable =>
+      'Route metrics unavailable for this flight.';
+
+  @override
   String get flightExportShareCard => 'Share card';
 
   @override

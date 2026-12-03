@@ -4491,6 +4491,80 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightDetailSiteNames => '地名';
 
   @override
+  String get flightDetailRouteXcScoring => '航线与 XC 算分';
+
+  @override
+  String get flightDetailXcScoreOptimal => 'XContest 得分（最优）';
+
+  @override
+  String flightDetailBestScore(String points) {
+    return '最优：$points 分';
+  }
+
+  @override
+  String flightDetailRouteValue(String route) {
+    return '路线：$route';
+  }
+
+  @override
+  String get flightDetailRouteThreeTurnpoint => '3 转折点自由航线';
+
+  @override
+  String get flightDetailRouteFlatTriangle => '扁平三角航线';
+
+  @override
+  String get flightDetailRouteFaiTriangle => 'FAI 三角航线';
+
+  @override
+  String flightDetailScoreEquation(String distance, String multiplier) {
+    return '$distance km × $multiplier×';
+  }
+
+  @override
+  String flightDetailTrackSubtitle(String distance) {
+    return '（全段 $distance km）';
+  }
+
+  @override
+  String get flightDetailLegsPrefix => '航段';
+
+  @override
+  String get flightDetailTriangleLegsPrefix => '三边';
+
+  @override
+  String flightDetailMinLegBelow(String ratio, String threshold) {
+    return '最短边 $ratio% < $threshold%';
+  }
+
+  @override
+  String flightDetailMinLegOk(String ratio, String threshold) {
+    return '最短边 $ratio% ≥ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOver(String ratio, String threshold) {
+    return '缺口 $ratio% > $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOk(String ratio, String threshold) {
+    return '缺口 $ratio% ≤ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingValue(String distance) {
+    return '闭合缺口 $distance';
+  }
+
+  @override
+  String flightDetailTrackEfficiencyValue(String percent, String exact) {
+    return '$percent%（$exact%）';
+  }
+
+  @override
+  String get flightDetailRouteMetricsUnavailable => '本次飞行暂无航线数据。';
+
+  @override
   String get flightExportShareCard => '分享卡片';
 
   @override

@@ -70,8 +70,6 @@
   "paraBeaconServerAddressSaved": "Server address saved. It will take effect the next time you start the app.",
   "paraBeaconServerAddressInvalid": "Enter a reachable public HTTP or HTTPS address, such as https://www.parabeacon.icu, with no path, username, or query.",
   "paraBeaconServerAddressReset": "Use default server",
-  "shareCardFlatDesign": "Flat share cards",
-  "shareCardFlatDesignSubtitle": "Use a flat design instead of the glass style",
   "shareCardMapSource": "Share card map source",
   "shareCardMapSourceSubtitle": "Choose the basemap behind the flight track. None disables map tiles; selected tiles may be downloaded when sharing.",
   "verticalSpeedAverageWindow": "Vertical speed averaging window",

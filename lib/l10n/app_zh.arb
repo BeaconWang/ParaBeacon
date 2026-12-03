@@ -69,8 +69,6 @@
   "paraBeaconServerAddressSaved": "服务器地址已保存，将在下次启动应用时生效。",
   "paraBeaconServerAddressInvalid": "请输入可访问的公网 HTTP 或 HTTPS 地址，例如 https://www.parabeacon.icu；不要包含路径、用户名或查询参数。",
   "paraBeaconServerAddressReset": "使用默认服务器",
-  "shareCardFlatDesign": "扁平风格分享卡片",
-  "shareCardFlatDesignSubtitle": "使用扁平设计，而不是玻璃风格",
   "shareCardMapSource": "分享卡片地图源",
   "shareCardMapSourceSubtitle": "选择飞行轨迹下方的底图。选择“无”将关闭地图瓦片；分享时可能会下载所选地图瓦片。",
   "verticalSpeedAverageWindow": "垂直速度平均时长",

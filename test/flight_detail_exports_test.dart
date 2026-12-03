@@ -128,10 +128,9 @@ void main() {
       },
     );
 
-    test('renders a portrait share card and honours the flat design', () async {
+    test('renders a portrait share card', () async {
       final settings = ShareCardSettings.instance;
       await settings.setMapSourceId('none');
-      await settings.setFlatDesign(false);
       final track = _completeTrack();
       final l10n = AppLocalizationsEn();
       final bytes = await FlightShareCardService.instance.renderPng(
@@ -150,15 +149,6 @@ void main() {
       expect(bytes.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
       expect(data.getUint32(16), 1080);
       expect(data.getUint32(20), greaterThanOrEqualTo(1920));
-
-      await settings.setFlatDesign(true);
-      final flatBytes = await FlightShareCardService.instance.renderPng(
-        track,
-        l10n,
-        colorScheme: ColorScheme.dark(),
-      );
-      expect(flatBytes, isNot(equals(bytes)));
-      await settings.setFlatDesign(false);
     });
 
     test(

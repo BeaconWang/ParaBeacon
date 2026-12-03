@@ -12,7 +12,6 @@ import '../l10n/app_localizations.dart';
 import 'flight_file_output_service.dart';
 import 'flight_recorder.dart';
 import 'flight_statistics.dart';
-import 'share_card_settings.dart';
 
 class FlightStatisticsShareCardService {
   FlightStatisticsShareCardService._();
@@ -34,7 +33,6 @@ class FlightStatisticsShareCardService {
       selected: selected,
       locale: locale,
       colorScheme: colorScheme,
-      flatDesign: ShareCardSettings.instance.flatDesign,
     );
     final picture = painter.paint();
     final image = await picture.toImage(_width, painter.height);
@@ -145,7 +143,6 @@ class _StatisticsCardPainter {
     required this.selected,
     required this.locale,
     required this.colorScheme,
-    required this.flatDesign,
   }) {
     _prepareSections();
   }
@@ -158,7 +155,6 @@ class _StatisticsCardPainter {
   final bool selected;
   final String locale;
   final ColorScheme colorScheme;
-  final bool flatDesign;
   Color get _surfaceAlt => colorScheme.surfaceContainerHigh;
   List<Color> get _groupAccents => [
     colorScheme.primary,
@@ -391,76 +387,7 @@ class _StatisticsCardPainter {
   }
 
   void _paintBackground(Canvas canvas, Size size) {
-    if (flatDesign) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = colorScheme.surface);
-      return;
-    }
-    final isDark = colorScheme.brightness == Brightness.dark;
-    final accentMix = isDark ? 0.3 : 0.13;
-    final secondaryMix = isDark ? 0.2 : 0.09;
-    final glowAlpha = isDark ? 0.24 : 0.14;
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(size.width * 0.3, size.height),
-          [
-            Color.lerp(colorScheme.surface, colorScheme.primary, accentMix)!,
-            Color.lerp(
-              colorScheme.surface,
-              colorScheme.surfaceContainerLow,
-              0.55,
-            )!,
-            Color.lerp(
-              colorScheme.surfaceContainer,
-              colorScheme.secondary,
-              secondaryMix,
-            )!,
-          ],
-          const [0, 0.52, 1],
-        ),
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(size.width * 0.94, size.height * 0.04),
-          size.width * 1.1,
-          [
-            colorScheme.primary.withValues(alpha: glowAlpha),
-            colorScheme.primary.withValues(alpha: 0),
-          ],
-          const [0, 1],
-        ),
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(size.width * 0.88, size.height * 0.48),
-          size.width * 0.72,
-          [
-            colorScheme.secondary.withValues(alpha: glowAlpha * 0.65),
-            colorScheme.secondary.withValues(alpha: 0),
-          ],
-          const [0, 1],
-        ),
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(size.width * 0.04, size.height * 0.98),
-          size.width * 0.85,
-          [
-            colorScheme.tertiary.withValues(alpha: glowAlpha * 0.55),
-            colorScheme.tertiary.withValues(alpha: 0),
-          ],
-          const [0, 1],
-        ),
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = colorScheme.surface);
   }
 
   void _paintCardSurface(
@@ -468,70 +395,23 @@ class _StatisticsCardPainter {
     Rect rect, {
     required double radius,
     required Color startColor,
-    required Color endColor,
     Color? accentColor,
   }) {
     final isDark = colorScheme.brightness == Brightness.dark;
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    final tintAmount = isDark ? 0.08 : 0.04;
-    final glassAlpha = isDark ? 0.8 : 0.76;
-    final tintedStart = accentColor == null
+    final fill = accentColor == null
         ? startColor
-        : Color.lerp(startColor, accentColor, tintAmount)!;
-    final tintedEnd = accentColor == null
-        ? endColor
-        : Color.lerp(endColor, accentColor, tintAmount * 0.65)!;
+        : Color.lerp(startColor, accentColor, isDark ? 0.14 : 0.08)!;
     final borderColor = accentColor == null
         ? colorScheme.outlineVariant
         : Color.lerp(colorScheme.outlineVariant, accentColor, 0.18)!;
-    if (flatDesign) {
-      final flatTinted = accentColor == null
-          ? startColor
-          : Color.lerp(startColor, accentColor, isDark ? 0.14 : 0.08)!;
-      canvas.drawRRect(rrect, Paint()..color = flatTinted);
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = borderColor,
-      );
-      return;
-    }
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = ui.Gradient.linear(rect.topLeft, rect.bottomRight, [
-          tintedStart.withValues(alpha: glassAlpha),
-          tintedEnd.withValues(alpha: glassAlpha * 0.9),
-        ]),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = ui.Gradient.linear(rect.topCenter, rect.center, [
-          Colors.white.withValues(alpha: isDark ? 0.12 : 0.2),
-          Colors.white.withValues(alpha: 0),
-        ]),
-    );
+    canvas.drawRRect(rrect, Paint()..color = fill);
     canvas.drawRRect(
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = borderColor.withValues(alpha: 0.62),
-    );
-    final insetRect = rect.deflate(2);
-    final inset = RRect.fromRectAndRadius(
-      insetRect,
-      Radius.circular(radius - 2),
-    );
-    canvas.drawRRect(
-      inset,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.white.withValues(alpha: isDark ? 0.12 : 0.34),
+        ..color = borderColor,
     );
   }
 
@@ -598,7 +478,6 @@ class _StatisticsCardPainter {
         rect,
         radius: 20,
         startColor: colorScheme.surfaceContainerHigh,
-        endColor: colorScheme.surfaceContainer,
         accentColor: accentColor,
       );
       _text(
@@ -638,7 +517,6 @@ class _StatisticsCardPainter {
       rect,
       radius: 20,
       startColor: colorScheme.surfaceContainerLow,
-      endColor: colorScheme.surfaceContainerHigh,
       accentColor: accentColor,
     );
     _text(

@@ -221,13 +221,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paraBeaconServerAddressReset => 'Use default server';
 
   @override
-  String get shareCardFlatDesign => 'Flat share cards';
-
-  @override
-  String get shareCardFlatDesignSubtitle =>
-      'Use a flat design instead of the glass style';
-
-  @override
   String get shareCardMapSource => 'Share card map source';
 
   @override

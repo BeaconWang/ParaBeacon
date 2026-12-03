@@ -1992,144 +1992,25 @@ class FlightShareCardService {
   // ── Surfaces, background and map tiles ─────────────────────────────────
 
   void _paintBackground(Canvas canvas, Size size, ColorScheme colorScheme) {
-    if (ShareCardSettings.instance.flatDesign) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = colorScheme.surface);
-      return;
-    }
-    final isDark = colorScheme.brightness == Brightness.dark;
-    final accentMix = isDark ? 0.3 : 0.13;
-    final secondaryMix = isDark ? 0.2 : 0.09;
-    final glowAlpha = isDark ? 0.24 : 0.14;
-    final rect = Offset.zero & size;
-    final gradient = ui.Gradient.linear(
-      rect.topLeft,
-      Offset(size.width * 0.32, size.height),
-      [
-        Color.lerp(colorScheme.surface, colorScheme.primary, accentMix)!,
-        Color.lerp(colorScheme.surface, colorScheme.surfaceContainerLow, 0.55)!,
-        Color.lerp(
-          colorScheme.surfaceContainer,
-          colorScheme.secondary,
-          secondaryMix,
-        )!,
-      ],
-      const [0.0, 0.52, 1.0],
-    );
-    canvas.drawRect(rect, Paint()..shader = gradient);
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(size.width * 0.94, size.height * 0.04),
-          size.width * 1.1,
-          [
-            colorScheme.primary.withValues(alpha: glowAlpha),
-            colorScheme.primary.withValues(alpha: 0),
-          ],
-          const [0, 1],
-        ),
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(size.width * 0.88, size.height * 0.48),
-          size.width * 0.72,
-          [
-            colorScheme.secondary.withValues(alpha: glowAlpha * 0.65),
-            colorScheme.secondary.withValues(alpha: 0),
-          ],
-          const [0, 1],
-        ),
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(size.width * 0.04, size.height * 0.98),
-          size.width * 0.85,
-          [
-            colorScheme.tertiary.withValues(alpha: glowAlpha * 0.55),
-            colorScheme.tertiary.withValues(alpha: 0),
-          ],
-          const [0, 1],
-        ),
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = colorScheme.surface);
   }
 
-  void _paintSurface(
-    Canvas canvas,
-    RRect rrect,
-    ColorScheme colorScheme, {
-    bool elevated = false,
-    Color? accentColor,
-  }) {
-    final rect = rrect.outerRect;
-    final startColor = elevated
-        ? colorScheme.surfaceContainerHigh
-        : colorScheme.surfaceContainerLow;
-    final endColor = elevated
-        ? colorScheme.surfaceContainerHighest
-        : colorScheme.surfaceContainer;
-    final isDark = colorScheme.brightness == Brightness.dark;
-    final tintAmount = isDark ? 0.07 : 0.035;
-    final glassAlpha = isDark ? 0.82 : 0.76;
-    final tintedStart = accentColor == null
-        ? startColor
-        : Color.lerp(startColor, accentColor, tintAmount)!;
-    final tintedEnd = accentColor == null
-        ? endColor
-        : Color.lerp(endColor, accentColor, tintAmount * 0.65)!;
-    final borderColor = accentColor == null
-        ? colorScheme.outlineVariant
-        : Color.lerp(colorScheme.outlineVariant, accentColor, 0.18)!;
-    if (ShareCardSettings.instance.flatDesign) {
-      final flatTinted = accentColor == null
-          ? startColor
-          : Color.lerp(startColor, accentColor, isDark ? 0.14 : 0.08)!;
-      canvas.drawRRect(rrect, Paint()..color = flatTinted);
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = borderColor,
-      );
-      return;
-    }
+  void _paintSurface(Canvas canvas, RRect rrect, ColorScheme colorScheme) {
     canvas.drawRRect(
       rrect,
-      Paint()
-        ..shader = ui.Gradient.linear(rect.topLeft, rect.bottomRight, [
-          tintedStart.withValues(alpha: glassAlpha),
-          tintedEnd.withValues(alpha: glassAlpha * 0.9),
-        ]),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = ui.Gradient.linear(rect.topCenter, rect.center, [
-          Colors.white.withValues(alpha: isDark ? 0.12 : 0.2),
-          Colors.white.withValues(alpha: 0),
-        ]),
+      Paint()..color = colorScheme.surfaceContainerLow,
     );
     canvas.drawRRect(
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = borderColor.withValues(alpha: 0.9),
+        ..color = colorScheme.outlineVariant,
     );
   }
 
   /// Fill for tiles and inner blocks sitting on a section card.
-  Color _wellFill(ColorScheme colorScheme) {
-    if (ShareCardSettings.instance.flatDesign) {
-      return colorScheme.surfaceContainerHigh;
-    }
-    final isDark = colorScheme.brightness == Brightness.dark;
-    return colorScheme.surface.withValues(alpha: isDark ? 0.55 : 0.7);
-  }
+  Color _wellFill(ColorScheme colorScheme) => colorScheme.surfaceContainerHigh;
 
   Future<bool> _paintMapTiles(
     Canvas canvas,

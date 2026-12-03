@@ -511,17 +511,6 @@ class _OtherSettingsSheetState extends State<_OtherSettingsSheet> {
                     ),
                     const Divider(height: 16),
                   ],
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    secondary: Icon(
-                      Icons.layers_outlined,
-                      color: theme.colorScheme.primary,
-                    ),
-                    title: Text(l10n.shareCardFlatDesign),
-                    subtitle: Text(l10n.shareCardFlatDesignSubtitle),
-                    value: ShareCardSettings.instance.flatDesign,
-                    onChanged: ShareCardSettings.instance.setFlatDesign,
-                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Column(

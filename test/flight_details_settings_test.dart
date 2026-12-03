@@ -114,7 +114,7 @@ void main() {
     expect(find.text('Share card map source'), findsOneWidget);
     expect(find.text('Network User-Agent'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-    expect(find.text('Flat share cards'), findsOneWidget);
+    expect(find.text('Flat share cards'), findsNothing);
     expect(find.text('Compact share card layout'), findsNothing);
     expect(find.byType(Slider), findsNWidgets(5));
     expect(settings.filterVarioOutliers, isTrue);
@@ -141,15 +141,6 @@ void main() {
     expect(shareCardSettings.mapSourceId, 'none');
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString('pb.shareCardMapSource'), 'none');
-
-    final flatDesignTile = find.text('Flat share cards');
-    await tester.ensureVisible(flatDesignTile);
-    await tester.tap(flatDesignTile);
-    await tester.pumpAndSettle();
-    expect(shareCardSettings.flatDesign, isTrue);
-    await tester.tap(flatDesignTile);
-    await tester.pumpAndSettle();
-    expect(shareCardSettings.flatDesign, isFalse);
 
     final averagingSlider = tester.widget<Slider>(find.byType(Slider).first);
     expect(averagingSlider.min, 0.5);

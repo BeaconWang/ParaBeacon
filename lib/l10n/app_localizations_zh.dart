@@ -212,12 +212,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get paraBeaconServerAddressReset => '使用默认服务器';
 
   @override
-  String get shareCardFlatDesign => '扁平风格分享卡片';
-
-  @override
-  String get shareCardFlatDesignSubtitle => '使用扁平设计，而不是玻璃风格';
-
-  @override
   String get shareCardMapSource => '分享卡片地图源';
 
   @override

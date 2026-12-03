@@ -10,17 +10,14 @@ class ShareCardSettings extends ChangeNotifier {
   }
 
   static final ShareCardSettings instance = ShareCardSettings._();
-  static const _flatDesignKey = 'pb.shareCardFlatDesign';
   static const _mapSourceKey = 'pb.shareCardMapSource';
   static const _mapSourceExplicitKey = 'pb.shareCardMapSourceExplicit';
   static const _legacyAmapSatelliteKey = 'pb.shareCardAmapSatellite';
 
-  bool _flatDesign = false;
   String _mapSourceId = defaultMapSourceIdForLocale();
   bool _mapSourceExplicit = false;
   bool _loaded = false;
 
-  bool get flatDesign => _flatDesign;
   String get mapSourceId => _mapSourceId;
 
   Future<void> load() async {
@@ -30,7 +27,6 @@ class ShareCardSettings extends ChangeNotifier {
     _mapSourceId = _languageDefaultMapSourceId;
     try {
       final preferences = await SharedPreferences.getInstance();
-      _flatDesign = preferences.getBool(_flatDesignKey) ?? false;
       final savedMapSource = preferences.getString(_mapSourceKey);
       final legacyEnabled = preferences.getBool(_legacyAmapSatelliteKey);
       final wasExplicitlySelected =
@@ -70,18 +66,6 @@ class ShareCardSettings extends ChangeNotifier {
     if (_mapSourceId == next) return;
     _mapSourceId = next;
     notifyListeners();
-  }
-
-  Future<void> setFlatDesign(bool enabled) async {
-    if (_flatDesign == enabled) return;
-    _flatDesign = enabled;
-    notifyListeners();
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setBool(_flatDesignKey, enabled);
-    } catch (_) {
-      // The in-memory choice still applies for this session.
-    }
   }
 
   String _normalizeMapSourceId(String id) {

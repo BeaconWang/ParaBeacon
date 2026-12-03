@@ -494,18 +494,6 @@ abstract class AppLocalizations {
   /// **'Use default server'**
   String get paraBeaconServerAddressReset;
 
-  /// No description provided for @shareCardFlatDesign.
-  ///
-  /// In en, this message translates to:
-  /// **'Flat share cards'**
-  String get shareCardFlatDesign;
-
-  /// No description provided for @shareCardFlatDesignSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a flat design instead of the glass style'**
-  String get shareCardFlatDesignSubtitle;
-
   /// No description provided for @shareCardMapSource.
   ///
   /// In en, this message translates to:

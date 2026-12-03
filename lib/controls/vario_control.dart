@@ -108,11 +108,15 @@ class _VarioBarPainter extends CustomPainter {
 
   /// Reference card coordinate space. The *ink box* of the card - from the
   /// left-hand `±` labels to the right-hand reading badge - is mapped onto the
-  /// whole control area, so the instrument always fills its tile edge to edge.
+  /// whole control area, so the instrument always fills its tile.
   static const double _inkLeft = 40;
   static const double _inkRight = 236;
   static const double _inkTop = 14;
   static const double _inkBottom = 326;
+
+  /// Breathing room around the ink box, so the housing and badge strokes never
+  /// sit on - or get clipped by - the edge of the control.
+  static const double _gutter = 8;
 
   /// Ink box when the annotations are switched off: the zero marker triangles
   /// become the outermost elements, so the column grows into the freed width.
@@ -148,10 +152,17 @@ class _VarioBarPainter extends CustomPainter {
   static const Color _capLight = Color(0xFFE2E8F0);
   static const Color _capDark = Color(0xFF1E293B);
 
-  /// Horizontal ink extent of the instruments that are currently drawn.
-  double get _contentLeft => showScale ? _inkLeft : _inkLeftNoScale;
+  /// Horizontal ink extent of the instruments that are currently drawn,
+  /// including the outer gutter.
+  double get _contentLeft =>
+      (showScale ? _inkLeft : _inkLeftNoScale) - _gutter;
 
-  double get _contentRight => showReadout ? _inkRight : _inkRightNoReadout;
+  double get _contentRight =>
+      (showReadout ? _inkRight : _inkRightNoReadout) + _gutter;
+
+  double get _contentTop => _inkTop - _gutter;
+
+  double get _contentBottom => _inkBottom + _gutter;
 
   /// Per-axis stretch applied to the reference layout.
   double _sx = 1;
@@ -167,7 +178,7 @@ class _VarioBarPainter extends CustomPainter {
 
   double _x(double designX) => (designX - _contentLeft) * _sx;
 
-  double _y(double designY) => (designY - _inkTop) * _sy;
+  double _y(double designY) => (designY - _contentTop) * _sy;
 
   double _px(double designLength) => designLength * _pen;
 
@@ -185,7 +196,7 @@ class _VarioBarPainter extends CustomPainter {
     if (size.width <= 0 || size.height <= 0) return;
 
     _sx = size.width / (_contentRight - _contentLeft);
-    _sy = size.height / (_inkBottom - _inkTop);
+    _sy = size.height / (_contentBottom - _contentTop);
     _pen = math.min(_sx, _sy);
 
     final clamped = value.isFinite ? value.clamp(-_scale, _scale) : 0.0;

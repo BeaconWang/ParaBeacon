@@ -6,13 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parabeacon/controls/control_settings.dart';
 import 'package:parabeacon/controls/vario_control.dart';
 
-/// Reference-card ink box, kept in sync with `_VarioBarPainter`.
+/// Reference-card ink box and gutter, kept in sync with `_VarioBarPainter`.
 const double _inkLeft = 40;
 const double _inkRight = 236;
 const double _inkTop = 14;
 const double _inkBottom = 326;
 const double _inkLeftNoScale = 62;
 const double _inkRightNoReadout = 158;
+const double _gutter = 8;
 
 /// Maps a point of the reference card onto the rendered tile.
 ({int x, int y}) _cardPoint(
@@ -23,11 +24,13 @@ const double _inkRightNoReadout = 158;
   bool showReadout = true,
   bool showScale = true,
 }) {
-  final left = showScale ? _inkLeft : _inkLeftNoScale;
-  final right = showReadout ? _inkRight : _inkRightNoReadout;
+  final left = (showScale ? _inkLeft : _inkLeftNoScale) - _gutter;
+  final right = (showReadout ? _inkRight : _inkRightNoReadout) + _gutter;
   return (
     x: ((designX - left) * width / (right - left)).round(),
-    y: ((designY - _inkTop) * height / (_inkBottom - _inkTop)).round(),
+    y: ((designY - (_inkTop - _gutter)) * height /
+            ((_inkBottom + _gutter) - (_inkTop - _gutter)))
+        .round(),
   );
 }
 
@@ -174,6 +177,18 @@ void main() {
       height: 600,
     );
     expect(lowerColumn.a, greaterThan(0.5));
+  });
+
+  testWidgets('keeps the badge clear of the control edge', (tester) async {
+    const boundaryKey = ValueKey<String>('vario-badge-edge');
+    await _pumpVario(tester, boundaryKey, value: 0);
+
+    // The badge face stops short of the right edge, so the last column of the
+    // tile is empty while the badge interior is painted.
+    final insideBadge = await _pixelAt(tester, boundaryKey, 240, 152);
+    expect(insideBadge.a, greaterThan(0.5));
+    final lastColumn = await _pixelAt(tester, boundaryKey, 259, 152);
+    expect(lastColumn.a, lessThan(0.5));
   });
 
   testWidgets('hides the reading badge on request', (tester) async {

@@ -165,6 +165,7 @@ class XContestFlightUploadService extends ChangeNotifier {
       ..xcontestAutoUploadAttempts = 0;
     await _deleteQueuedIgc(track);
     await _persist(track);
+    notifyListeners();
   }
 
   void _onTransition(FlightTransition transition) {
@@ -322,6 +323,7 @@ class XContestFlightUploadService extends ChangeNotifier {
     _report(track, XContestUploadStage.preparing);
     track.xcontestUploadStatus = XContestFlightUploadStatus.uploading;
     await _persist(track);
+    notifyListeners();
     try {
       final igc = automatic
           ? await _readQueuedIgc(track)

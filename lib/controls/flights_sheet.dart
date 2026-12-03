@@ -197,6 +197,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   void initState() {
     super.initState();
     _recorder.addListener(_onChanged);
+    // Upload/auth notifications drive the per-flight sync status, so the list
+    // reflects a finished upload without waiting for a rebuild elsewhere.
+    XContestAuthService.instance.addListener(_onChanged);
+    XContestFlightUploadService.instance.addListener(_onChanged);
     // Prime the geo settings for the site-name actions.
     GeoNameSettings.instance.load();
   }
@@ -1941,25 +1945,32 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                           ),
                           const SizedBox(height: 8),
                           _sectionLabel(theme, l10n.flightDetailExport),
-                          Row(
-                            children: [
-                              Icon(
-                                _xcontestStatusIcon(track.xcontestUploadStatus),
-                                size: 16,
-                                color: _xcontestStatusColor(
-                                  theme,
-                                  track.xcontestUploadStatus,
+                          // Live status: repaint as soon as the upload service
+                          // reports a new state, without closing the details.
+                          ListenableBuilder(
+                            listenable: XContestFlightUploadService.instance,
+                            builder: (context, _) => Row(
+                              children: [
+                                Icon(
+                                  _xcontestStatusIcon(
+                                    track.xcontestUploadStatus,
+                                  ),
+                                  size: 16,
+                                  color: _xcontestStatusColor(
+                                    theme,
+                                    track.xcontestUploadStatus,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                _xcontestStatusLabel(
-                                  l10n,
-                                  track.xcontestUploadStatus,
+                                const SizedBox(width: 6),
+                                Text(
+                                  _xcontestStatusLabel(
+                                    l10n,
+                                    track.xcontestUploadStatus,
+                                  ),
+                                  style: theme.textTheme.bodySmall,
                                 ),
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Wrap(

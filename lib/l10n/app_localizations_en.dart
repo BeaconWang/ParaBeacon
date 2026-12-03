@@ -3838,6 +3838,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingShowThermal => 'Show thermal assistant';
 
   @override
+  String get settingThermalAssist => 'Thermal assistant';
+
+  @override
+  String get settingThermalAssistZoom => 'Zoom only';
+
+  @override
+  String get settingThermalAssistBubbles => 'Zoom + bubbles';
+
+  @override
+  String get settingThermalActionSound => 'Thermal action sound';
+
+  @override
+  String get mapThermalStrongLift => 'Strong lift';
+
+  @override
+  String get mapThermalTighten => 'Tighten the turn';
+
+  @override
+  String get mapThermalFlatten => 'Flatten the turn';
+
+  @override
+  String mapThermalZoom(String zoom) {
+    return '$zoom× · thermal';
+  }
+
+  @override
   String get settingWindAlgorithm => 'Include wind in computation';
 
   @override

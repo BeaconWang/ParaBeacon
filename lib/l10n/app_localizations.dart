@@ -7172,6 +7172,54 @@ abstract class AppLocalizations {
   /// **'Show thermal assistant'**
   String get settingShowThermal;
 
+  /// No description provided for @settingThermalAssist.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal assistant'**
+  String get settingThermalAssist;
+
+  /// No description provided for @settingThermalAssistZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom only'**
+  String get settingThermalAssistZoom;
+
+  /// No description provided for @settingThermalAssistBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom + bubbles'**
+  String get settingThermalAssistBubbles;
+
+  /// No description provided for @settingThermalActionSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal action sound'**
+  String get settingThermalActionSound;
+
+  /// No description provided for @mapThermalStrongLift.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong lift'**
+  String get mapThermalStrongLift;
+
+  /// No description provided for @mapThermalTighten.
+  ///
+  /// In en, this message translates to:
+  /// **'Tighten the turn'**
+  String get mapThermalTighten;
+
+  /// No description provided for @mapThermalFlatten.
+  ///
+  /// In en, this message translates to:
+  /// **'Flatten the turn'**
+  String get mapThermalFlatten;
+
+  /// No description provided for @mapThermalZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'{zoom}× · thermal'**
+  String mapThermalZoom(String zoom);
+
   /// No description provided for @settingWindAlgorithm.
   ///
   /// In en, this message translates to:

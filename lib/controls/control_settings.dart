@@ -87,13 +87,13 @@ class ControlSetting {
     required this.label,
     required this.defaultValue,
     required this.options,
+    this.visibleWhenKey,
   }) : kind = SettingKind.choice,
        min = 0,
        max = 1,
        divisions = null,
        unit = '',
-       maxDecimalPlaces = 0,
-       visibleWhenKey = null;
+       maxDecimalPlaces = 0;
 
   /// A color setting. The picker uses the shared preset palette and supports
   /// custom ARGB color numbers.
@@ -282,6 +282,10 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingShowTrack;
     case 'showThermal':
       return l10n.settingShowThermal;
+    case 'thermalAssist':
+      return l10n.settingThermalAssist;
+    case 'thermalActionSound':
+      return l10n.settingThermalActionSound;
     case 'windAlgorithm':
       return l10n.settingWindAlgorithm;
     case 'showWind':
@@ -576,6 +580,14 @@ String? _settingOptionLabel(
           return l10n.settingWindAlgorithmClassic;
         case 'particle':
           return l10n.settingWindAlgorithmParticle;
+      }
+      return null;
+    case 'thermalAssist':
+      switch (optionKey) {
+        case 'zoom':
+          return l10n.settingThermalAssistZoom;
+        case 'bubbles':
+          return l10n.settingThermalAssistBubbles;
       }
       return null;
     default:
@@ -1174,6 +1186,19 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       key: 'showThermal',
       label: 'Show thermal assistant',
       defaultValue: true,
+    ),
+    ControlSetting.choice(
+      key: 'thermalAssist',
+      label: 'Thermal assistant',
+      defaultValue: 'zoom',
+      visibleWhenKey: 'showThermal',
+      options: {'zoom': 'Zoom only', 'bubbles': 'Zoom + bubbles'},
+    ),
+    ControlSetting.toggle(
+      key: 'thermalActionSound',
+      label: 'Thermal action sound',
+      defaultValue: false,
+      visibleWhenKey: 'showThermal',
     ),
     ControlSetting.choice(
       key: 'windAlgorithm',

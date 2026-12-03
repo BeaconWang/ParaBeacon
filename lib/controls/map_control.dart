@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import '../audio/vario_audio_service.dart';
 import '../audio/vario_sound_settings.dart';
 import '../data/airspace_store.dart';
 import '../data/competition/competition_task.dart';
@@ -37,6 +38,7 @@ import '../live/peer_location_interpolator.dart';
 import '../l10n/app_localizations.dart';
 import 'decimal_places.dart';
 import 'live_pilot_map_marker.dart';
+import 'thermal_assist.dart';
 
 // Keep the geographic point aligned to the ball center, with its label below.
 const double _savedPointBallDiameter = 15;
@@ -309,6 +311,14 @@ class MapControl extends StatefulWidget {
   /// Draw the thermal / climb-assistant ring when climbing.
   final bool showThermal;
 
+  /// Thermal-assistant mode: 'zoom' (only zoom in on strong lift) or 'bubbles'
+  /// (zoom in and paint the drifting bubble trail). Ignored when [showThermal]
+  /// is off. See [ThermalAssistMode].
+  final String thermalAssistMode;
+
+  /// Play a chime when the assistant detects a strong climb.
+  final bool thermalActionSound;
+
   /// Draw airspace polygons (only visible when airspace data is loaded).
   final bool showAirspace;
 
@@ -425,6 +435,8 @@ class MapControl extends StatefulWidget {
     String? tileSource,
     this.showTrack = true,
     this.showThermal = true,
+    this.thermalAssistMode = 'zoom',
+    this.thermalActionSound = false,
     this.showAirspace = true,
     this.airspaceCount = 20,
     this.trackUp = false,
@@ -553,6 +565,29 @@ class _MapControlState extends State<MapControl> {
   WindEstimate? _wind;
   FlightData? _lastProcessedData;
 
+  // Thermal assistant.
+  /// Whether the climb currently counts as strong lift. Latched with the
+  /// hysteresis in [thermal_assist.dart] so the zoom does not hunt.
+  bool _thermalStrongLift = false;
+
+  /// Zoom ramp: 0 means the zoom the pilot had, 1 means fully zoomed in.
+  double _thermalZoomProgress = 0.0;
+
+  /// Zoom captured when the assistant took over, restored when the lift fades.
+  double? _thermalZoomBase;
+
+  /// Drives [_thermalZoomProgress]; only alive while a ramp is in flight.
+  Timer? _thermalZoomTimer;
+
+  /// Drifting bubble samples of the current climb (oldest first).
+  final List<_ThermalBubble> _thermalBubbles = [];
+
+  /// Turn hint shown while circling a known core, if any.
+  ThermalTurnHint? _thermalHint;
+
+  /// Rate-limits the action chime so a wobbling vario cannot machine-gun it.
+  DateTime _lastThermalChime = DateTime.fromMillisecondsSinceEpoch(0);
+
   /// Latest airspace proximity list (drives boundary colouring).
   List<AirspaceProximity> _airspaceProximity = const [];
   StreamSubscription<List<AirspaceProximity>>? _airspaceSub;
@@ -627,6 +662,7 @@ class _MapControlState extends State<MapControl> {
         lon: wgs.longitude,
         climbMps: data.verticalSpeed,
       );
+      _updateThermalAssistant(wgs, data);
       AirspaceStore.instance.updatePosition(
         wgs.latitude,
         wgs.longitude,
@@ -652,6 +688,151 @@ class _MapControlState extends State<MapControl> {
             confident: true,
           )
         : null;
+  }
+
+  /// The assistant mode for this control: the "show thermal" toggle still acts
+  /// as the master switch.
+  ThermalAssistMode get _thermalMode => ThermalAssistMode.fromSetting(
+    enabled: widget.showThermal,
+    mode: widget.thermalAssistMode,
+  );
+
+  /// Feeds one GPS sample into the assistant: latches strong lift, records the
+  /// bubble trail and derives the turn hint.
+  void _updateThermalAssistant(LatLng position, FlightData data) {
+    final mode = _thermalMode;
+    if (mode == ThermalAssistMode.off) {
+      if (_thermalStrongLift) {
+        _thermalStrongLift = false;
+        _startThermalZoomRamp();
+      }
+      _thermalBubbles.clear();
+      _thermalHint = null;
+      return;
+    }
+
+    final climb = data.verticalSpeed;
+    final strong = _thermalStrongLift
+        ? climb >= kThermalStrongLiftReleaseMps
+        : climb >= kThermalStrongLiftMps;
+    if (strong != _thermalStrongLift) {
+      _thermalStrongLift = strong;
+      _startThermalZoomRamp();
+    }
+
+    if (mode == ThermalAssistMode.bubbles) {
+      _recordThermalBubble(position, climb);
+    } else if (_thermalBubbles.isNotEmpty) {
+      _thermalBubbles.clear();
+    }
+
+    _updateThermalHint(position, data);
+  }
+
+  /// Keeps the last [kThermalBubbleLifetime] of climbing samples, newest last.
+  void _recordThermalBubble(LatLng position, double climbMps) {
+    final now = DateTime.now();
+    if (climbMps >= 0.3) {
+      _thermalBubbles.add(
+        _ThermalBubble(position: position, climbMps: climbMps, time: now),
+      );
+      if (_thermalBubbles.length > kThermalBubbleLimit) {
+        _thermalBubbles.removeRange(
+          0,
+          _thermalBubbles.length - kThermalBubbleLimit,
+        );
+      }
+    }
+    final cutoff = now.subtract(kThermalBubbleLifetime);
+    _thermalBubbles.removeWhere((bubble) => bubble.time.isBefore(cutoff));
+  }
+
+  /// Chooses between "tighten the turn" (core ahead of the nose) and "flatten
+  /// the turn" (core inside the circle), and chimes when the pilot enters a
+  /// strong core if the action sound is switched on.
+  void _updateThermalHint(LatLng position, FlightData data) {
+    final core = _thermal;
+    if (core == null || data.verticalSpeed < 0.5) {
+      _thermalHint = null;
+      return;
+    }
+    final bearing = _bearingBetween(
+      position,
+      LatLng(core.centerLat, core.centerLon),
+    );
+    final delta = _angleDifference(data.heading, bearing);
+    final hint = delta.abs() <= 55
+        ? ThermalTurnHint.tighten
+        : ThermalTurnHint.flatten;
+    if (hint == _thermalHint) return;
+    _thermalHint = hint;
+    if (widget.thermalActionSound && _thermalStrongLift) _playThermalChime();
+  }
+
+  void _playThermalChime() {
+    final now = DateTime.now();
+    if (now.difference(_lastThermalChime) < const Duration(seconds: 4)) return;
+    _lastThermalChime = now;
+    unawaited(VarioAudioService.instance.playChime());
+  }
+
+  /// Starts (or keeps) the zoom ramp running. The ramp also runs on the way
+  /// back out, so the zoom returns to the pilot's own level.
+  void _startThermalZoomRamp() {
+    if (!_ready || !_follow) return;
+    _thermalZoomTimer ??= Timer.periodic(
+      const Duration(milliseconds: 90),
+      (_) => _tickThermalZoom(),
+    );
+  }
+
+  void _tickThermalZoom() {
+    if (!mounted || !_ready || !_follow) {
+      _stopThermalZoom();
+      return;
+    }
+    final target = _thermalStrongLift ? 1.0 : 0.0;
+    // Remember the zoom the pilot was using before the assistant took over.
+    _thermalZoomBase ??= _map.camera.zoom;
+    final base = _thermalZoomBase!;
+    _thermalZoomProgress += (target - _thermalZoomProgress) * 0.2;
+    if ((target - _thermalZoomProgress).abs() < 0.01) {
+      _thermalZoomProgress = target;
+    }
+    final maxZoom = MapTileSources.byId(widget.tileSource).maxZoom;
+    final zoom = (base + kThermalZoomLevels * _thermalZoomProgress).clamp(
+      2.0,
+      maxZoom,
+    );
+    _map.move(_map.camera.center, zoom.toDouble());
+    if (_thermalZoomProgress == target) {
+      if (target == 0) _thermalZoomBase = null;
+      _stopThermalZoom();
+    }
+  }
+
+  void _stopThermalZoom() {
+    _thermalZoomTimer?.cancel();
+    _thermalZoomTimer = null;
+  }
+
+  /// Initial great-circle bearing from [from] to [to], in degrees.
+  double _bearingBetween(LatLng from, LatLng to) {
+    final lat1 = from.latitude * math.pi / 180;
+    final lat2 = to.latitude * math.pi / 180;
+    final dLon = (to.longitude - from.longitude) * math.pi / 180;
+    final y = math.sin(dLon) * math.cos(lat2);
+    final x =
+        math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLon);
+    return (math.atan2(y, x) * 180 / math.pi + 360) % 360;
+  }
+
+  /// Signed difference between two bearings, in [-180, 180].
+  double _angleDifference(double a, double b) {
+    var delta = (a - b + 540) % 360 - 180;
+    if (delta < -180) delta += 360;
+    return delta;
   }
 
   String? get _pilotTaskOwnerId => widget.filterByCurrentTask
@@ -715,6 +896,9 @@ class _MapControlState extends State<MapControl> {
     }
     if (oldWidget.follow != widget.follow) {
       _follow = widget.follow;
+      // Follow can be restored from outside the map (layout switch); resume a
+      // thermal zoom ramp that was paused while the pilot was panning.
+      if (_follow && _thermalZoomBase != null) _startThermalZoomRamp();
     }
     if (oldWidget.initialZoom != widget.initialZoom) {
       final requestedZoom = widget.initialZoom;
@@ -753,10 +937,23 @@ class _MapControlState extends State<MapControl> {
         if (p != null) _maybeFollow(p);
       }
     }
+    // Turning the assistant off must clear its overlay and give the pilot
+    // their zoom back instead of leaving the map zoomed in.
+    if ((oldWidget.showThermal && !widget.showThermal) ||
+        (oldWidget.thermalAssistMode != widget.thermalAssistMode &&
+            _thermalMode == ThermalAssistMode.off)) {
+      _thermalBubbles.clear();
+      _thermalHint = null;
+      if (_thermalStrongLift) {
+        _thermalStrongLift = false;
+        _startThermalZoomRamp();
+      }
+    }
   }
 
   @override
   void dispose() {
+    _stopThermalZoom();
     _tileRetryTimer?.cancel();
     _serverPilotRefreshTimer?.cancel();
     _serverPilotDebounceTimer?.cancel();
@@ -1598,6 +1795,51 @@ class _MapControlState extends State<MapControl> {
               ),
             ),
 
+          // Thermal assistant: what the assistant is doing right now - the
+          // strong-lift latch, the zoom multiplier and the turn hint. Top
+          // centre, so it never collides with the status or zoom chips.
+          if (_thermalMode != ThermalAssistMode.off &&
+              (_thermalStrongLift ||
+                  _thermalZoomProgress > 0.01 ||
+                  _thermalHint != null))
+            Positioned(
+              top: 8,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_thermalStrongLift)
+                      _thermalChip(
+                        theme,
+                        l10n.mapThermalStrongLift,
+                        accent: const Color(0xFFE53935),
+                      ),
+                    if (_thermalZoomProgress > 0.01) ...[
+                      if (_thermalStrongLift) const SizedBox(height: 4),
+                      _thermalChip(
+                        theme,
+                        l10n.mapThermalZoom(
+                          (1 + kThermalZoomLevels * _thermalZoomProgress)
+                              .toStringAsFixed(2),
+                        ),
+                      ),
+                    ],
+                    if (_thermalHint != null) ...[
+                      const SizedBox(height: 4),
+                      _thermalChip(
+                        theme,
+                        _thermalHint == ThermalTurnHint.tighten
+                            ? l10n.mapThermalTighten
+                            : l10n.mapThermalFlatten,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+
           // Bottom-center: vario colour-scale legend (feature 20 legend).
           // Requires the track layer to be enabled (the legend explains the
           // track's colours) and its own toggle; hidden by default.
@@ -1706,6 +1948,8 @@ class _MapControlState extends State<MapControl> {
                             _map.camera.zoom,
                           );
                         }
+                        // Resume a zoom ramp that was paused by the manual pan.
+                        if (_thermalZoomBase != null) _startThermalZoomRamp();
                       },
                     ),
                     const SizedBox(height: 8),
@@ -1796,10 +2040,13 @@ class _MapControlState extends State<MapControl> {
   /// Builds the recorded-flight-track polylines, coloured by vertical speed
   /// with a continuous gradient (feature 20).
   ///
-  /// Each track segment (pair of consecutive points) becomes its own short
-  /// [Polyline] tinted by that segment's vario, so the colour varies smoothly
-  /// along the track rather than in a few discrete bands. Adjacent segments of
-  /// identical colour are merged to keep the layer element count low.
+  /// The path is painted the way the thermal-assistant blueprint
+  /// (`artifact/map_control_thermal_assistant.html`) does it: one dark casing
+  /// stroke underneath, then the vario-coloured stroke on top, both with round
+  /// caps so the line reads as a single ribbon over any basemap.
+  ///
+  /// Adjacent segments of identical colour are merged into runs to keep the
+  /// layer element count low.
   List<Polyline> _buildTrackPolylines() {
     final track = FlightRecorder.instance.currentTrack;
     final all = track?.samples ?? const [];
@@ -1839,8 +2086,22 @@ class _MapControlState extends State<MapControl> {
 
     double vario(int i) => (pts[i].data.verticalSpeed as double);
 
-    final strokeWidth = 3.0 * widget.lineThickness;
-    final out = <Polyline>[];
+    // Widths match the blueprint: 3.2 px of colour inside a 5.2 px casing,
+    // both scaled by the "thickness of lines" setting.
+    final strokeWidth = 3.2 * widget.lineThickness;
+    final casingWidth = 5.2 * widget.lineThickness;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final out = <Polyline>[
+      // Casing: a single dark ribbon under the whole track. Drawing it once
+      // instead of per run keeps the rim continuous at colour changes.
+      Polyline(
+        points: [for (int i = 0; i < pts.length; i++) at(i)],
+        strokeWidth: casingWidth,
+        color: dark ? const Color(0xD9020617) : const Color(0xB81E293B),
+        strokeCap: StrokeCap.round,
+        strokeJoin: StrokeJoin.round,
+      ),
+    ];
     int runStart = 0;
     // A segment's colour is derived from the vario at its *end* point using
     // the same palette as the Vario bar.
@@ -1853,6 +2114,8 @@ class _MapControlState extends State<MapControl> {
           points: [for (int i = runStart; i < endExclusive; i++) at(i)],
           strokeWidth: strokeWidth,
           color: runColor,
+          strokeCap: StrokeCap.round,
+          strokeJoin: StrokeJoin.round,
         ),
       );
     }
@@ -1940,26 +2203,8 @@ class _MapControlState extends State<MapControl> {
   /// lift) → yellow (~1–2 m/s) → red (strong lift). [fade] ∈ [0,1] drives the
   /// alpha exactly as XCTrack fades aged markers (0 = newest/opaque,
   /// 1 = oldest → alpha 55).
-  Color _xcThermalColor(double climbMps, double fade) {
-    final f = fade.clamp(0.0, 1.0);
-    final alpha = (255 - f * 200).clamp(0.0, 255.0).round();
-    if (climbMps < 0) {
-      // Sink → grey.
-      return Color.fromARGB(alpha, 128, 128, 128);
-    } else if (climbMps < 1.0) {
-      // Grey → green.
-      final x = (climbMps * 128).round().clamp(0, 128);
-      return Color.fromARGB(alpha, 128 - x, 128 + x, 128 - x);
-    } else if (climbMps < 2.0) {
-      // Green → yellow.
-      final r = ((climbMps - 1.0) * 255).round().clamp(0, 255);
-      return Color.fromARGB(alpha, r, 255, 0);
-    } else {
-      // Yellow → red.
-      final g = (255 - (climbMps - 2.0) * 255 / 3).clamp(0.0, 255.0).round();
-      return Color.fromARGB(alpha, 255, g, 0);
-    }
-  }
+  Color _xcThermalColor(double climbMps, double fade) =>
+      thermalColorFor(climbMps, fade);
 
   /// XCTrack's thermal-core marker (`theme.a.Z`): three stacked, screen-sized
   /// circles — a black r=8 outline, a white r=6 halo, and a centre dot r=4
@@ -2100,7 +2345,14 @@ class _MapControlState extends State<MapControl> {
   /// (bottom), then the current core's estimated blue position ring, then the
   /// current core dot on top.
   List<CircleMarker> _buildThermalCircles() {
+    final mode = _thermalMode;
+    if (mode == ThermalAssistMode.off) return const [];
     final out = <CircleMarker>[];
+
+    // Bubble trail of the current climb, drawn under the cores.
+    if (mode == ThermalAssistMode.bubbles) {
+      out.addAll(_buildThermalBubbles());
+    }
 
     // Previously-worked cores ("Show N latest thermals"): older = more faded.
     if (widget.latestThermals > 0) {
@@ -2154,6 +2406,63 @@ class _MapControlState extends State<MapControl> {
       borderColor: const Color(0xE04040A0), // argb(224, 64, 64, 160) bluish
       borderStrokeWidth: 2,
     );
+  }
+
+  /// The bubble trail of the current climb: every climbing sample becomes a
+  /// circle whose radius follows the vario and whose position slides downwind
+  /// with its age, so the trail shows where the thermal actually sits instead
+  /// of retracing the circling path.
+  List<CircleMarker> _buildThermalBubbles() {
+    if (_thermalBubbles.isEmpty) return const [];
+    final now = DateTime.now();
+    final lifetimeMs = kThermalBubbleLifetime.inMilliseconds;
+    final out = <CircleMarker>[];
+    for (final bubble in _thermalBubbles) {
+      final ageMs = now.difference(bubble.time).inMilliseconds;
+      if (ageMs < 0 || ageMs > lifetimeMs) continue;
+      final age = ageMs / lifetimeMs;
+      final fade = (age * 0.7).clamp(0.0, 0.7);
+      final drifted = _applyBubbleDrift(bubble.position, ageMs / 1000.0);
+      out.add(
+        CircleMarker(
+          point: _shift(LatLng(drifted[0], drifted[1]), widget.tileSource),
+          radius: thermalBubbleRadiusM(bubble.climbMps, age),
+          useRadiusInMeter: true,
+          color: thermalColorFor(bubble.climbMps, fade),
+          borderColor: Color.fromARGB(
+            (255 - fade * 255).round().clamp(0, 255),
+            26,
+            32,
+            44,
+          ),
+          borderStrokeWidth: 1.2,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Moves a bubble downwind by the distance the airmass travelled in its
+  /// lifetime. Returns `[lat, lon]`.
+  List<double> _applyBubbleDrift(LatLng pos, double ageSeconds) {
+    final w = _wind;
+    if (w == null) return [pos.latitude, pos.longitude];
+    final driftM = thermalDriftMeters(
+      windSpeedMps: w.speedMps,
+      ageSeconds: ageSeconds,
+      windAlgorithm: widget.windAlgorithm,
+    );
+    if (driftM <= 0) return [pos.latitude, pos.longitude];
+    // The airmass travels towards the wind's from-direction plus 180 degrees.
+    final rad = (w.fromDirectionDeg + 180) * math.pi / 180.0;
+    const mPerDegLat = 111320.0;
+    final mPerDegLon =
+        mPerDegLat * math.cos(pos.latitude * math.pi / 180.0).abs();
+    return [
+      pos.latitude + (driftM * math.cos(rad)) / mPerDegLat,
+      pos.longitude +
+          (driftM * math.sin(rad)) / (mPerDegLon < 1e-6 ? 1e-6 : mPerDegLon),
+    ];
   }
 
   /// Applies wind-drift compensation to a thermal core position according to
@@ -2297,6 +2606,42 @@ class _MapControlState extends State<MapControl> {
       ),
     );
   }
+
+  /// Thermal-assistant chip. [accent] gives it a solid background (used for
+  /// the strong-lift badge), otherwise it follows the glass chip styling.
+  Widget _thermalChip(ThemeData theme, String label, {Color? accent}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: (accent ?? theme.colorScheme.surface).withAlpha(
+          accent == null ? 190 : 225,
+        ),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: accent == null
+              ? theme.colorScheme.onSurfaceVariant
+              : Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+/// One climbing sample of the thermal-assistant bubble trail.
+class _ThermalBubble {
+  const _ThermalBubble({
+    required this.position,
+    required this.climbMps,
+    required this.time,
+  });
+
+  final LatLng position;
+  final double climbMps;
+  final DateTime time;
 }
 
 /// A map layer that paints a dashed reference grid, used as a stand-in for the

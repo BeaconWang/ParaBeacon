@@ -3665,6 +3665,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingShowThermal => '显示热气流助手';
 
   @override
+  String get settingThermalAssist => '热气流助理';
+
+  @override
+  String get settingThermalAssistZoom => '仅缩放';
+
+  @override
+  String get settingThermalAssistBubbles => '缩放 + 气泡';
+
+  @override
+  String get settingThermalActionSound => '热气流动作声音';
+
+  @override
+  String get mapThermalStrongLift => '强上升气流';
+
+  @override
+  String get mapThermalTighten => '收紧转弯靠近核心';
+
+  @override
+  String get mapThermalFlatten => '压平曲线靠近核心';
+
+  @override
+  String mapThermalZoom(String zoom) {
+    return '$zoom× · 热气流';
+  }
+
+  @override
   String get settingWindAlgorithm => '在计算中考虑风';
 
   @override

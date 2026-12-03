@@ -469,6 +469,15 @@ void main() {
       expect(find.widgetWithText(Tab, tab), findsOneWidget, reason: tab);
     }
 
+    // The redesigned thermal assistant is configured on the Layers tab.
+    await reveal('Thermal assistant', tab: 'Layers');
+    expect(find.text('Thermal action sound'), findsOneWidget);
+    await tester.ensureVisible(find.text('Zoom + bubbles'));
+    await tester.tap(find.text('Zoom + bubbles'));
+    await tester.pumpAndSettle();
+    expect(control.setting('thermalAssist'), 'bubbles');
+    expect(find.text('Zoom + bubbles'), findsOneWidget);
+
     expect(find.text('Show landing points'), findsNothing);
 
     await reveal('Show public pilot locations', tab: 'Pilots');

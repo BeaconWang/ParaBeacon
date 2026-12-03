@@ -77,6 +77,8 @@ const Set<String> _layersTabKeys = {
   'latestThermals',
   'showTrack',
   'showThermal',
+  'thermalAssist',
+  'thermalActionSound',
   'windAlgorithm',
   'showWind',
   'showSun',

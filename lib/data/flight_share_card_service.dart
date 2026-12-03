@@ -60,8 +60,6 @@ class FlightShareCardService {
       windowSeconds: settings.windowSeconds,
       maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
     );
-    final compactLayout = ShareCardSettings.instance.compactLayout;
-
     // Pass 1: measure the content so the poster is exactly as tall as needed.
     final contentBottom = await _paintCard(
       null,
@@ -69,7 +67,6 @@ class FlightShareCardService {
       stats,
       l10n,
       colorScheme,
-      compact: compactLayout,
     );
     // Summary-only flights have far less content, so they get a shorter poster
     // instead of an almost empty page.
@@ -87,7 +84,6 @@ class FlightShareCardService {
       stats,
       l10n,
       colorScheme,
-      compact: compactLayout,
       size: Size(_w, cardHeight.toDouble()),
     );
 
@@ -172,7 +168,6 @@ class FlightShareCardService {
     FlightDerivedStats stats,
     AppLocalizations l10n,
     ColorScheme colorScheme, {
-    required bool compact,
     Size? size,
   }) async {
     if (canvas != null && size != null) {
@@ -216,7 +211,6 @@ class FlightShareCardService {
         left: left,
         width: width,
         top: y,
-        compact: compact,
       );
       y += _cardGap;
       y = _paintAltitudeSection(
@@ -227,7 +221,6 @@ class FlightShareCardService {
         left: left,
         width: width,
         top: y,
-        compact: compact,
       );
       if (stats.threeTurnpointM > 0) {
         y += _cardGap;
@@ -252,7 +245,6 @@ class FlightShareCardService {
         left: left,
         width: width,
         top: y,
-        compact: compact,
       );
       y += _cardGap;
       y = _paintTimeSection(
@@ -499,9 +491,8 @@ class FlightShareCardService {
     required double left,
     required double width,
     required double top,
-    required bool compact,
   }) async {
-    final height = compact ? 400.0 : 480.0;
+    const height = 400.0;
     if (canvas == null) return top + height;
 
     final rect = Rect.fromLTWH(left, top, width, height);
@@ -876,10 +867,9 @@ class FlightShareCardService {
     required double left,
     required double width,
     required double top,
-    required bool compact,
   }) {
     final pad = _cardPad;
-    final chartHeight = compact ? 120.0 : 160.0;
+    const chartHeight = 120.0;
     final height = pad + 30 + 12 + chartHeight + 12 + 24 + pad - 6;
 
     final contentLeft = left + pad;
@@ -1537,7 +1527,6 @@ class FlightShareCardService {
     required double left,
     required double width,
     required double top,
-    required bool compact,
   }) {
     final pad = _cardPad;
     final contentLeft = left + pad;
@@ -1577,52 +1566,13 @@ class FlightShareCardService {
         l10n.flightDetailAltGained,
         '${stats.altitudeGainedM.toStringAsFixed(0)} m',
       ),
-      (l10n.flightDetailAltLost, '${stats.altitudeLostM.toStringAsFixed(0)} m'),
-      (
-        l10n.flightDetailMaxAltGain,
-        '${(track.maxAltGainM ?? stats.maxAltGainM).toStringAsFixed(0)} m',
-      ),
-      (
-        l10n.flightDetailElevationDrop,
-        '${(track.elevationDropM ?? stats.elevationDropM).toStringAsFixed(0)} m',
-      ),
-      (
-        l10n.flightDetailTakeoffAltitude,
-        track.takeoffAltitude != null
-            ? '${track.takeoffAltitude!.round()} m'
-            : '—',
-      ),
-      (
-        l10n.flightDetailLandingAltitude,
-        track.landingAltitude != null
-            ? '${track.landingAltitude!.round()} m'
-            : '—',
-      ),
     ];
-    // Compact keeps a 2×2 highlight block; the full layout lists everything.
-    final columns = compact ? 2 : 3;
-    final shown = compact ? extras.take(4).toList(growable: false) : extras;
-    final rows = (shown.length + columns - 1) ~/ columns;
-    final rowHeight = compact ? 58.0 : 60.0;
+    // A 2×2 highlight block keeps the poster short.
+    const columns = 2;
+    const rows = 2;
+    const rowHeight = 58.0;
 
-    final telemetry = compact ? null : _telemetryLine(track, l10n);
-    final telemetryPainter = telemetry == null
-        ? null
-        : _drawText(
-            null,
-            telemetry,
-            Offset.zero,
-            fontSize: 19,
-            color: colorScheme.onSurfaceVariant,
-            maxWidth: contentWidth,
-            maxLines: 2,
-            heightFactor: 1.4,
-          );
-
-    final extraHeight =
-        (compact ? 16.0 : 22.0) +
-        rows * rowHeight +
-        (telemetryPainter == null ? 0 : telemetryPainter.height + 14);
+    const extraHeight = 16.0 + rows * rowHeight;
 
     final height = pad + titleHeight + 12 + tileHeight + extraHeight + pad;
 
@@ -1660,16 +1610,16 @@ class FlightShareCardService {
     }
     y += tileHeight;
 
-    y += compact ? 16 : 22;
+    y += 16;
     final cellWidth = contentWidth / columns;
-    for (var i = 0; i < shown.length; i++) {
+    for (var i = 0; i < extras.length; i++) {
       final row = i ~/ columns;
       final column = i % columns;
       final x = contentLeft + column * cellWidth;
       final cellY = y + row * rowHeight;
       _drawText(
         canvas,
-        shown[i].$1,
+        extras[i].$1,
         Offset(x, cellY),
         fontSize: 18,
         color: colorScheme.onSurfaceVariant,
@@ -1678,7 +1628,7 @@ class FlightShareCardService {
       );
       _drawText(
         canvas,
-        shown[i].$2,
+        extras[i].$2,
         Offset(x, cellY + 24),
         fontSize: 24,
         weight: FontWeight.w700,
@@ -1686,10 +1636,6 @@ class FlightShareCardService {
         maxWidth: cellWidth - 16,
         maxLines: 1,
       );
-    }
-    y += rows * rowHeight;
-    if (telemetryPainter != null) {
-      telemetryPainter.paint(canvas, Offset(contentLeft, y + 4));
     }
     return top + height;
   }
@@ -2374,22 +2320,6 @@ class FlightShareCardService {
     ];
     if (details.isEmpty) return null;
     return l10n.shareCardPilotLine(details.join(' · '));
-  }
-
-  String? _telemetryLine(FlightTrack track, AppLocalizations l10n) {
-    final samples = track.samples;
-    if (samples.isEmpty) return null;
-    final data = samples.last.data;
-    final parts = <String>[
-      ?_formatCoordinates(track.landingLatitude, track.landingLongitude),
-      if ((data.gpsAccuracy ?? 0) > 0)
-        '${l10n.dataMonitorGpsAccuracy} ±${data.gpsAccuracy!.toStringAsFixed(1)} m',
-      if (data.windSpeed > 0)
-        '${l10n.dataMonitorWindSpeed} ${data.windSpeed.toStringAsFixed(1)} km/h',
-      if ((data.pressure ?? 0) > 0)
-        '${l10n.dataMonitorPressure} ${data.pressure!.toStringAsFixed(0)} hPa',
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   static String _fmtKm(double meters) =>

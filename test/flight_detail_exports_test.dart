@@ -128,10 +128,10 @@ void main() {
       },
     );
 
-    test('renders compact and classic share card layouts', () async {
+    test('renders a portrait share card and honours the flat design', () async {
       final settings = ShareCardSettings.instance;
       await settings.setMapSourceId('none');
-      await settings.setCompactLayout(true);
+      await settings.setFlatDesign(false);
       final track = _completeTrack();
       final l10n = AppLocalizationsEn();
       final bytes = await FlightShareCardService.instance.renderPng(
@@ -145,25 +145,20 @@ void main() {
         colorScheme: ColorScheme.light(),
       );
       expect(lightBytes, isNot(equals(bytes)));
-      final compactData = ByteData.sublistView(Uint8List.fromList(bytes));
+      final data = ByteData.sublistView(Uint8List.fromList(bytes));
 
       expect(bytes.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
-      expect(compactData.getUint32(16), 1080);
-      expect(compactData.getUint32(20), 1920);
+      expect(data.getUint32(16), 1080);
+      expect(data.getUint32(20), greaterThanOrEqualTo(1920));
 
-      await settings.setCompactLayout(false);
-      final classicBytes = await FlightShareCardService.instance.renderPng(
+      await settings.setFlatDesign(true);
+      final flatBytes = await FlightShareCardService.instance.renderPng(
         track,
         l10n,
         colorScheme: ColorScheme.dark(),
       );
-      final classicData = ByteData.sublistView(
-        Uint8List.fromList(classicBytes),
-      );
-      expect(classicData.getUint32(16), 1080);
-      expect(classicData.getUint32(20), greaterThan(1920));
-      expect(classicBytes, isNot(equals(bytes)));
-      await settings.setCompactLayout(true);
+      expect(flatBytes, isNot(equals(bytes)));
+      await settings.setFlatDesign(false);
     });
 
     test(

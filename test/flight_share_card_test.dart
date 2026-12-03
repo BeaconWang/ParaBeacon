@@ -45,37 +45,34 @@ FlightTrack _track() {
 }
 
 void main() {
-  testWidgets('renders a portrait poster in both layouts', (tester) async {
+  testWidgets('renders a portrait poster', (tester) async {
     await tester.runAsync(() async {
       // Keep the tiles out of the test so no network is involved.
       await ShareCardSettings.instance.setMapSourceId('none');
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       final scheme = themeDataFor(AppThemeId.lightSand).colorScheme;
 
-      for (final compact in [true, false]) {
-        await ShareCardSettings.instance.setCompactLayout(compact);
-        final bytes = await FlightShareCardService.instance.renderPng(
-          _track(),
-          l10n,
-          colorScheme: scheme,
-        );
+      final bytes = await FlightShareCardService.instance.renderPng(
+        _track(),
+        l10n,
+        colorScheme: scheme,
+      );
 
-        expect(bytes.length, greaterThan(10000));
-        expect(
-          bytes.take(8).toList(),
-          [137, 80, 78, 71, 13, 10, 26, 10],
-          reason: 'expected a PNG signature',
-        );
+      expect(bytes.length, greaterThan(10000));
+      expect(
+        bytes.take(8).toList(),
+        [137, 80, 78, 71, 13, 10, 26, 10],
+        reason: 'expected a PNG signature',
+      );
 
-        final codec = await ui.instantiateImageCodec(
-          Uint8List.fromList(bytes),
-        );
-        final frame = await codec.getNextFrame();
-        expect(frame.image.width, 1080);
-        expect(frame.image.height, greaterThanOrEqualTo(1920));
-        frame.image.dispose();
-        codec.dispose();
-      }
+      final codec = await ui.instantiateImageCodec(
+        Uint8List.fromList(bytes),
+      );
+      final frame = await codec.getNextFrame();
+      expect(frame.image.width, 1080);
+      expect(frame.image.height, greaterThanOrEqualTo(1920));
+      frame.image.dispose();
+      codec.dispose();
     });
   });
 }

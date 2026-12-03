@@ -72,8 +72,6 @@
   "paraBeaconServerAddressReset": "Use default server",
   "shareCardFlatDesign": "Flat share cards",
   "shareCardFlatDesignSubtitle": "Use a flat design instead of the glass style",
-  "shareCardCompactLayout": "Compact share card layout",
-  "shareCardCompactLayoutSubtitle": "On: current grouped mobile layout. Off: classic layout from the older share card.",
   "shareCardMapSource": "Share card map source",
   "shareCardMapSourceSubtitle": "Choose the basemap behind the flight track. None disables map tiles; selected tiles may be downloaded when sharing.",
   "verticalSpeedAverageWindow": "Vertical speed averaging window",

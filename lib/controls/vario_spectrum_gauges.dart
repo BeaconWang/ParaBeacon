@@ -711,8 +711,11 @@ class _VarioLinearPainter extends CustomPainter {
   }
 
   void _paintReadout(Canvas canvas, Color color, bool isZero) {
+    // The window rides along with the caliper so its centre line always points
+    // at the reading; it stops short of the scale ends to stay on the canvas.
+    final centerY = _yFor(value).clamp(56.0, 284.0);
     final box = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(18, 126, 126, 88),
+      Rect.fromLTWH(18, centerY - 44, 126, 88),
       const Radius.circular(20),
     );
 
@@ -734,7 +737,7 @@ class _VarioLinearPainter extends CustomPainter {
     // Status LED strip above the digits.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(56, 134, 50, 4),
+        Rect.fromLTWH(56, centerY - 36, 50, 4),
         const Radius.circular(2),
       ),
       Paint()..color = color,
@@ -749,7 +752,14 @@ class _VarioLinearPainter extends CustomPainter {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    _paintMiddle(canvas, reading, 128, 172, rightAligned: true, maxWidth: 104);
+    _paintMiddle(
+      canvas,
+      reading,
+      128,
+      centerY + 2,
+      rightAligned: true,
+      maxWidth: 104,
+    );
     reading.dispose();
 
     final unit = _text(
@@ -760,7 +770,14 @@ class _VarioLinearPainter extends CustomPainter {
         color: _labelSlate,
       ),
     );
-    _paintMiddle(canvas, unit, 128, 202, rightAligned: true, maxWidth: 104);
+    _paintMiddle(
+      canvas,
+      unit,
+      128,
+      centerY + 32,
+      rightAligned: true,
+      maxWidth: 104,
+    );
     unit.dispose();
   }
 

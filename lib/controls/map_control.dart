@@ -2136,6 +2136,11 @@ class _MapControlState extends State<MapControl> {
   /// for as long as the flight is recorded: bubbles never drift with the wind -
   /// they stay exactly on the path - and only fade with age down to
   /// [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one minute).
+  ///
+  /// Each bubble is a dark rim disc with the coloured disc drawn on top, rather
+  /// than a `borderStrokeWidth`: flutter_map paints a faded circle's border
+  /// *under* its fill, which hides the inner half of the stroke, so a stroked
+  /// border nearly vanishes on the translucent trail.
   List<CircleMarker> _buildTrackBubbles() {
     final samples = _trackSamples();
     if (samples.isEmpty) return const [];
@@ -2146,8 +2151,11 @@ class _MapControlState extends State<MapControl> {
     final stride = (samples.length / maxBubbles).ceil().clamp(1, 1000);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final rim = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
+    // How much of the rim stays visible around the coloured disc.
+    const rimWidth = 0.75;
     final now = DateTime.now();
-    final out = <CircleMarker>[];
+    final rims = <CircleMarker>[];
+    final bubbles = <CircleMarker>[];
     for (var i = 0; i < samples.length; i += stride) {
       final sample = samples[i];
       final data = sample.data;
@@ -2155,22 +2163,32 @@ class _MapControlState extends State<MapControl> {
       final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
       final opacity = thermalBubbleOpacity(ageSeconds);
       final vario = data.verticalSpeed as double;
-      out.add(
+      final point = _shift(
+        LatLng(data.latitude, data.longitude),
+        widget.tileSource,
+      );
+      // Pixels, not metres: the bubbles keep the prototype's on-screen size
+      // (2.6 px of sink up to 8.2 px of strong lift) at any zoom.
+      final radius = thermalBubbleRadiusPx(vario);
+      rims.add(
         CircleMarker(
-          point: _shift(
-            LatLng(data.latitude, data.longitude),
-            widget.tileSource,
-          ),
-          // Pixels, not metres: the bubbles keep the prototype's on-screen size
-          // (2.6 px of sink up to 8.2 px of strong lift) at any zoom.
-          radius: thermalBubbleRadiusPx(vario),
+          point: point,
+          radius: radius + rimWidth,
+          color: rim.withValues(alpha: opacity),
+        ),
+      );
+      bubbles.add(
+        CircleMarker(
+          point: point,
+          radius: radius,
           color: thermalPathColorFor(vario).withValues(alpha: opacity),
-          borderColor: rim.withValues(alpha: opacity),
-          borderStrokeWidth: 1.25,
         ),
       );
     }
-    return out;
+    // Rims are listed first. flutter_map groups circles by colour and draws
+    // those groups in first-seen order, so every rim is painted before any
+    // coloured disc and none of them is buried under its own bubble.
+    return [...rims, ...bubbles];
   }
 
   /// Builds a bearing (course) line extending ahead of the aircraft along its

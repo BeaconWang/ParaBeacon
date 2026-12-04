@@ -216,7 +216,8 @@ class DashboardLayoutRemoteService {
   ///
   /// With [allUsers] the server returns every pilot's layouts (the caller's own
   /// layouts first, each carrying its owner's username); [query] filters on
-  /// owner, layout name and page text.
+  /// owner, layout name and page text. The published listing is public, so this
+  /// works signed out; anonymous calls always receive the `scope=all` listing.
   Future<List<RemoteDashboardLayout>> list({
     bool allUsers = false,
     String? query,
@@ -225,7 +226,11 @@ class DashboardLayoutRemoteService {
       if (allUsers) 'scope': 'all',
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
     };
-    final response = await _send('GET', queryParameters: parameters);
+    final response = await _send(
+      'GET',
+      queryParameters: parameters,
+      anonymous: true,
+    );
     final payload = _decodeObject(response);
     final entries = payload['layouts'];
     final limit = allUsers ? maxListedLayouts : maxLayouts;
@@ -250,7 +255,7 @@ class DashboardLayoutRemoteService {
   /// Downloads a stored layout and validates it before it can be applied.
   ///
   /// [owner] addresses a layout published by another pilot (ids are only unique
-  /// per account).
+  /// per account) and is required when signed out. Downloads are public.
   Future<SavedLayout> download(String id, {String? owner}) async {
     final response = await _send(
       'GET',
@@ -258,6 +263,7 @@ class DashboardLayoutRemoteService {
       queryParameters: {
         if (owner != null && owner.trim().isNotEmpty) 'owner': owner.trim(),
       },
+      anonymous: true,
     );
     final layout = _decodeObject(response)['layout'];
     if (layout is! Map<String, dynamic> || layout['id'] != id) {
@@ -394,13 +400,14 @@ class DashboardLayoutRemoteService {
     String? action,
     Map<String, String>? queryParameters,
     int expectedStatus = 200,
+    bool anonymous = false,
   }) async {
     final request = http.Request(
       method,
       _uriFor(id, queryParameters, action: action),
     )
       ..followRedirects = false
-      ..headers.addAll(await _headers());
+      ..headers.addAll(await _headers(anonymous: anonymous));
     if (body != null) request.body = body;
 
     final http.Response response;
@@ -422,17 +429,22 @@ class DashboardLayoutRemoteService {
     throw _exceptionForStatus(response.statusCode);
   }
 
-  Future<Map<String, String>> _headers() async {
+  /// Builds the request headers. Public reads ([anonymous]) are sent without
+  /// credentials when the pilot is signed out, so browsing server layouts does
+  /// not require a ParaBeacon account.
+  Future<Map<String, String>> _headers({bool anonymous = false}) async {
     final authorization = _authorizationHeaders;
-    Map<String, String> authHeaders;
+    Map<String, String> authHeaders = const {};
     try {
       authHeaders = authorization == null
           ? await _accountService.authorizationHeaders()
           : await authorization();
     } on LiveTrackingProxyAuthException {
-      throw const DashboardLayoutRemoteException(
-        DashboardLayoutRemoteFailure.signInRequired,
-      );
+      if (!anonymous) {
+        throw const DashboardLayoutRemoteException(
+          DashboardLayoutRemoteFailure.signInRequired,
+        );
+      }
     }
     return {
       'Accept': 'application/json',

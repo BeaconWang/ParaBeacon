@@ -318,7 +318,72 @@ void main() {
     expect(requests, 0);
   });
 
-  test('requires a ParaBeacon account session', () async {
+  test('lists published layouts without an account session', () async {
+    late http.Request seen;
+    final service = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'layouts': [
+              _summary('layout_1', name: 'Shared'),
+            ],
+          }),
+          200,
+        );
+      }),
+      endpoint: _endpoint,
+      authorizationHeadersOverride: () async =>
+          throw const LiveTrackingProxyAuthException(
+            'parabeacon_account_required',
+          ),
+    );
+
+    final layouts = await service.list(allUsers: true);
+    expect(layouts, hasLength(1));
+    expect(layouts.single.name, 'Shared');
+    // Public reads are sent without credentials when signed out.
+    expect(seen.headers.containsKey('Authorization'), isFalse);
+  });
+
+  test('downloads a published layout without an account session', () async {
+    late http.Request seen;
+    final service = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'layout': {
+              ..._summary('layout_1'),
+              'owner': 'cloud_nine',
+              'bundle': {
+                'format': 'parabeacon.dashboard',
+                'version': 1,
+                'gridSize': 32,
+                'currentPage': 0,
+                'pages': [
+                  {'id': 'page_0', 'title': 'Flight', 'controls': []},
+                ],
+              },
+            },
+          }),
+          200,
+        );
+      }),
+      endpoint: _endpoint,
+      authorizationHeadersOverride: () async =>
+          throw const LiveTrackingProxyAuthException(
+            'parabeacon_account_required',
+          ),
+    );
+
+    final layout = await service.download('layout_1', owner: 'cloud_nine');
+    expect(layout.pages, hasLength(1));
+    expect(seen.url.toString(), '$_endpoint/layout_1?owner=cloud_nine');
+    expect(seen.headers.containsKey('Authorization'), isFalse);
+  });
+
+  test('requires a ParaBeacon account session to write', () async {
     final service = DashboardLayoutRemoteService(
       client: MockClient((request) async => http.Response('{}', 200)),
       endpoint: _endpoint,
@@ -328,7 +393,7 @@ void main() {
           ),
     );
     await expectLater(
-      service.list(),
+      service.delete('layout_1'),
       throwsA(
         isA<DashboardLayoutRemoteException>().having(
           (error) => error.failure,

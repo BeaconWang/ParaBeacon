@@ -136,14 +136,9 @@ class _DashboardLayoutManagerSheetState
     });
     try {
       await _account.load();
-      if (!_account.isSignedIn) {
-        if (!mounted || requestId != _remoteRequestId) return;
-        setState(() {
-          _remoteLayouts = null;
-          _remoteFailure = DashboardLayoutRemoteFailure.signInRequired;
-        });
-        return;
-      }
+      if (!mounted || requestId != _remoteRequestId) return;
+      // The published listing is public: signed-out pilots still browse every
+      // server layout, read-only (no uploads, renames, deletes or likes).
       final layouts = await _remote.list(allUsers: true, query: query);
       if (!mounted || requestId != _remoteRequestId) return;
       setState(() => _remoteLayouts = layouts);
@@ -1034,15 +1029,16 @@ class _DashboardLayoutManagerSheetState
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (onToggleLike != null) ...[
+            if (likeCount != null) ...[
               const SizedBox(width: 8),
+              // Signed-out readers see the count but cannot like.
               _LikeButton(
-                count: likeCount ?? 0,
+                count: likeCount,
                 liked: likedByMe,
                 tooltip: likedByMe
                     ? l10n.dashboardLayoutUnlike
                     : l10n.dashboardLayoutLike,
-                onPressed: _busy ? null : onToggleLike,
+                onPressed: _busy || onToggleLike == null ? null : onToggleLike,
               ),
             ],
           ],
@@ -1290,7 +1286,10 @@ class _DashboardLayoutManagerSheetState
               : null,
           likeCount: layout.likeCount,
           likedByMe: layout.likedByMe,
-          onToggleLike: () => unawaited(_toggleLike(layout)),
+          // Liking needs an account; signed-out readers get a read-only count.
+          onToggleLike: _account.isSignedIn
+              ? () => unawaited(_toggleLike(layout))
+              : null,
         ),
     ];
   }

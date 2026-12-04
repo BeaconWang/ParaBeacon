@@ -2475,5 +2475,19 @@
   "dashboardLayoutLimitReached": "The layout limit has been reached.",
   "dashboardLayoutTooLarge": "This layout is too large to upload.",
   "dashboardLayoutRefresh": "Refresh",
-  "dashboardLayoutLoadFailed": "Unable to load the server layouts."
+  "dashboardLayoutLoadFailed": "Unable to load the server layouts.",
+  "dashboardLayoutRenamePage": "Rename page",
+  "dashboardLayoutPageNameLabel": "Page name",
+  "dashboardLayoutPageNameHint": "Leave empty for an untitled page.",
+  "dashboardLayoutPageRenamed": "Page renamed.",
+  "dashboardLayoutPageRenameFailed": "Unable to rename the page.",
+  "dashboardLayoutSelectPages": "Pages to upload",
+  "dashboardLayoutSelectAllPages": "Select all",
+  "dashboardLayoutSelectPagesRequired": "Select at least one page.",
+  "dashboardLayoutRemotePageConfirm": "Renaming a page also updates “{name}” on the ParaBeacon Server.",
+  "@dashboardLayoutRemotePageConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  }
 }

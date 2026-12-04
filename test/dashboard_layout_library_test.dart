@@ -106,6 +106,39 @@ void main() {
     );
   });
 
+  test('renames and clears page titles of a stored layout', () async {
+    final library = DashboardLayoutLibrary.createForTest();
+    final entry = await library.add(name: 'Pages', layout: _sampleLayout());
+    expect(entry, isNotNull);
+
+    expect(await library.renamePage(entry!.id, 0, 'Climb'), isTrue);
+    expect(library.byId(entry.id)!.layout.pages.first.title, 'Climb');
+
+    // A blank title clears it, so the page shows as untitled.
+    expect(await library.renamePage(entry.id, 0, '   '), isTrue);
+    expect(library.byId(entry.id)!.layout.pages.first.title, isNull);
+
+    expect(await library.renamePage(entry.id, 5, 'Out of range'), isFalse);
+    expect(
+      () => library.renamePage(entry.id, 0, 'x' * 61),
+      throwsArgumentError,
+    );
+  });
+
+  test('selects upload pages without mutating the source layout', () async {
+    final source = _sampleLayout();
+
+    final subset = DashboardLayoutLibrary.selectPages(source, [1]);
+    expect(subset, isNotNull);
+    expect(subset!.pages, hasLength(1));
+    expect(subset.pages.single.title, isNull);
+
+    subset.pages.single.title = 'Changed';
+    expect(source.pages[1].title, isNull);
+
+    expect(DashboardLayoutLibrary.selectPages(source, const <int>[]), isNull);
+  });
+
   test('records the remote id of an uploaded layout', () async {
     final library = DashboardLayoutLibrary.createForTest();
     final entry = await library.add(name: 'Cloud', layout: _sampleLayout());

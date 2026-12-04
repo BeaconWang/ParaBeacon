@@ -6223,4 +6223,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardLayoutLoadFailed => 'Unable to load the server layouts.';
+
+  @override
+  String get dashboardLayoutRenamePage => 'Rename page';
+
+  @override
+  String get dashboardLayoutPageNameLabel => 'Page name';
+
+  @override
+  String get dashboardLayoutPageNameHint => 'Leave empty for an untitled page.';
+
+  @override
+  String get dashboardLayoutPageRenamed => 'Page renamed.';
+
+  @override
+  String get dashboardLayoutPageRenameFailed => 'Unable to rename the page.';
+
+  @override
+  String get dashboardLayoutSelectPages => 'Pages to upload';
+
+  @override
+  String get dashboardLayoutSelectAllPages => 'Select all';
+
+  @override
+  String get dashboardLayoutSelectPagesRequired => 'Select at least one page.';
+
+  @override
+  String dashboardLayoutRemotePageConfirm(String name) {
+    return 'Renaming a page also updates “$name” on the ParaBeacon Server.';
+  }
 }

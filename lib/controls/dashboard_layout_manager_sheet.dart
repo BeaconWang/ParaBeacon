@@ -1,24 +1,32 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/dashboard_layout_library.dart';
 import '../data/dashboard_layout_remote_service.dart';
+import '../data/layout_config_io.dart';
 import '../data/layout_store.dart';
 import '../data/parabeacon_account_service.dart';
 import '../l10n/app_localizations.dart';
 import 'app_notice.dart';
 import 'sheet_notice_host.dart';
 
-/// Opens the dashboard layout manager: the layouts saved on this device plus
-/// the layouts stored for the signed-in ParaBeacon account on the server.
+/// Opens the dashboard layout manager: the live dashboard, the layouts saved on
+/// this device, the layouts stored for the signed-in ParaBeacon account on the
+/// server, and portable layout files (import/export).
 ///
-/// [currentLayout] returns the live dashboard (used to save/upload it) and
-/// [onApplyLayout] installs a chosen layout as the live dashboard.
+/// [currentLayout] returns the live dashboard (used to save/upload/export it),
+/// [onApplyLayout] installs a chosen layout as the live dashboard, and
+/// [onRenameCurrentPage] renames a page of the live dashboard.
 Future<void> showDashboardLayoutManagerSheet(
   BuildContext context, {
   required SavedLayout Function() currentLayout,
   required Future<void> Function(SavedLayout layout) onApplyLayout,
+  required Future<void> Function(int pageIndex, String? title)
+  onRenameCurrentPage,
+  DashboardLayoutRemoteService? remoteService,
 }) async {
   await DashboardLayoutLibrary.instance.ensureLoaded();
   if (!context.mounted) return;
@@ -31,6 +39,8 @@ Future<void> showDashboardLayoutManagerSheet(
       child: _DashboardLayoutManagerSheet(
         currentLayout: currentLayout,
         onApplyLayout: onApplyLayout,
+        onRenameCurrentPage: onRenameCurrentPage,
+        remoteService: remoteService,
       ),
     ),
   );
@@ -40,10 +50,15 @@ class _DashboardLayoutManagerSheet extends StatefulWidget {
   const _DashboardLayoutManagerSheet({
     required this.currentLayout,
     required this.onApplyLayout,
+    required this.onRenameCurrentPage,
+    this.remoteService,
   });
 
   final SavedLayout Function() currentLayout;
   final Future<void> Function(SavedLayout layout) onApplyLayout;
+  final Future<void> Function(int pageIndex, String? title)
+  onRenameCurrentPage;
+  final DashboardLayoutRemoteService? remoteService;
 
   @override
   State<_DashboardLayoutManagerSheet> createState() =>
@@ -57,8 +72,7 @@ enum _RemoteAction { apply, rename, delete }
 class _DashboardLayoutManagerSheetState
     extends State<_DashboardLayoutManagerSheet> {
   final DashboardLayoutLibrary _library = DashboardLayoutLibrary.instance;
-  final DashboardLayoutRemoteService _remote =
-      DashboardLayoutRemoteService.instance;
+  late final DashboardLayoutRemoteService _remote;
   final ParaBeaconAccountService _account = ParaBeaconAccountService.instance;
 
   List<RemoteDashboardLayout>? _remoteLayouts;
@@ -69,6 +83,7 @@ class _DashboardLayoutManagerSheetState
   @override
   void initState() {
     super.initState();
+    _remote = widget.remoteService ?? DashboardLayoutRemoteService.instance;
     _library.addListener(_onLibraryChanged);
     unawaited(_refreshRemote());
   }
@@ -131,9 +146,47 @@ class _DashboardLayoutManagerSheetState
   }) {
     return showDialog<String>(
       context: context,
-      builder: (dialogContext) => _LayoutNameDialog(
-        title: title,
+      builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext);
+        return _TextPromptDialog(
+          title: title,
+          initialValue: initialName,
+          label: l10n.dashboardLayoutNameLabel,
+          errorText: l10n.dashboardLayoutInvalidName,
+        );
+      },
+    );
+  }
+
+  /// Returns the new page title (`''` clears it), or null when cancelled.
+  Future<String?> _promptPageTitle({
+    required String initialTitle,
+  }) {
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext);
+        return _TextPromptDialog(
+          title: l10n.dashboardLayoutRenamePage,
+          initialValue: initialTitle,
+          label: l10n.dashboardLayoutPageNameLabel,
+          helperText: l10n.dashboardLayoutPageNameHint,
+          errorText: l10n.dashboardLayoutInvalidName,
+          allowEmpty: true,
+        );
+      },
+    );
+  }
+
+  Future<_UploadRequest?> _promptUpload({
+    required String initialName,
+    required List<String?> pageTitles,
+  }) {
+    return showDialog<_UploadRequest>(
+      context: context,
+      builder: (dialogContext) => _UploadPagesDialog(
         initialName: initialName,
+        pageTitles: pageTitles,
       ),
     );
   }
@@ -141,6 +194,7 @@ class _DashboardLayoutManagerSheetState
   Future<bool?> _confirm({
     required String message,
     required String confirmLabel,
+    String? title,
     bool destructive = false,
   }) {
     return showDialog<bool>(
@@ -148,6 +202,7 @@ class _DashboardLayoutManagerSheetState
       builder: (dialogContext) {
         final theme = Theme.of(dialogContext);
         return AlertDialog(
+          title: title == null ? null : Text(title),
           content: Text(message),
           actions: [
             TextButton(
@@ -222,6 +277,49 @@ class _DashboardLayoutManagerSheetState
     );
   }
 
+  Future<void> _renameCurrentPage(int index) async {
+    final l10n = AppLocalizations.of(context);
+    final layout = widget.currentLayout();
+    if (index < 0 || index >= layout.pages.length) return;
+    final title = await _promptPageTitle(
+      initialTitle: layout.pages[index].title ?? '',
+    );
+    if (title == null || !mounted) return;
+    try {
+      await widget.onRenameCurrentPage(
+        index,
+        title.trim().isEmpty ? null : title.trim(),
+      );
+      if (!mounted) return;
+      // Re-read the live page titles so the row shows the new name.
+      setState(() {});
+      AppNotice.show(l10n.dashboardLayoutPageRenamed);
+    } on Exception {
+      if (!mounted) return;
+      AppNotice.show(l10n.dashboardLayoutPageRenameFailed);
+    }
+  }
+
+  Future<void> _renameLocalPage(SavedDashboardLayout entry, int index) async {
+    final l10n = AppLocalizations.of(context);
+    if (index < 0 || index >= entry.layout.pages.length) return;
+    final title = await _promptPageTitle(
+      initialTitle: entry.layout.pages[index].title ?? '',
+    );
+    if (title == null || !mounted) return;
+    final renamed = await _library.renamePage(
+      entry.id,
+      index,
+      title.trim().isEmpty ? null : title.trim(),
+    );
+    if (!mounted) return;
+    AppNotice.show(
+      renamed
+          ? l10n.dashboardLayoutPageRenamed
+          : l10n.dashboardLayoutPageRenameFailed,
+    );
+  }
+
   Future<void> _updateSnapshot(SavedDashboardLayout entry) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
@@ -291,21 +389,143 @@ class _DashboardLayoutManagerSheetState
     }
   }
 
-  Future<void> _uploadLocal(SavedDashboardLayout entry) => _upload(
-    name: entry.name,
-    layout: DashboardLayoutLibrary.copyLayout(entry.layout),
-    remoteId: entry.remoteId,
-    localId: entry.id,
-  );
+  Future<void> _uploadLocal(SavedDashboardLayout entry) async {
+    final layout = DashboardLayoutLibrary.copyLayout(entry.layout);
+    final request = await _promptUpload(
+      initialName: entry.name,
+      pageTitles: layout.pages
+          .map((page) => page.title)
+          .toList(growable: false),
+    );
+    if (request == null || !mounted) return;
+    final selected = DashboardLayoutLibrary.selectPages(
+      layout,
+      request.pageIndexes,
+    );
+    if (selected == null) return;
+    await _upload(
+      name: request.name,
+      layout: selected,
+      remoteId: entry.remoteId,
+      localId: entry.id,
+    );
+  }
 
   Future<void> _uploadCurrent() async {
     final l10n = AppLocalizations.of(context);
-    final name = await _promptName(
-      title: l10n.dashboardLayoutUploadTitle,
+    final layout = widget.currentLayout();
+    final request = await _promptUpload(
       initialName: l10n.dashboardLayoutCurrent,
+      pageTitles: layout.pages
+          .map((page) => page.title)
+          .toList(growable: false),
     );
-    if (name == null || !mounted) return;
-    await _upload(name: name, layout: widget.currentLayout());
+    if (request == null || !mounted) return;
+    final selected = DashboardLayoutLibrary.selectPages(
+      layout,
+      request.pageIndexes,
+    );
+    if (selected == null) return;
+    await _upload(name: request.name, layout: selected);
+  }
+
+  // ---------------------------------------------------------------------
+  // Portable layout files
+  // ---------------------------------------------------------------------
+  Future<void> _exportLayout() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final saveToDownloads = await _chooseExportDestination(l10n);
+      if (!mounted || saveToDownloads == null) return;
+      final exported = await LayoutConfigIO.instance.exportAndShare(
+        widget.currentLayout(),
+        saveToDownloads: saveToDownloads,
+      );
+      if (!mounted || !exported) return;
+      AppNotice.show(
+        saveToDownloads
+            ? l10n.flightsExportSavedToDownloads
+            : l10n.interfaceConfigurationExported,
+      );
+    } on Exception {
+      if (!mounted) return;
+      AppNotice.show(l10n.interfaceConfigurationExportFailed);
+    }
+  }
+
+  Future<void> _importLayout() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final isAndroid =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      final result = await FilePicker.platform.pickFiles(
+        dialogTitle: l10n.interfaceConfigurationImport,
+        type: isAndroid ? FileType.any : FileType.custom,
+        allowedExtensions: isAndroid ? null : [LayoutConfigIO.extension],
+        withData: true,
+      );
+      if (!mounted || result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final bytes = file.bytes;
+      final path = file.path;
+      if (bytes == null && path == null) throw const FormatException();
+      final imported = bytes != null
+          ? LayoutConfigIO.instance.parseBundle(bytes)
+          : await LayoutConfigIO.instance.importFile(path!);
+      if (!mounted) return;
+
+      final confirmed = await _confirm(
+        title: l10n.interfaceConfigurationImportTitle,
+        message: l10n.interfaceConfigurationImportConfirmation,
+        confirmLabel: l10n.interfaceConfigurationImport,
+      );
+      if (confirmed != true || !mounted) return;
+
+      await widget.onApplyLayout(imported);
+      if (!mounted) return;
+      Navigator.of(context).maybePop();
+      AppNotice.show(l10n.interfaceConfigurationImported);
+    } on Exception {
+      if (!mounted) return;
+      AppNotice.show(l10n.interfaceConfigurationImportFailed);
+    }
+  }
+
+  /// Android asks where the exported file should go; other platforms share.
+  Future<bool?> _chooseExportDestination(AppLocalizations l10n) {
+    final isAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    if (!isAndroid) return Future<bool?>.value(false);
+    return showModalBottomSheet<bool>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  l10n.flightsExportDestinationTitle,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: Text(l10n.flightsExportDestinationDownloads),
+              onTap: () => Navigator.of(sheetContext).pop(true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: Text(l10n.flightsExportDestinationShare),
+              onTap: () => Navigator.of(sheetContext).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------
@@ -336,6 +556,50 @@ class _DashboardLayoutManagerSheetState
     } on Exception {
       if (!mounted) return;
       AppNotice.show(l10n.dashboardLayoutDownloadFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Renames a page of a stored server layout by re-uploading the whole layout
+  /// with the same id (the API has no per-page endpoint).
+  Future<void> _renameRemotePage(
+    RemoteDashboardLayout remote,
+    int pageIndex,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    if (pageIndex < 0 || pageIndex >= remote.pageTitles.length) return;
+    final title = await _promptPageTitle(
+      initialTitle: remote.pageTitles[pageIndex] ?? '',
+    );
+    if (title == null || !mounted) return;
+    final confirmed = await _confirm(
+      message: l10n.dashboardLayoutRemotePageConfirm(remote.name),
+      confirmLabel: l10n.dashboardLayoutRename,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final layout = await _remote.download(remote.id);
+      if (pageIndex >= layout.pages.length) {
+        throw const DashboardLayoutRemoteException(
+          DashboardLayoutRemoteFailure.server,
+        );
+      }
+      layout.pages[pageIndex].title = title.trim().isEmpty
+          ? null
+          : title.trim();
+      await _remote.upload(id: remote.id, name: remote.name, layout: layout);
+      if (!mounted) return;
+      AppNotice.show(l10n.dashboardLayoutPageRenamed);
+      await _refreshRemote();
+    } on DashboardLayoutRemoteException catch (error) {
+      if (!mounted) return;
+      AppNotice.show(_remoteFailureMessage(l10n, error.failure));
+    } on Exception {
+      if (!mounted) return;
+      AppNotice.show(l10n.dashboardLayoutPageRenameFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -461,6 +725,8 @@ class _DashboardLayoutManagerSheetState
                 ),
                 _currentLayoutTile(context, theme, l10n, current),
                 const SizedBox(height: 8),
+                _fileTile(context, theme, l10n),
+                const SizedBox(height: 8),
                 _sectionHeader(
                   theme,
                   l10n.dashboardLayoutLocalSection,
@@ -492,6 +758,8 @@ class _DashboardLayoutManagerSheetState
                             unawaited(_deleteLocal(entry));
                         }
                       },
+                      onRenamePage: (index) =>
+                          unawaited(_renameLocalPage(entry, index)),
                     ),
                 const SizedBox(height: 8),
                 _sectionHeader(
@@ -540,7 +808,13 @@ class _DashboardLayoutManagerSheetState
               ],
             ),
             const SizedBox(height: 6),
-            _pageList(context, current.pages.map((page) => page.title).toList()),
+            _pagesPanel(
+              context,
+              titles: current.pages
+                  .map((page) => page.title)
+                  .toList(growable: false),
+              onRenamePage: _renameCurrentPage,
+            ),
             const SizedBox(height: 8),
             OverflowBar(
               alignment: MainAxisAlignment.end,
@@ -565,6 +839,43 @@ class _DashboardLayoutManagerSheetState
     );
   }
 
+  /// Import/export of portable `.pblayout` files, moved here from Preferences.
+  Widget _fileTile(
+    BuildContext context,
+    ThemeData theme,
+    AppLocalizations l10n,
+  ) {
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            dense: true,
+            leading: Icon(
+              Icons.file_download_outlined,
+              color: theme.colorScheme.primary,
+            ),
+            title: Text(l10n.interfaceConfigurationImport),
+            onTap: _busy ? null : _importLayout,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            dense: true,
+            leading: Icon(
+              Icons.file_upload_outlined,
+              color: theme.colorScheme.primary,
+            ),
+            title: Text(l10n.interfaceConfigurationExport),
+            onTap: _busy ? null : _exportLayout,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _layoutTile({
     required BuildContext context,
     required String name,
@@ -572,6 +883,7 @@ class _DashboardLayoutManagerSheetState
     required String footer,
     required List<Enum> actions,
     required ValueChanged<Enum> onAction,
+    void Function(int index)? onRenamePage,
   }) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
@@ -600,7 +912,16 @@ class _DashboardLayoutManagerSheetState
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _pageList(context, pageTitles),
+          _pagesPanel(
+            context,
+            titles: pageTitles,
+            onRenamePage: onRenamePage == null
+                ? null
+                : (index) {
+                    if (_busy) return;
+                    onRenamePage(index);
+                  },
+          ),
           const SizedBox(height: 6),
           OverflowBar(
             alignment: MainAxisAlignment.end,
@@ -724,30 +1045,54 @@ class _DashboardLayoutManagerSheetState
                 unawaited(_deleteRemote(layout));
             }
           },
+          onRenamePage: (index) => unawaited(_renameRemotePage(layout, index)),
         ),
     ];
   }
 
-  Widget _pageList(BuildContext context, List<String?> titles) {
+  /// One row per page; pages are renameable when [onRenamePage] is provided.
+  Widget _pagesPanel(
+    BuildContext context, {
+    required List<String?> titles,
+    void Function(int index)? onRenamePage,
+  }) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var index = 0; index < titles.length; index++)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: theme.colorScheme.outlineVariant),
-            ),
-            child: Text(
-              titles[index]?.trim().isNotEmpty == true
-                  ? titles[index]!
-                  : l10n.dashboardLayoutUntitledPage(index + 1),
-              style: theme.textTheme.labelSmall,
-            ),
+          Row(
+            children: [
+              Icon(
+                Icons.article_outlined,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  titles[index]?.trim().isNotEmpty == true
+                      ? titles[index]!
+                      : l10n.dashboardLayoutUntitledPage(index + 1),
+                  style: theme.textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (onRenamePage != null)
+                IconButton(
+                  onPressed: _busy ? null : () => onRenamePage(index),
+                  tooltip: l10n.dashboardLayoutRenamePage,
+                  iconSize: 18,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+            ],
           ),
       ],
     );
@@ -796,20 +1141,189 @@ class _DashboardLayoutManagerSheetState
   }
 }
 
-/// Modal dialog that collects (and validates) a layout name.
-class _LayoutNameDialog extends StatefulWidget {
-  const _LayoutNameDialog({required this.title, required this.initialName});
+/// Result of the upload dialog: the layout name plus the page indexes to send.
+class _UploadRequest {
+  const _UploadRequest(this.name, this.pageIndexes);
 
-  final String title;
-  final String initialName;
-
-  @override
-  State<_LayoutNameDialog> createState() => _LayoutNameDialogState();
+  final String name;
+  final List<int> pageIndexes;
 }
 
-class _LayoutNameDialogState extends State<_LayoutNameDialog> {
+/// Collects the upload name and the pages that should be sent to the server.
+class _UploadPagesDialog extends StatefulWidget {
+  const _UploadPagesDialog({
+    required this.initialName,
+    required this.pageTitles,
+  });
+
+  final String initialName;
+  final List<String?> pageTitles;
+
+  @override
+  State<_UploadPagesDialog> createState() => _UploadPagesDialogState();
+}
+
+class _UploadPagesDialogState extends State<_UploadPagesDialog> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.initialName,
+  );
+  late final List<bool> _selected = List<bool>.filled(
+    widget.pageTitles.length,
+    true,
+  );
+  String? _nameError;
+  String? _pagesError;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _allSelected => _selected.every((selected) => selected);
+
+  void _toggleAll() {
+    final select = !_allSelected;
+    setState(() {
+      for (var index = 0; index < _selected.length; index++) {
+        _selected[index] = select;
+      }
+      if (select) _pagesError = null;
+    });
+  }
+
+  void _submit() {
+    final l10n = AppLocalizations.of(context);
+    final name = DashboardLayoutLibrary.normalizeName(_controller.text);
+    final pageIndexes = <int>[
+      for (var index = 0; index < _selected.length; index++)
+        if (_selected[index]) index,
+    ];
+    setState(() {
+      _nameError = name == null ? l10n.dashboardLayoutInvalidName : null;
+      _pagesError = pageIndexes.isEmpty
+          ? l10n.dashboardLayoutSelectPagesRequired
+          : null;
+    });
+    if (name == null || pageIndexes.isEmpty) return;
+    Navigator.of(context).pop(_UploadRequest(name, pageIndexes));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(l10n.dashboardLayoutUploadTitle),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _controller,
+                autofocus: true,
+                maxLength: DashboardLayoutLibrary.maxNameRunes,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: l10n.dashboardLayoutNameLabel,
+                  errorText: _nameError,
+                ),
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.dashboardLayoutSelectPages,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _toggleAll,
+                    child: Text(l10n.dashboardLayoutSelectAllPages),
+                  ),
+                ],
+              ),
+              for (var index = 0; index < widget.pageTitles.length; index++)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _selected[index],
+                  title: Text(
+                    widget.pageTitles[index]?.trim().isNotEmpty == true
+                        ? widget.pageTitles[index]!
+                        : l10n.dashboardLayoutUntitledPage(index + 1),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onChanged: (value) => setState(() {
+                    _selected[index] = value ?? false;
+                    if (_selected.any((selected) => selected)) {
+                      _pagesError = null;
+                    }
+                  }),
+                ),
+              if (_pagesError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    _pagesError!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(l10n.dashboardLayoutUpload),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog that collects and validates a single line of text.
+class _TextPromptDialog extends StatefulWidget {
+  const _TextPromptDialog({
+    required this.title,
+    required this.initialValue,
+    required this.label,
+    required this.errorText,
+    this.helperText,
+    this.allowEmpty = false,
+  });
+
+  final String title;
+  final String initialValue;
+  final String label;
+  final String errorText;
+  final String? helperText;
+
+  /// When true, a blank value is accepted and returned as an empty string
+  /// (used to clear an optional page title).
+  final bool allowEmpty;
+
+  @override
+  State<_TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<_TextPromptDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
   );
   String? _error;
 
@@ -820,14 +1334,24 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
   }
 
   void _submit() {
-    final value = DashboardLayoutLibrary.normalizeName(_controller.text);
-    if (value == null) {
-      setState(
-        () => _error = AppLocalizations.of(context).dashboardLayoutInvalidName,
-      );
+    final normalized = widget.allowEmpty
+        ? _normalizeAllowEmpty(_controller.text)
+        : DashboardLayoutLibrary.normalizeName(_controller.text);
+    if (normalized == null) {
+      setState(() => _error = widget.errorText);
       return;
     }
-    Navigator.of(context).pop(value);
+    Navigator.of(context).pop(normalized);
+  }
+
+  static String? _normalizeAllowEmpty(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return '';
+    try {
+      return DashboardLayoutLibrary.normalizePageTitle(trimmed) ?? '';
+    } on ArgumentError {
+      return null;
+    }
   }
 
   @override
@@ -841,7 +1365,8 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
         maxLength: DashboardLayoutLibrary.maxNameRunes,
         textInputAction: TextInputAction.done,
         decoration: InputDecoration(
-          labelText: l10n.dashboardLayoutNameLabel,
+          labelText: widget.label,
+          helperText: widget.helperText,
           errorText: _error,
         ),
         onSubmitted: (_) => _submit(),

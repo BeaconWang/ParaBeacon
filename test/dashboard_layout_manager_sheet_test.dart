@@ -1,38 +1,52 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:parabeacon/controls/app_notice.dart';
 import 'package:parabeacon/controls/control_catalog.dart';
 import 'package:parabeacon/controls/dash_page.dart';
 import 'package:parabeacon/controls/dashboard_layout_manager_sheet.dart';
 import 'package:parabeacon/controls/placed_control.dart';
 import 'package:parabeacon/data/dashboard_layout_library.dart';
+import 'package:parabeacon/data/dashboard_layout_remote_service.dart';
 import 'package:parabeacon/data/layout_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-SavedLayout _sampleLayout() {
-  final altitude = ControlCatalog.byId('altitude')!;
-  return SavedLayout(
-    pages: [
-      DashPage(
-        id: 'page_0',
-        title: 'Flight',
-        controls: [
-          PlacedControl(
-            instanceId: 'ctrl_0',
-            type: altitude,
-            col: 0,
-            row: 0,
-            cols: 4,
-            rows: 3,
-          ),
-        ],
-      ),
-    ],
-    gridSize: 32,
-    currentPage: 0,
-  );
-}
+PlacedControl _altitudeControl() => PlacedControl(
+  instanceId: 'ctrl_0',
+  type: ControlCatalog.byId('altitude')!,
+  col: 0,
+  row: 0,
+  cols: 4,
+  rows: 3,
+);
+
+SavedLayout _sampleLayout() => SavedLayout(
+  pages: [
+    DashPage(id: 'page_0', title: 'Flight', controls: [_altitudeControl()]),
+  ],
+  gridSize: 32,
+  currentPage: 0,
+);
+
+SavedLayout _twoPageLayout() => SavedLayout(
+  pages: [
+    DashPage(id: 'page_0', title: 'Flight', controls: [_altitudeControl()]),
+    DashPage(id: 'page_1', title: 'Second'),
+  ],
+  gridSize: 32,
+  currentPage: 0,
+);
+
+/// A filled action button inside the top-most dialog (the sheet itself also has
+/// buttons with the same labels).
+Finder _dialogButton(String label) => find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.widgetWithText(FilledButton, label),
+);
 
 /// Advances animations without requiring the tree to become idle: the sheet
 /// shows indeterminate progress indicators while it fetches server layouts,
@@ -43,7 +57,12 @@ Future<void> _advance(WidgetTester tester) async {
   }
 }
 
-Widget _host({required Future<void> Function(SavedLayout) onApplyLayout}) {
+Widget _host({
+  required Future<void> Function(SavedLayout) onApplyLayout,
+  Future<void> Function(int pageIndex, String? title)? onRenameCurrentPage,
+  SavedLayout Function()? currentLayout,
+  DashboardLayoutRemoteService? remoteService,
+}) {
   return MaterialApp(
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -52,8 +71,10 @@ Widget _host({required Future<void> Function(SavedLayout) onApplyLayout}) {
         body: TextButton(
           onPressed: () => showDashboardLayoutManagerSheet(
             context,
-            currentLayout: _sampleLayout,
+            currentLayout: currentLayout ?? _sampleLayout,
             onApplyLayout: onApplyLayout,
+            onRenameCurrentPage: onRenameCurrentPage ?? (_, _) async {},
+            remoteService: remoteService,
           ),
           child: const Text('open'),
         ),
@@ -61,6 +82,16 @@ Widget _host({required Future<void> Function(SavedLayout) onApplyLayout}) {
     ),
   );
 }
+
+Map<String, dynamic> _summary(String id, {String name = 'Saved'}) => {
+  'id': id,
+  'name': name,
+  'grid_size': 32,
+  'page_count': 1,
+  'page_titles': ['Flight'],
+  'created_at': '2026-01-01T00:00:00Z',
+  'updated_at': '2026-01-02T03:04:05Z',
+};
 
 void main() {
   setUp(() async {
@@ -91,6 +122,9 @@ void main() {
     expect(find.text('Current dashboard'), findsOneWidget);
     expect(find.text('Saved on this device'), findsOneWidget);
     expect(find.text('ParaBeacon Server'), findsOneWidget);
+    // Page files (import/export) moved here from Preferences.
+    expect(find.text('Import dashboard layout'), findsOneWidget);
+    expect(find.text('Export dashboard layout'), findsOneWidget);
     // The current dashboard lists its pages; the stored layout summarises them.
     expect(find.text('Flight'), findsOneWidget);
     expect(find.text('Stored layout'), findsOneWidget);
@@ -106,14 +140,16 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     SavedLayout? applied;
-    await tester.pumpWidget(_host(onApplyLayout: (layout) async => applied = layout));
+    await tester.pumpWidget(
+      _host(onApplyLayout: (layout) async => applied = layout),
+    );
     await tester.tap(find.text('open'));
     await _advance(tester);
 
     await tester.tap(find.text('Save current layout'));
     await _advance(tester);
     await tester.enterText(find.byType(TextField), 'Widget layout');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(_dialogButton('Save'));
     await _advance(tester);
 
     expect(DashboardLayoutLibrary.instance.layouts, hasLength(1));
@@ -128,7 +164,7 @@ void main() {
 
     await tester.tap(find.text('Apply to dashboard'));
     await _advance(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Apply to dashboard'));
+    await tester.tap(_dialogButton('Apply to dashboard'));
     await _advance(tester);
 
     expect(applied, isNotNull);
@@ -155,11 +191,120 @@ void main() {
     await tester.tap(find.text('Rename'));
     await _advance(tester);
     await tester.enterText(find.byType(TextField), 'New name');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(_dialogButton('Save'));
     await _advance(tester);
 
     expect(find.text('New name'), findsOneWidget);
     expect(DashboardLayoutLibrary.instance.layouts.single.name, 'New name');
+    AppNotice.clear();
+  });
+
+  testWidgets('renames a page of the current dashboard', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    (int, String?)? renamed;
+    await tester.pumpWidget(
+      _host(
+        onApplyLayout: (_) async {},
+        onRenameCurrentPage: (index, title) async => renamed = (index, title),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await _advance(tester);
+
+    await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await _advance(tester);
+    await tester.enterText(find.byType(TextField), 'Climb');
+    await tester.tap(_dialogButton('Save'));
+    await _advance(tester);
+
+    expect(renamed, isNotNull);
+    expect(renamed!.$1, 0);
+    expect(renamed!.$2, 'Climb');
+    AppNotice.clear();
+  });
+
+  testWidgets('renames a page inside a stored layout', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await DashboardLayoutLibrary.instance.add(
+      name: 'Stored',
+      layout: _sampleLayout(),
+    );
+
+    await tester.pumpWidget(_host(onApplyLayout: (_) async {}));
+    await tester.tap(find.text('open'));
+    await _advance(tester);
+
+    await tester.ensureVisible(find.text('Stored'));
+    await tester.tap(find.text('Stored'));
+    await _advance(tester);
+    await tester.tap(find.byIcon(Icons.edit_outlined).last);
+    await _advance(tester);
+    await tester.enterText(find.byType(TextField), 'Thermals');
+    await tester.tap(_dialogButton('Save'));
+    await _advance(tester);
+
+    final stored = DashboardLayoutLibrary.instance.layouts.single;
+    expect(stored.layout.pages.single.title, 'Thermals');
+    AppNotice.clear();
+  });
+
+  testWidgets('uploads only the selected pages', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Map<String, dynamic>? posted;
+    final remote = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        posted = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'layout': _summary(
+              posted!['id'] as String,
+              name: posted!['name'] as String,
+            ),
+          }),
+          201,
+        );
+      }),
+      endpoint: Uri.parse(
+        'https://example.com/api/v1/dashboard-layouts',
+      ),
+      authorizationHeadersOverride: () async => {
+        'Authorization': 'Bearer t',
+      },
+    );
+
+    await tester.pumpWidget(
+      _host(
+        currentLayout: _twoPageLayout,
+        onApplyLayout: (_) async {},
+        remoteService: remote,
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await _advance(tester);
+
+    await tester.tap(find.text('Upload'));
+    await _advance(tester);
+    expect(find.text('Pages to upload'), findsOneWidget);
+
+    // Drop the second page from the upload.
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Second'));
+    await _advance(tester);
+    await tester.tap(_dialogButton('Upload'));
+    await _advance(tester);
+    // Confirmation dialog.
+    await tester.tap(_dialogButton('Upload'));
+    await _advance(tester);
+
+    expect(posted, isNotNull);
+    final bundle = posted!['bundle'] as Map<String, dynamic>;
+    final pages = bundle['pages'] as List;
+    expect(pages, hasLength(1));
+    expect((pages.single as Map<String, dynamic>)['title'], 'Flight');
     AppNotice.clear();
   });
 }

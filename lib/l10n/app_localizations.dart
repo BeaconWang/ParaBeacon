@@ -11353,6 +11353,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to load the server layouts.'**
   String get dashboardLayoutLoadFailed;
+
+  /// No description provided for @dashboardLayoutRenamePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename page'**
+  String get dashboardLayoutRenamePage;
+
+  /// No description provided for @dashboardLayoutPageNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Page name'**
+  String get dashboardLayoutPageNameLabel;
+
+  /// No description provided for @dashboardLayoutPageNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty for an untitled page.'**
+  String get dashboardLayoutPageNameHint;
+
+  /// No description provided for @dashboardLayoutPageRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Page renamed.'**
+  String get dashboardLayoutPageRenamed;
+
+  /// No description provided for @dashboardLayoutPageRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to rename the page.'**
+  String get dashboardLayoutPageRenameFailed;
+
+  /// No description provided for @dashboardLayoutSelectPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages to upload'**
+  String get dashboardLayoutSelectPages;
+
+  /// No description provided for @dashboardLayoutSelectAllPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get dashboardLayoutSelectAllPages;
+
+  /// No description provided for @dashboardLayoutSelectPagesRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one page.'**
+  String get dashboardLayoutSelectPagesRequired;
+
+  /// No description provided for @dashboardLayoutRemotePageConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Renaming a page also updates “{name}” on the ParaBeacon Server.'**
+  String dashboardLayoutRemotePageConfirm(String name);
 }
 
 class _AppLocalizationsDelegate

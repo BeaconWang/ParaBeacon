@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kDebugMode, kIsWeb, TargetPlatform;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -48,7 +46,6 @@ import 'data/sensors/internal_sensor_service.dart';
 import 'data/sensors/barometer_source.dart';
 import 'data/landing_point_store.dart';
 import 'data/competition/competition_task_store.dart';
-import 'data/layout_config_io.dart';
 import 'data/layout_store.dart';
 import 'data/recording_settings.dart';
 import 'data/xcontest_auth_service.dart';
@@ -279,133 +276,6 @@ class _DashGridPageState extends State<DashGridPage> {
     );
   }
 
-  Future<bool?> _chooseDashboardExportDestination(AppLocalizations l10n) {
-    final isAndroid =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    if (!isAndroid) return Future.value(false);
-    return showModalBottomSheet<bool>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.flightsExportDestinationTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.download_outlined),
-              title: Text(l10n.flightsExportDestinationDownloads),
-              onTap: () => Navigator.of(context).pop(true),
-            ),
-            ListTile(
-              leading: const Icon(Icons.share_outlined),
-              title: Text(l10n.flightsExportDestinationShare),
-              onTap: () => Navigator.of(context).pop(false),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _exportDashboardConfiguration(BuildContext sheetContext) async {
-    final l10n = AppLocalizations.of(sheetContext);
-    try {
-      final saveToDownloads = await _chooseDashboardExportDestination(l10n);
-      if (!mounted || saveToDownloads == null) return;
-      final exported = await LayoutConfigIO.instance.exportAndShare(
-        SavedLayout(
-          pages: List<DashPage>.from(_pages),
-          gridSize: _gridSize,
-          currentPage: _currentPage,
-        ),
-        saveToDownloads: saveToDownloads,
-      );
-      if (!mounted || !sheetContext.mounted || !exported) return;
-      AppNotice.show(
-        saveToDownloads
-            ? l10n.flightsExportSavedToDownloads
-            : l10n.interfaceConfigurationExported,
-      );
-    } catch (_) {
-      if (!mounted || !sheetContext.mounted) return;
-      AppNotice.show(l10n.interfaceConfigurationExportFailed);
-    }
-  }
-
-  Future<void> _importDashboardConfiguration(BuildContext sheetContext) async {
-    final l10n = AppLocalizations.of(sheetContext);
-    try {
-      final isAndroid =
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-      final result = await FilePicker.platform.pickFiles(
-        dialogTitle: l10n.interfaceConfigurationImport,
-        type: isAndroid ? FileType.any : FileType.custom,
-        allowedExtensions: isAndroid ? null : [LayoutConfigIO.extension],
-        withData: true,
-      );
-      if (!mounted || result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      final path = file.path;
-      if (bytes == null && path == null) throw const FormatException();
-      final imported = bytes != null
-          ? LayoutConfigIO.instance.parseBundle(bytes)
-          : await LayoutConfigIO.instance.importFile(path!);
-      if (!mounted) return;
-
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.interfaceConfigurationImportTitle),
-          content: Text(l10n.interfaceConfigurationImportConfirmation),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.interfaceConfigurationImport),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || confirmed != true) return;
-
-      _applyLayout(imported);
-      await LayoutStore.instance.flush(
-        pages: _pages,
-        gridSize: _gridSize,
-        currentPage: _currentPage,
-      );
-      if (!mounted || !sheetContext.mounted) return;
-      AppNotice.show(l10n.interfaceConfigurationImported);
-    } catch (_) {
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.interfaceConfigurationImport),
-          content: Text(l10n.interfaceConfigurationImportFailed),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.cancel),
-            ),
-          ],
-        ),
-      );
-    }
-  }
-
   /// Opens the layout manager: layouts saved on this device plus the layouts
   /// stored on the ParaBeacon Server for the signed-in account.
   Future<void> _openDashboardLayoutManager() async {
@@ -425,6 +295,19 @@ class _DashGridPageState extends State<DashGridPage> {
           currentPage: _currentPage,
         );
       },
+      onRenameCurrentPage: _renamePage,
+    );
+  }
+
+  /// Renames a page of the live dashboard; a null [title] clears it.
+  Future<void> _renamePage(int pageIndex, String? title) async {
+    if (!mounted || pageIndex < 0 || pageIndex >= _pages.length) return;
+    setState(() => _pages[pageIndex].title = title);
+    // Titles are part of the layout, so persist them like any other edit.
+    await LayoutStore.instance.flush(
+      pages: _pages,
+      gridSize: _gridSize,
+      currentPage: _currentPage,
     );
   }
 
@@ -1044,28 +927,6 @@ class _DashGridPageState extends State<DashGridPage> {
                                 await showOtherSettingsSheet(context);
                                 setSheetState(() {});
                               },
-                            ),
-                            const Divider(height: 1),
-                            sectionHeading(l10n.interfaceConfiguration),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.file_download_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.interfaceConfigurationImport),
-                              onTap: () =>
-                                  _importDashboardConfiguration(context),
-                            ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.file_upload_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.interfaceConfigurationExport),
-                              onTap: () =>
-                                  _exportDashboardConfiguration(context),
                             ),
                             const Divider(height: 1),
                             sectionHeading(

@@ -262,6 +262,22 @@ class DashboardLayoutLibrary extends ChangeNotifier {
     return true;
   }
 
+  /// Renames a page inside a stored layout. A null or blank [title] clears it.
+  Future<bool> renamePage(String id, int pageIndex, String? title) async {
+    await ensureLoaded();
+    final normalized = normalizePageTitle(title);
+    final index = _layouts.indexWhere((layout) => layout.id == id);
+    if (index < 0) return false;
+    final entry = _layouts[index];
+    if (pageIndex < 0 || pageIndex >= entry.layout.pages.length) return false;
+    final layout = copyLayout(entry.layout);
+    layout.pages[pageIndex].title = normalized;
+    final next = List<SavedDashboardLayout>.of(_layouts);
+    next[index] = entry.copyWith(layout: layout, updatedAt: DateTime.now());
+    await _commit(next);
+    return true;
+  }
+
   Future<bool> delete(String id) async {
     await ensureLoaded();
     final index = _layouts.indexWhere((layout) => layout.id == id);
@@ -298,24 +314,43 @@ class DashboardLayoutLibrary extends ChangeNotifier {
   static SavedLayout copyLayout(SavedLayout layout) {
     final pages = <DashPage>[];
     for (final page in layout.pages) {
-      final controls = <PlacedControl>[];
-      for (final control in page.controls) {
-        final copy = PlacedControl.fromJson(control.toJson());
-        if (copy != null) controls.add(copy);
-      }
-      pages.add(
-        DashPage(
-          id: page.id,
-          controls: controls,
-          icon: page.icon,
-          title: page.title,
-        ),
-      );
+      pages.add(_copyPage(page));
     }
     return SavedLayout(
       pages: pages,
       gridSize: layout.gridSize,
       currentPage: layout.currentPage.clamp(0, pages.length - 1),
+    );
+  }
+
+  /// A copy of [layout] holding only the pages at [indexes], in page order.
+  ///
+  /// Used to upload a subset of pages; returns null when nothing is selected.
+  static SavedLayout? selectPages(SavedLayout layout, Iterable<int> indexes) {
+    final selected = indexes.toSet();
+    final pages = <DashPage>[];
+    for (var index = 0; index < layout.pages.length; index++) {
+      if (selected.contains(index)) pages.add(_copyPage(layout.pages[index]));
+    }
+    if (pages.isEmpty) return null;
+    return SavedLayout(
+      pages: pages,
+      gridSize: layout.gridSize,
+      currentPage: 0,
+    );
+  }
+
+  static DashPage _copyPage(DashPage page) {
+    final controls = <PlacedControl>[];
+    for (final control in page.controls) {
+      final copy = PlacedControl.fromJson(control.toJson());
+      if (copy != null) controls.add(copy);
+    }
+    return DashPage(
+      id: page.id,
+      controls: controls,
+      icon: page.icon,
+      title: page.title,
     );
   }
 
@@ -327,6 +362,18 @@ class DashboardLayoutLibrary extends ChangeNotifier {
         trimmed.runes.length > maxNameRunes ||
         trimmed.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
       return null;
+    }
+    return trimmed;
+  }
+
+  /// Normalizes a page title. Blank means "untitled" (null); a title that is
+  /// too long or contains control characters is rejected with [ArgumentError].
+  static String? normalizePageTitle(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.runes.length > maxNameRunes ||
+        trimmed.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+      throw ArgumentError.value(value, 'title', 'Invalid page title');
     }
     return trimmed;
   }

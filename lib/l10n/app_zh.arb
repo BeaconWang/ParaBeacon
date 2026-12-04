@@ -2190,5 +2190,19 @@
   "dashboardLayoutLimitReached": "已达到布局数量上限。",
   "dashboardLayoutTooLarge": "该布局过大，无法上传。",
   "dashboardLayoutRefresh": "刷新",
-  "dashboardLayoutLoadFailed": "无法加载服务器布局。"
+  "dashboardLayoutLoadFailed": "无法加载服务器布局。",
+  "dashboardLayoutRenamePage": "重命名页面",
+  "dashboardLayoutPageNameLabel": "页面名称",
+  "dashboardLayoutPageNameHint": "留空表示无标题页面。",
+  "dashboardLayoutPageRenamed": "页面已重命名。",
+  "dashboardLayoutPageRenameFailed": "无法重命名页面。",
+  "dashboardLayoutSelectPages": "要上传的页面",
+  "dashboardLayoutSelectAllPages": "全选",
+  "dashboardLayoutSelectPagesRequired": "请至少选择一页。",
+  "dashboardLayoutRemotePageConfirm": "重命名页面会同时更新 ParaBeacon 服务器上的“{name}”。",
+  "@dashboardLayoutRemotePageConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  }
 }

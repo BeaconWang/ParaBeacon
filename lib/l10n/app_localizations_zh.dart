@@ -5964,4 +5964,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dashboardLayoutLoadFailed => '无法加载服务器布局。';
+
+  @override
+  String get dashboardLayoutRenamePage => '重命名页面';
+
+  @override
+  String get dashboardLayoutPageNameLabel => '页面名称';
+
+  @override
+  String get dashboardLayoutPageNameHint => '留空表示无标题页面。';
+
+  @override
+  String get dashboardLayoutPageRenamed => '页面已重命名。';
+
+  @override
+  String get dashboardLayoutPageRenameFailed => '无法重命名页面。';
+
+  @override
+  String get dashboardLayoutSelectPages => '要上传的页面';
+
+  @override
+  String get dashboardLayoutSelectAllPages => '全选';
+
+  @override
+  String get dashboardLayoutSelectPagesRequired => '请至少选择一页。';
+
+  @override
+  String dashboardLayoutRemotePageConfirm(String name) {
+    return '重命名页面会同时更新 ParaBeacon 服务器上的“$name”。';
+  }
 }

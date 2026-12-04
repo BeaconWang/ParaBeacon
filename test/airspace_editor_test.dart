@@ -248,7 +248,7 @@ DP 46.5 N 6.7 E
       final store = AirspaceEditorStore.instance;
       await store.load();
       final entry = _square();
-      expect(await store.upsert(entry), isTrue);
+      await store.upsert(entry);
       expect(AirspaceEditorStore.instance.entries, hasLength(1));
       expect(store.activeCount, 1);
 
@@ -265,6 +265,27 @@ DP 46.5 N 6.7 E
       await store.remove(entry.id);
       expect(store.entries, isEmpty);
       expect(store.entryById(entry.id), isNull);
+    });
+
+    test('keeps the whole library instead of capping it', () async {
+      final store = AirspaceEditorStore.instance;
+      await store.load();
+      await store.replaceAll([
+        for (var index = 0; index < 300; index++)
+          _square(name: 'Volume $index'),
+      ]);
+      expect(store.entries, hasLength(300));
+
+      await store.upsert(_square(name: 'One more'));
+      expect(store.entries, hasLength(301));
+
+      // Replacing the library (the editor's save path) keeps every entry, so a
+      // full server dataset round-trips through storage intact.
+      await store.replaceAll(store.entries);
+      expect(store.entries, hasLength(301));
+
+      // Leave the singleton empty for the widget tests that follow.
+      await store.replaceAll(const []);
     });
   });
 

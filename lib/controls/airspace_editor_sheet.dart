@@ -693,16 +693,21 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
         _notify(l10n.airspaceServerEmpty);
         return;
       }
+      // No size cap: a full national dataset is welcome. Volumes are bucketed
+      // by class + name first so the geometry comparison only runs against the
+      // handful of candidates that can possibly match.
+      final known = <String, List<AirspaceEntry>>{};
+      void remember(AirspaceEntry entry) =>
+          known.putIfAbsent(_volumeKey(entry), () => []).add(entry);
+      _entries.forEach(remember);
       final applied = <AirspaceEntry>[];
       for (final entry in remote.entries) {
-        if (_entries.length + applied.length >=
-            AirspaceEditorStore.maxEntries) {
-          break;
+        final candidates = known[_volumeKey(entry)];
+        if (candidates != null &&
+            candidates.any((saved) => sameAirspaceVolume(saved, entry))) {
+          continue;
         }
-        final duplicate = _entries.any(
-          (saved) => sameAirspaceVolume(saved, entry),
-        );
-        if (duplicate) continue;
+        remember(entry);
         applied.add(entry);
       }
       if (applied.isEmpty) {
@@ -726,6 +731,11 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
       if (mounted) setState(() => _applyingFromServer = false);
     }
   }
+
+  /// Cheap bucket key for [sameAirspaceVolume]: only entries sharing a class
+  /// and name can describe the same volume.
+  static String _volumeKey(AirspaceEntry entry) =>
+      '${entry.airspaceClass.code}|${entry.name.trim().toLowerCase()}';
 
   // ── Build ─────────────────────────────────────────────────────────────────
 

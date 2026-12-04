@@ -560,14 +560,15 @@ class AirspaceEntry {
 ///
 /// Storage is deliberately local-only: volumes created here are the pilot's
 /// own annotations and are never published automatically. The editor exposes
-/// OpenAir/GeoJSON export for sharing instead.
+/// OpenAir/GeoJSON export for sharing instead. The library has no entry cap, so
+/// a whole national OpenAir dataset can be applied from ParaBeacon Server; how
+/// many volumes the map *draws* is a separate, per-map setting.
 class AirspaceEditorStore extends ChangeNotifier {
   AirspaceEditorStore._();
 
   static final AirspaceEditorStore instance = AirspaceEditorStore._();
 
   static const String _key = 'pb.airspaceEditor.v1';
-  static const int maxEntries = 200;
 
   final List<AirspaceEntry> _entries = [];
   bool _loaded = false;
@@ -598,14 +599,11 @@ class AirspaceEditorStore extends ChangeNotifier {
         if (decoded is Map) {
           final records = decoded['entries'];
           if (records is List) {
+            final seen = <String>{};
             for (final record in records) {
               final entry = AirspaceEntry.tryParse(record);
-              if (entry == null ||
-                  _entries.any((saved) => saved.id == entry.id)) {
-                continue;
-              }
+              if (entry == null || !seen.add(entry.id)) continue;
               _entries.add(entry);
-              if (_entries.length >= maxEntries) break;
             }
           }
         }
@@ -620,28 +618,25 @@ class AirspaceEditorStore extends ChangeNotifier {
   }
 
   /// Inserts or replaces [entry].
-  Future<bool> upsert(AirspaceEntry entry) async {
+  Future<void> upsert(AirspaceEntry entry) async {
     await load();
     final index = _entries.indexWhere((saved) => saved.id == entry.id);
     if (index < 0) {
-      if (_entries.length >= maxEntries) return false;
       _entries.insert(0, entry);
     } else {
       _entries[index] = entry;
     }
     notifyListeners();
     await _persist();
-    return true;
   }
 
   /// Replaces the whole library, keeping only valid, uniquely identified
-  /// entries up to [maxEntries].
+  /// entries.
   Future<void> replaceAll(List<AirspaceEntry> entries) async {
     await load();
     final seen = <String>{};
     final next = <AirspaceEntry>[];
     for (final entry in entries) {
-      if (next.length >= maxEntries) break;
       if (!seen.add(entry.id)) continue;
       next.add(entry);
     }

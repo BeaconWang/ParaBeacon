@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import '../audio/vario_audio_service.dart';
 import '../audio/vario_sound_settings.dart';
+import '../data/airspace_editor_store.dart';
 import '../data/airspace_store.dart';
 import '../data/competition/competition_task.dart';
 import '../data/competition/competition_task_server_service.dart';
@@ -35,8 +37,10 @@ import '../data/wind_estimator.dart';
 import '../data/xcontest_live_tracking_service.dart';
 import '../live/peer_location_interpolator.dart';
 import '../l10n/app_localizations.dart';
+import 'airspace_overlay.dart';
 import 'decimal_places.dart';
 import 'live_pilot_map_marker.dart';
+import 'thermal_assist.dart';
 
 // Keep the geographic point aligned to the ball center, with its label below.
 const double _savedPointBallDiameter = 15;
@@ -306,10 +310,27 @@ class MapControl extends StatefulWidget {
   /// Draw the recorded flight track (coloured by vertical speed).
   final bool showTrack;
 
-  /// Draw the thermal / climb-assistant ring when climbing.
-  final bool showThermal;
+  /// Thermal assistant mode: `off` disables it, `zoom` keeps the strong-lift
+  /// auto-zoom and turn hints, and `bubbles` additionally draws the
+  /// climb-coloured bubble trail over the recorded track.
+  final String thermalAssist;
 
-  /// Draw airspace polygons (only visible when airspace data is loaded).
+  /// Whether detected thermal cores (the current core ring and the previously
+  /// worked cores) are marked on the map.
+  final bool thermalDetect;
+
+  /// True when the assistant runs at all (auto-zoom, hints, chips).
+  bool get thermalAssistEnabled => thermalAssist != 'off';
+
+  /// True when the bubble trail is part of the assistant.
+  bool get thermalBubblesEnabled => thermalAssist == 'bubbles';
+
+  /// Play a chime when the assistant detects a strong climb.
+  final bool thermalActionSound;
+
+  /// Draw airspace volumes: the OpenAir file *and* the pilot's own
+  /// airspace-editor library. Toggled by the control's "Show airspace" setting;
+  /// when false no airspace layer is built at all.
   final bool showAirspace;
 
   /// Maximum number of airspaces to plot, chosen as the *nearest N* to the
@@ -424,7 +445,9 @@ class MapControl extends StatefulWidget {
     this.follow = true,
     String? tileSource,
     this.showTrack = true,
-    this.showThermal = true,
+    this.thermalAssist = 'bubbles',
+    this.thermalDetect = true,
+    this.thermalActionSound = false,
     this.showAirspace = true,
     this.airspaceCount = 20,
     this.trackUp = false,
@@ -553,6 +576,26 @@ class _MapControlState extends State<MapControl> {
   WindEstimate? _wind;
   FlightData? _lastProcessedData;
 
+  // Thermal assistant.
+  /// Whether the climb currently counts as strong lift. Latched with the
+  /// hysteresis in [thermal_assist.dart] so the zoom does not hunt.
+  bool _thermalStrongLift = false;
+
+  /// Zoom ramp: 0 means the zoom the pilot had, 1 means fully zoomed in.
+  double _thermalZoomProgress = 0.0;
+
+  /// Zoom captured when the assistant took over, restored when the lift fades.
+  double? _thermalZoomBase;
+
+  /// Drives [_thermalZoomProgress]; only alive while a ramp is in flight.
+  Timer? _thermalZoomTimer;
+
+  /// Turn hint shown while circling a known core, if any.
+  ThermalTurnHint? _thermalHint;
+
+  /// Rate-limits the action chime so a wobbling vario cannot machine-gun it.
+  DateTime _lastThermalChime = DateTime.fromMillisecondsSinceEpoch(0);
+
   /// Latest airspace proximity list (drives boundary colouring).
   List<AirspaceProximity> _airspaceProximity = const [];
   StreamSubscription<List<AirspaceProximity>>? _airspaceSub;
@@ -583,6 +626,11 @@ class _MapControlState extends State<MapControl> {
     LandingPointStore.instance.addListener(_onExternalChange);
     TakeoffReference.instance.addListener(_onExternalChange);
     CompetitionTaskStore.instance.addListener(_onExternalChange);
+    // Airspaces come from two sources: the OpenAir file loaded at startup and
+    // the pilot's own library from the airspace editor. Repaint when either
+    // changes so newly drawn or enabled volumes appear without user action.
+    AirspaceStore.instance.addListener(_onExternalChange);
+    AirspaceEditorStore.instance.addListener(_onExternalChange);
     unawaited(CompetitionTaskStore.instance.load());
     CompetitionTaskServerService.currentTaskOwnerId.addListener(
       _onCurrentTaskOwnerChanged,
@@ -627,6 +675,7 @@ class _MapControlState extends State<MapControl> {
         lon: wgs.longitude,
         climbMps: data.verticalSpeed,
       );
+      _updateThermalAssistant(wgs, data);
       AirspaceStore.instance.updatePosition(
         wgs.latitude,
         wgs.longitude,
@@ -652,6 +701,119 @@ class _MapControlState extends State<MapControl> {
             confident: true,
           )
         : null;
+  }
+
+  /// Feeds one GPS sample into the assistant: latches strong lift and derives
+  /// the turn hint. The path itself is drawn as the bubble trail on the track
+  /// layer, not here.
+  void _updateThermalAssistant(LatLng position, FlightData data) {
+    if (!widget.thermalAssistEnabled) {
+      if (_thermalStrongLift) {
+        _thermalStrongLift = false;
+        _startThermalZoomRamp();
+      }
+      _thermalHint = null;
+      return;
+    }
+
+    final climb = data.verticalSpeed;
+    final strong = _thermalStrongLift
+        ? climb >= kThermalStrongLiftReleaseMps
+        : climb >= kThermalStrongLiftMps;
+    if (strong != _thermalStrongLift) {
+      _thermalStrongLift = strong;
+      _startThermalZoomRamp();
+    }
+
+    _updateThermalHint(position, data);
+  }
+
+  /// Chooses between "tighten the turn" (core ahead of the nose) and "flatten
+  /// the turn" (core inside the circle), and chimes when the pilot enters a
+  /// strong core if the action sound is switched on.
+  void _updateThermalHint(LatLng position, FlightData data) {
+    final core = _thermal;
+    if (core == null || data.verticalSpeed < 0.5) {
+      _thermalHint = null;
+      return;
+    }
+    final bearing = _bearingBetween(
+      position,
+      LatLng(core.centerLat, core.centerLon),
+    );
+    final delta = _angleDifference(data.heading, bearing);
+    final hint = delta.abs() <= 55
+        ? ThermalTurnHint.tighten
+        : ThermalTurnHint.flatten;
+    if (hint == _thermalHint) return;
+    _thermalHint = hint;
+    if (widget.thermalActionSound && _thermalStrongLift) _playThermalChime();
+  }
+
+  void _playThermalChime() {
+    final now = DateTime.now();
+    if (now.difference(_lastThermalChime) < const Duration(seconds: 4)) return;
+    _lastThermalChime = now;
+    unawaited(VarioAudioService.instance.playChime());
+  }
+
+  /// Starts (or keeps) the zoom ramp running. The ramp also runs on the way
+  /// back out, so the zoom returns to the pilot's own level.
+  void _startThermalZoomRamp() {
+    if (!_ready || !_follow) return;
+    _thermalZoomTimer ??= Timer.periodic(
+      const Duration(milliseconds: 90),
+      (_) => _tickThermalZoom(),
+    );
+  }
+
+  void _tickThermalZoom() {
+    if (!mounted || !_ready || !_follow) {
+      _stopThermalZoom();
+      return;
+    }
+    final target = _thermalStrongLift ? 1.0 : 0.0;
+    // Remember the zoom the pilot was using before the assistant took over.
+    _thermalZoomBase ??= _map.camera.zoom;
+    final base = _thermalZoomBase!;
+    _thermalZoomProgress += (target - _thermalZoomProgress) * 0.2;
+    if ((target - _thermalZoomProgress).abs() < 0.01) {
+      _thermalZoomProgress = target;
+    }
+    final maxZoom = MapTileSources.byId(widget.tileSource).maxZoom;
+    final zoom = (base + kThermalZoomLevels * _thermalZoomProgress).clamp(
+      2.0,
+      maxZoom,
+    );
+    _map.move(_map.camera.center, zoom.toDouble());
+    if (_thermalZoomProgress == target) {
+      if (target == 0) _thermalZoomBase = null;
+      _stopThermalZoom();
+    }
+  }
+
+  void _stopThermalZoom() {
+    _thermalZoomTimer?.cancel();
+    _thermalZoomTimer = null;
+  }
+
+  /// Initial great-circle bearing from [from] to [to], in degrees.
+  double _bearingBetween(LatLng from, LatLng to) {
+    final lat1 = from.latitude * math.pi / 180;
+    final lat2 = to.latitude * math.pi / 180;
+    final dLon = (to.longitude - from.longitude) * math.pi / 180;
+    final y = math.sin(dLon) * math.cos(lat2);
+    final x =
+        math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLon);
+    return (math.atan2(y, x) * 180 / math.pi + 360) % 360;
+  }
+
+  /// Signed difference between two bearings, in [-180, 180].
+  double _angleDifference(double a, double b) {
+    var delta = (a - b + 540) % 360 - 180;
+    if (delta < -180) delta += 360;
+    return delta;
   }
 
   String? get _pilotTaskOwnerId => widget.filterByCurrentTask
@@ -715,6 +877,9 @@ class _MapControlState extends State<MapControl> {
     }
     if (oldWidget.follow != widget.follow) {
       _follow = widget.follow;
+      // Follow can be restored from outside the map (layout switch); resume a
+      // thermal zoom ramp that was paused while the pilot was panning.
+      if (_follow && _thermalZoomBase != null) _startThermalZoomRamp();
     }
     if (oldWidget.initialZoom != widget.initialZoom) {
       final requestedZoom = widget.initialZoom;
@@ -753,10 +918,20 @@ class _MapControlState extends State<MapControl> {
         if (p != null) _maybeFollow(p);
       }
     }
+    // Turning the assistant off must clear its overlay and give the pilot
+    // their zoom back instead of leaving the map zoomed in.
+    if (oldWidget.thermalAssistEnabled && !widget.thermalAssistEnabled) {
+      _thermalHint = null;
+      if (_thermalStrongLift) {
+        _thermalStrongLift = false;
+        _startThermalZoomRamp();
+      }
+    }
   }
 
   @override
   void dispose() {
+    _stopThermalZoom();
     _tileRetryTimer?.cancel();
     _serverPilotRefreshTimer?.cancel();
     _serverPilotDebounceTimer?.cancel();
@@ -768,6 +943,8 @@ class _MapControlState extends State<MapControl> {
     _serverPilotRequestId++;
     _tileResetCtrl.close();
     _airspaceSub?.cancel();
+    AirspaceStore.instance.removeListener(_onExternalChange);
+    AirspaceEditorStore.instance.removeListener(_onExternalChange);
     OfflineTilesService.instance.revision.removeListener(_onExternalChange);
     FlightRecorder.instance.removeListener(_onExternalChange);
     LandingPointStore.instance.removeListener(_onExternalChange);
@@ -1475,8 +1652,8 @@ class _MapControlState extends State<MapControl> {
                   ),
 
                 // Airspace polygons (below track/markers so labels stay legible).
-                if (widget.showAirspace)
-                  PolygonLayer(polygons: _buildAirspacePolygons()),
+                // Covers both the OpenAir file and the pilot's editor library.
+                ..._buildAirspaceLayers(),
 
                 // Competition task: show its cylinders and turnpoint markers,
                 // plus a single live-optimized route from the current position
@@ -1504,15 +1681,18 @@ class _MapControlState extends State<MapControl> {
                 if (connectionLines.isNotEmpty)
                   PolylineLayer(polylines: connectionLines),
 
-                // Recorded flight track coloured by vertical speed.
+                // Recorded flight path, drawn exactly like the prototype:
+                // a cased vario-coloured line with the bubble trail on top.
                 if (widget.showTrack)
                   PolylineLayer(polylines: _buildTrackPolylines()),
+                if (widget.showTrack && widget.thermalBubblesEnabled)
+                  CircleLayer(circles: _buildTrackBubbles()),
                 if (otherPilotTrails.isNotEmpty)
                   PolylineLayer(polylines: otherPilotTrails),
 
                 // XCTrack-style Thermal Assistant: estimated position ring +
                 // climb-coloured core dots (current + N latest thermals).
-                if (widget.showThermal)
+                if (widget.thermalDetect)
                   CircleLayer(circles: _buildThermalCircles()),
 
                 // Other public pilots (drawn under our own position marker).
@@ -1595,6 +1775,51 @@ class _MapControlState extends State<MapControl> {
                 color: theme.colorScheme.onSurfaceVariant,
                 background: theme.colorScheme.surface.withAlpha(180),
                 speedPrecision: windSpeedPrecision,
+              ),
+            ),
+
+          // Thermal assistant: what the assistant is doing right now - the
+          // strong-lift latch, the zoom multiplier and the turn hint. Top
+          // centre, so it never collides with the status or zoom chips.
+          if (widget.thermalAssistEnabled &&
+              (_thermalStrongLift ||
+                  _thermalZoomProgress > 0.01 ||
+                  _thermalHint != null))
+            Positioned(
+              top: 8,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_thermalStrongLift)
+                      _thermalChip(
+                        theme,
+                        l10n.mapThermalStrongLift,
+                        accent: const Color(0xFFE53935),
+                      ),
+                    if (_thermalZoomProgress > 0.01) ...[
+                      if (_thermalStrongLift) const SizedBox(height: 4),
+                      _thermalChip(
+                        theme,
+                        l10n.mapThermalZoom(
+                          (1 + kThermalZoomLevels * _thermalZoomProgress)
+                              .toStringAsFixed(2),
+                        ),
+                      ),
+                    ],
+                    if (_thermalHint != null) ...[
+                      const SizedBox(height: 4),
+                      _thermalChip(
+                        theme,
+                        _thermalHint == ThermalTurnHint.tighten
+                            ? l10n.mapThermalTighten
+                            : l10n.mapThermalFlatten,
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
 
@@ -1706,6 +1931,8 @@ class _MapControlState extends State<MapControl> {
                             _map.camera.zoom,
                           );
                         }
+                        // Resume a zoom ramp that was paused by the manual pan.
+                        if (_thermalZoomBase != null) _startThermalZoomRamp();
                       },
                     ),
                     const SizedBox(height: 8),
@@ -1793,30 +2020,36 @@ class _MapControlState extends State<MapControl> {
 
   // ── Overlay builders ───────────────────────────────────────────────────────
 
-  /// Builds the recorded-flight-track polylines, coloured by vertical speed
-  /// with a continuous gradient (feature 20).
+  /// The recorded track samples inside the "tracklog length" window.
   ///
-  /// Each track segment (pair of consecutive points) becomes its own short
-  /// [Polyline] tinted by that segment's vario, so the colour varies smoothly
-  /// along the track rather than in a few discrete bands. Adjacent segments of
-  /// identical colour are merged to keep the layer element count low.
-  List<Polyline> _buildTrackPolylines() {
+  /// `tracklogMinutes == 0` keeps the whole flight; otherwise only the most
+  /// recent N minutes are returned (one sample of lead-in kept so the path
+  /// still reaches the window edge).
+  List<dynamic> _trackSamples() {
     final track = FlightRecorder.instance.currentTrack;
     final all = track?.samples ?? const [];
-    if (all.length < 2) return const [];
+    if (all.isEmpty || widget.tracklogMinutes <= 0) return all;
+    final cutoff = DateTime.now().subtract(
+      Duration(seconds: (widget.tracklogMinutes * 60).round()),
+    );
+    final start = all.indexWhere((s) => s.time.isAfter(cutoff));
+    if (start <= 0) return all;
+    return all.sublist(math.max(0, start - 1));
+  }
 
-    // Tracklog length: keep only the most recent N minutes when configured
-    // (0 == draw the whole track). Mirrors XCTrack's "Tracklog length".
-    final List<dynamic> samples;
-    if (widget.tracklogMinutes > 0) {
-      final cutoff = DateTime.now().subtract(
-        Duration(seconds: (widget.tracklogMinutes * 60).round()),
-      );
-      final start = all.indexWhere((s) => s.time.isAfter(cutoff));
-      samples = start <= 0 ? all : all.sublist(math.max(0, start - 1));
-    } else {
-      samples = all;
-    }
+  /// Builds the recorded flight path line exactly like the prototype: a dark
+  /// casing stroke under a vario-coloured stroke, per segment, with round caps.
+  ///
+  /// Widths follow the prototype's two states: 5.2 px casing over a 3.2 px line
+  /// while the thermal assistant is on, 4.2/2.6 when it is off. Both scale with
+  /// the "thickness of lines" setting. Adjacent segments of the same colour are
+  /// merged into runs to keep the layer element count low.
+  ///
+  /// Like the bubbles, the line fades with age: a segment recorded now is fully
+  /// opaque and it reaches [kBubbleFloorOpacity] after [kBubbleFadeSpan], so
+  /// the recent minute of flight stands out and older track recedes.
+  List<Polyline> _buildTrackPolylines() {
+    final samples = _trackSamples();
     if (samples.length < 2) return const [];
 
     // Lightly decimate very long tracks to keep rendering smooth.
@@ -1839,34 +2072,134 @@ class _MapControlState extends State<MapControl> {
 
     double vario(int i) => (pts[i].data.verticalSpeed as double);
 
-    final strokeWidth = 3.0 * widget.lineThickness;
-    final out = <Polyline>[];
-    int runStart = 0;
-    // A segment's colour is derived from the vario at its *end* point using
-    // the same palette as the Vario bar.
-    Color runColor = varioColorFor(vario(1));
+    final assistantOn = widget.thermalAssistEnabled;
+    final strokeWidth = (assistantOn ? 3.2 : 2.6) * widget.lineThickness;
+    final casingWidth = (assistantOn ? 5.2 : 4.2) * widget.lineThickness;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Casing tint: a slightly translucent dark rim that also fades with age.
+    final casingBase = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
+    final casingAlpha = dark ? 0.85 : 0.72;
+
+    final now = DateTime.now();
+    double opacityAt(int i) {
+      final sample = pts[i];
+      final age = now.difference(sample.time).inMilliseconds / 1000.0;
+      return thermalBubbleOpacity(age);
+    }
+
+    // Quantise the fade into a dozen buckets so a long track does not turn
+    // into one polyline per sample; runs still split on every colour change.
+    const fadeSteps = 12;
+    int fadeStepAt(int i) => ((1.0 - opacityAt(i)) * fadeSteps).round();
+
+    final casing = <Polyline>[];
+    final lines = <Polyline>[];
+
+    var runStart = 1;
+    var runColor = thermalPathColorFor(vario(1));
+    var runStep = fadeStepAt(1);
+    var runOpacity = opacityAt(1);
 
     void flush(int endExclusive) {
       if (endExclusive - runStart < 2) return;
-      out.add(
+      final points = [for (var i = runStart; i < endExclusive; i++) at(i)];
+      casing.add(
         Polyline(
-          points: [for (int i = runStart; i < endExclusive; i++) at(i)],
+          points: points,
+          strokeWidth: casingWidth,
+          color: casingBase.withValues(alpha: casingAlpha * runOpacity),
+          strokeCap: StrokeCap.round,
+          strokeJoin: StrokeJoin.round,
+        ),
+      );
+      lines.add(
+        Polyline(
+          points: points,
           strokeWidth: strokeWidth,
-          color: runColor,
+          color: runColor.withValues(alpha: runOpacity),
+          strokeCap: StrokeCap.round,
+          strokeJoin: StrokeJoin.round,
         ),
       );
     }
 
-    for (int i = 2; i < pts.length; i++) {
-      final c = varioColorFor(vario(i));
-      if (c != runColor) {
+    for (var i = 2; i < pts.length; i++) {
+      final color = thermalPathColorFor(vario(i));
+      final step = fadeStepAt(i);
+      if (color != runColor || step != runStep) {
         flush(i);
         runStart = i - 1; // share the endpoint for visual continuity
-        runColor = c;
+        runColor = color;
+        runStep = step;
+        runOpacity = opacityAt(runStart);
       }
     }
     flush(pts.length);
-    return out;
+    // All casings first so every rim sits under every coloured stroke.
+    return [...casing, ...lines];
+  }
+
+  /// Builds the bubble trail along the recorded path, with the prototype's
+  /// geometry and colours.
+  ///
+  /// Every sampled position becomes a circle sized by its climb rate (2.6-8.2
+  /// px) and tinted with the prototype's see-you ramp. The trail keeps growing
+  /// for as long as the flight is recorded: bubbles never drift with the wind -
+  /// they stay exactly on the path - and only fade with age down to
+  /// [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one minute).
+  ///
+  /// Each bubble is a dark rim disc with the coloured disc drawn on top, rather
+  /// than a `borderStrokeWidth`: flutter_map paints a faded circle's border
+  /// *under* its fill, which hides the inner half of the stroke, so a stroked
+  /// border nearly vanishes on the translucent trail.
+  List<CircleMarker> _buildTrackBubbles() {
+    final samples = _trackSamples();
+    if (samples.isEmpty) return const [];
+
+    // Bound the circle count on long flights by thinning the trail rather than
+    // truncating it, so the path still reaches back to take-off.
+    const maxBubbles = 2000;
+    final stride = (samples.length / maxBubbles).ceil().clamp(1, 1000);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rim = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
+    // How much of the rim stays visible around the coloured disc.
+    const rimWidth = 0.75;
+    final now = DateTime.now();
+    final rims = <CircleMarker>[];
+    final bubbles = <CircleMarker>[];
+    for (var i = 0; i < samples.length; i += stride) {
+      final sample = samples[i];
+      final data = sample.data;
+      if (data.hasFix != true) continue;
+      final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
+      final opacity = thermalBubbleOpacity(ageSeconds);
+      final vario = data.verticalSpeed as double;
+      final point = _shift(
+        LatLng(data.latitude, data.longitude),
+        widget.tileSource,
+      );
+      // Pixels, not metres: the bubbles keep the prototype's on-screen size
+      // (2.6 px of sink up to 8.2 px of strong lift) at any zoom.
+      final radius = thermalBubbleRadiusPx(vario);
+      rims.add(
+        CircleMarker(
+          point: point,
+          radius: radius + rimWidth,
+          color: rim.withValues(alpha: opacity),
+        ),
+      );
+      bubbles.add(
+        CircleMarker(
+          point: point,
+          radius: radius,
+          color: thermalPathColorFor(vario).withValues(alpha: opacity),
+        ),
+      );
+    }
+    // Rims are listed first. flutter_map groups circles by colour and draws
+    // those groups in first-seen order, so every rim is painted before any
+    // coloured disc and none of them is buried under its own bubble.
+    return [...rims, ...bubbles];
   }
 
   /// Builds a bearing (course) line extending ahead of the aircraft along its
@@ -1940,26 +2273,8 @@ class _MapControlState extends State<MapControl> {
   /// lift) → yellow (~1–2 m/s) → red (strong lift). [fade] ∈ [0,1] drives the
   /// alpha exactly as XCTrack fades aged markers (0 = newest/opaque,
   /// 1 = oldest → alpha 55).
-  Color _xcThermalColor(double climbMps, double fade) {
-    final f = fade.clamp(0.0, 1.0);
-    final alpha = (255 - f * 200).clamp(0.0, 255.0).round();
-    if (climbMps < 0) {
-      // Sink → grey.
-      return Color.fromARGB(alpha, 128, 128, 128);
-    } else if (climbMps < 1.0) {
-      // Grey → green.
-      final x = (climbMps * 128).round().clamp(0, 128);
-      return Color.fromARGB(alpha, 128 - x, 128 + x, 128 - x);
-    } else if (climbMps < 2.0) {
-      // Green → yellow.
-      final r = ((climbMps - 1.0) * 255).round().clamp(0, 255);
-      return Color.fromARGB(alpha, r, 255, 0);
-    } else {
-      // Yellow → red.
-      final g = (255 - (climbMps - 2.0) * 255 / 3).clamp(0.0, 255.0).round();
-      return Color.fromARGB(alpha, 255, g, 0);
-    }
-  }
+  Color _xcThermalColor(double climbMps, double fade) =>
+      thermalColorFor(climbMps, fade);
 
   /// XCTrack's thermal-core marker (`theme.a.Z`): three stacked, screen-sized
   /// circles — a black r=8 outline, a white r=6 halo, and a centre dot r=4
@@ -2213,14 +2528,30 @@ class _MapControlState extends State<MapControl> {
     ];
   }
 
+  /// Airspace overlays: OpenAir polygons plus the pilot's editor library
+  /// (polygons and circles). Hidden entirely when the control's
+  /// "Show airspace" toggle is off.
+  List<Widget> _buildAirspaceLayers() {
+    if (!widget.showAirspace) return const [];
+    final circles = buildEditorAirspaceCircles(
+      entries: AirspaceEditorStore.instance.entries,
+      shift: (point) => _shift(point, widget.tileSource),
+    );
+    return [
+      PolygonLayer(polygons: _buildAirspacePolygons()),
+      if (circles.isNotEmpty) CircleLayer(circles: circles),
+    ];
+  }
+
   /// Builds altitude-aware airspace polygons (feature 19).
   ///
   /// Plots the *nearest N* airspaces (N == [MapControl.airspaceCount]) rather
   /// than an arbitrary file slice, so the volumes the pilot is approaching are
-  /// always drawn even when the dataset is large.
+  /// always drawn even when the dataset is large. Volumes from the airspace
+  /// editor are always included (they are few and deliberately placed) so a
+  /// freshly drawn airspace shows up on the map by default.
   List<Polygon> _buildAirspacePolygons() {
     final airspaces = AirspaceStore.instance.nearest(widget.airspaceCount);
-    if (airspaces.isEmpty) return const [];
     final out = <Polygon>[];
     for (final a in airspaces) {
       if (a.polygon.length < 3) continue;
@@ -2236,6 +2567,12 @@ class _MapControlState extends State<MapControl> {
         ),
       );
     }
+    out.addAll(
+      buildEditorAirspacePolygons(
+        entries: AirspaceEditorStore.instance.entries,
+        shift: (point) => _shift(point, widget.tileSource),
+      ),
+    );
     return out;
   }
 
@@ -2294,6 +2631,29 @@ class _MapControlState extends State<MapControl> {
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Thermal-assistant chip. [accent] gives it a solid background (used for
+  /// the strong-lift badge), otherwise it follows the glass chip styling.
+  Widget _thermalChip(ThemeData theme, String label, {Color? accent}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: (accent ?? theme.colorScheme.surface).withAlpha(
+          accent == null ? 190 : 225,
+        ),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: accent == null
+              ? theme.colorScheme.onSurfaceVariant
+              : Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

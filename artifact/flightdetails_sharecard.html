@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+  <!-- 尽早同步 Light/Dark 主题与中英文语言偏好，避免初始加载闪烁 -->
+  <script>
+    (function () {
+      try {
+        const savedTheme = localStorage.getItem('parabeacon_share_card_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = savedTheme ? savedTheme === 'dark' : prefersDark;
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+
+        const savedLang = localStorage.getItem('parabeacon_share_card_lang');
+        const lang = savedLang === 'en' ? 'en' : 'zh';
+        document.documentElement.setAttribute('data-lang', lang);
+        document.documentElement.setAttribute('lang', lang === 'en' ? 'en' : 'zh-CN');
+      } catch (e) {
+        // 忽略存储访问异常
+      }
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            parchment: {
+              50: '#FDFBF7',
+              100: '#FAF5EC',
+              200: '#F2E7D5',
+              300: '#E3D3B8',
+            },
+            ember: {
+              500: '#D96432',
+              600: '#BD4F21',
+              700: '#9A3D17',
+              800: '#782D0E',
+            },
+            brass: {
+              100: '#FEF3C7',
+              200: '#FDE68A',
+              700: '#B45309',
+              800: '#92400E',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F4EDE0;
+      color: #241C15;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    html.dark body {
+      background-color: #0B0F17;
+      color: #E6EDF3;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .share-card-stage {
+      transform-origin: top center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    /* 卫星地形纹理与网格叠加 */
+    .terrain-backdrop {
+      background:
+        radial-gradient(ellipse at 24% 26%, rgba(88, 128, 72, 0.72), transparent 52%),
+        radial-gradient(ellipse at 74% 34%, rgba(44, 82, 54, 0.78), transparent 56%),
+        radial-gradient(ellipse at 56% 78%, rgba(118, 92, 54, 0.65), transparent 58%),
+        radial-gradient(ellipse at 15% 82%, rgba(36, 62, 46, 0.72), transparent 48%),
+        linear-gradient(155deg, #16241B 0%, #223527 46%, #131E18 100%);
+    }
+    .terrain-grid {
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-ember-600/20 selection:text-ember-800 dark:selection:bg-amber-500/25 dark:selection:text-amber-200">
+
+  <!-- 顶部设计工作台顶栏 -->
+  <header class="sticky top-0 z-40 bg-parchment-50/95 dark:bg-[#131923]/95 backdrop-blur-md border-b border-parchment-300 dark:border-slate-800 transition-colors">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-ember-700 dark:bg-amber-600 text-parchment-50 flex items-center justify-center shadow-sm shrink-0">
+          <!-- 飞行轨迹分享图标 -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l6-6 4 4 8-8" />
+            <path d="M17 7h4v4" />
+            <circle cx="3" cy="17" r="2" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="ui-page-title" class="text-base sm:text-lg font-extrabold tracking-tight text-stone-900 dark:text-slate-100">
+              ParaBeacon 海报级社交分享卡片设计
+            </h1>
+            <span id="ui-flight-chip" class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-brass-100 dark:bg-amber-500/15 text-brass-800 dark:text-amber-300 border border-brass-200 dark:border-amber-500/30">
+              2026-11-15 · 尖峰山
+            </span>
+            <span id="ui-pilot-chip" class="px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-parchment-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300">
+              Pilot: Beacon · BGD Base 2 (单人伞)
+            </span>
+          </div>
+          <p id="ui-page-subtitle" class="text-xs text-stone-600 dark:text-slate-400 mt-0.5">
+            告别原分享卡信息堆砌与 <code class="font-mono">closing 728...</code> 截断 · 支持全页中英双语、卫星地图交互、航线明细模式、预览缩放与 Light/Dark 主题切换
+          </p>
+        </div>
+      </div>
+
+      <!-- 右侧交互控制组 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 场景预设切换 -->
+        <div class="inline-flex items-center rounded-xl bg-parchment-200/90 dark:bg-slate-800/90 p-1 border border-parchment-300 dark:border-slate-700 text-xs font-semibold" role="group" aria-label="分享卡片场景预设">
+          <button type="button" id="preset-btn-highlights" onclick="setScenePreset('highlights')" class="px-3 py-1.5 rounded-lg bg-ember-700 dark:bg-amber-600 text-parchment-50 shadow-xs transition">
+            社交精选版
+          </button>
+          <button type="button" id="preset-btn-full" onclick="setScenePreset('full')" class="px-3 py-1.5 rounded-lg text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition">
+            完整飞行摘要
+          </button>
+        </div>
+
+        <!-- 航线明细模式切换 -->
+        <button
+          type="button"
+          id="legs-mode-btn"
+          onclick="toggleLegsDetailMode()"
+          class="px-3 py-2 rounded-xl text-xs font-mono font-semibold bg-parchment-50 dark:bg-slate-800 text-ember-700 dark:text-amber-300 border border-parchment-300 dark:border-slate-700 hover:border-ember-600 dark:hover:border-amber-400 transition"
+        >
+          航段: 紧凑摘要
+        </button>
+
+        <!-- 预览缩放切换 -->
+        <div class="inline-flex items-center rounded-xl bg-parchment-200/90 dark:bg-slate-800/90 p-1 border border-parchment-300 dark:border-slate-700 text-xs font-mono font-semibold" role="group" aria-label="预览缩放">
+          <button type="button" id="zoom-btn-85" onclick="setPreviewZoom(0.85)" class="px-2.5 py-1.5 rounded-lg text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition">85%</button>
+          <button type="button" id="zoom-btn-100" onclick="setPreviewZoom(1.0)" class="px-2.5 py-1.5 rounded-lg bg-parchment-50 dark:bg-slate-900 text-ember-700 dark:text-amber-400 shadow-2xs transition">100%</button>
+          <button type="button" id="zoom-btn-108" onclick="setPreviewZoom(1.08)" class="px-2.5 py-1.5 rounded-lg text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition">108%</button>
+        </div>
+
+        <!-- 导出预览提示按钮 -->
+        <button
+          type="button"
+          id="export-preview-btn"
+          onclick="triggerExportPreview()"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-ember-700 dark:bg-amber-600 hover:bg-ember-800 dark:hover:bg-amber-500 text-parchment-50 shadow-xs transition"
+        >
+          导出海报预览
+        </button>
+
+        <!-- 全页中英文切换按钮 -->
+        <button
+          type="button"
+          id="lang-toggle-btn"
+          onclick="toggleLanguage()"
+          aria-label="切换中文或英文"
+          class="px-3 py-2 rounded-xl text-xs font-mono font-bold bg-parchment-50 dark:bg-slate-800 text-ember-700 dark:text-amber-300 border border-parchment-300 dark:border-slate-700 hover:border-ember-600 dark:hover:border-amber-400 shadow-xs flex items-center gap-1.5 transition"
+        >
+          <span>🌐</span>
+          <span id="lang-label">中文 / EN</span>
+        </button>
+
+        <!-- Light / Dark 主题切换 -->
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          onclick="toggleThemeMode()"
+          aria-label="切换浅色或深色主题"
+          class="px-3 py-2 rounded-xl text-xs font-mono font-semibold bg-parchment-50 dark:bg-slate-800 text-stone-800 dark:text-amber-300 border border-parchment-300 dark:border-slate-700 hover:border-ember-600 dark:hover:border-amber-400 flex items-center gap-1.5 transition"
+        >
+          <span id="theme-icon" class="text-sm leading-none">🌙</span>
+          <span id="theme-label">Dark Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div id="export-status-banner" class="hidden mb-5 px-4 py-2.5 rounded-xl bg-brass-100 dark:bg-amber-500/15 border border-brass-200 dark:border-amber-500/30 text-xs font-mono text-brass-800 dark:text-amber-300 flex items-center justify-between">
+      <span id="export-status-text"></span>
+      <button type="button" id="close-banner-btn" onclick="hideExportBanner()" class="text-xs underline ml-4">关闭</button>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- ==================== 左侧：海报级 ParaBeacon 分享卡片预览画布 (7列) ==================== -->
+      <div class="lg:col-span-7 flex flex-col items-center overflow-x-auto pb-4">
+        <div id="share-card-zoom-wrapper" class="share-card-stage w-full max-w-[460px]">
+          <article
+            id="parabeacon-share-card"
+            class="w-full rounded-[28px] overflow-hidden bg-parchment-50 dark:bg-[#131923] text-stone-900 dark:text-slate-100 border border-parchment-300 dark:border-slate-700/90 shadow-2xl shadow-stone-900/15 dark:shadow-black/60 transition-colors"
+          >
+            <!-- 1. 品牌与飞行头部 -->
+            <div class="px-6 pt-6 pb-4 bg-gradient-to-b from-parchment-100 to-parchment-50 dark:from-[#1A2230] dark:to-[#131923] border-b border-parchment-200 dark:border-slate-800">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-ember-600 dark:bg-amber-400"></span>
+                  <span class="font-mono text-sm font-extrabold tracking-wide text-ember-700 dark:text-amber-400">
+                    ParaBeacon
+                  </span>
+                </div>
+                <span id="card-pilot-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-parchment-200/90 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-parchment-300 dark:border-slate-700">
+                  Pilot: Beacon · BGD Base 2
+                </span>
+              </div>
+
+              <div class="mt-2.5 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="card-site-name" class="text-2xl sm:text-[26px] font-extrabold tracking-tight text-stone-900 dark:text-white leading-none">
+                  尖峰山
+                </h2>
+                <span class="font-mono text-xs sm:text-sm font-semibold text-stone-600 dark:text-slate-300 tabular-nums">
+                  2026-11-15 · 14:27:47 – 16:38:49
+                </span>
+              </div>
+
+              <!-- 4 项首屏核心 KPI 高亮卡 -->
+              <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
+                <div class="rounded-2xl bg-parchment-100 dark:bg-slate-900/90 border border-parchment-300/90 dark:border-slate-800 px-3 py-2.5">
+                  <span id="kpi-lbl-distance" class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-slate-400 block">Distance</span>
+                  <span class="font-mono text-base font-extrabold text-ember-700 dark:text-amber-400">69.26 km</span>
+                </div>
+                <div class="rounded-2xl bg-parchment-100 dark:bg-slate-900/90 border border-parchment-300/90 dark:border-slate-800 px-3 py-2.5">
+                  <span id="kpi-lbl-duration" class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-slate-400 block">Duration</span>
+                  <span class="font-mono text-base font-extrabold text-stone-900 dark:text-slate-100">2h 11m</span>
+                </div>
+                <div class="rounded-2xl bg-parchment-100 dark:bg-slate-900/90 border border-parchment-300/90 dark:border-slate-800 px-3 py-2.5">
+                  <span id="kpi-lbl-maxalt" class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-slate-400 block">Max Alt</span>
+                  <span class="font-mono text-base font-extrabold text-stone-900 dark:text-slate-100">535 m</span>
+                </div>
+                <div class="rounded-2xl bg-parchment-100 dark:bg-slate-900/90 border border-parchment-300/90 dark:border-slate-800 px-3 py-2.5">
+                  <span id="kpi-lbl-maxspeed" class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-slate-400 block">Max Speed</span>
+                  <span class="font-mono text-base font-extrabold text-stone-900 dark:text-slate-100">50.3 km/h</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. TRACK 卫星地图视觉区 -->
+            <div class="px-5 pt-4">
+              <div class="relative rounded-2xl overflow-hidden terrain-backdrop border border-stone-700/50 dark:border-slate-700 shadow-inner">
+                <!-- 卫星地图顶栏控件 -->
+                <div class="relative z-10 flex flex-wrap items-center justify-between gap-1.5 px-3 pt-2.5 text-[10px] font-mono text-parchment-100">
+                  <div class="flex items-center gap-1.5">
+                    <span id="map-badge-track" class="px-2 py-0.5 rounded bg-black/55 backdrop-blur-xs font-bold tracking-wider text-amber-300">
+                      TRACK · SAT
+                    </span>
+                    <button
+                      type="button"
+                      id="map-btn-terrain"
+                      onclick="toggleSatelliteTerrain()"
+                      class="px-1.5 py-0.5 rounded bg-black/45 hover:bg-black/65 border border-white/15 text-parchment-100 transition"
+                    >
+                      地形细节: 开
+                    </button>
+                    <button
+                      type="button"
+                      id="map-btn-markers"
+                      onclick="toggleMapMarkers()"
+                      class="px-1.5 py-0.5 rounded bg-black/45 hover:bg-black/65 border border-white/15 text-parchment-100 transition"
+                    >
+                      起降点: 开
+                    </button>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-black/45 text-parchment-200/90">
+                    23.5196°N, 114.2603°E
+                  </span>
+                </div>
+
+                <!-- 拟真卫星影像 SVG（山脊阴影、森林林斑、山间道路与溪谷、等高线与航迹） -->
+                <svg id="satellite-track-svg" class="w-full h-48 sm:h-52 block select-none" viewBox="0 0 420 196" fill="none" role="img" aria-label="尖峰山卫星飞行轨迹地图">
+                  <defs>
+                    <!-- 卫星山谷与山脊光照渐变 -->
+                    <linearGradient id="satRidgeGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#6B8E4E" stop-opacity="0.34"/>
+                      <stop offset="50%" stop-color="#2D4C35" stop-opacity="0.22"/>
+                      <stop offset="100%" stop-color="#152119" stop-opacity="0.58"/>
+                    </linearGradient>
+                    <radialGradient id="satSunGlow" cx="28%" cy="22%" r="65%">
+                      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.16"/>
+                      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+
+                  <!-- 底图光照与山脊阴影 -->
+                  <rect x="0" y="0" width="420" height="196" fill="url(#satRidgeGrad)"/>
+                  <rect x="0" y="0" width="420" height="196" fill="url(#satSunGlow)"/>
+
+                  <!-- 卫星地形细节图层（林斑、山脊线、山间道路/溪谷、等高线） -->
+                  <g id="sat-terrain-layer">
+                    <!-- 植被/林斑区块 -->
+                    <ellipse cx="78" cy="64" rx="46" ry="22" transform="rotate(-14 78 64)" fill="#3F6B3E" opacity="0.45"/>
+                    <ellipse cx="142" cy="146" rx="58" ry="20" transform="rotate(8 142 146)" fill="#4D7844" opacity="0.38"/>
+                    <ellipse cx="326" cy="62" rx="52" ry="25" transform="rotate(18 326 62)" fill="#2F5538" opacity="0.52"/>
+                    <ellipse cx="342" cy="148" rx="44" ry="18" transform="rotate(-10 342 148)" fill="#6E5838" opacity="0.42"/>
+
+                    <!-- 山脊阴影与山谷线条 -->
+                    <path d="M0 112 Q 95 72 195 104 T 420 74 L 420 196 L 0 196 Z" fill="#0F1A14" opacity="0.28"/>
+                    <path d="M12 152 Q 115 112 212 138 T 412 102" stroke="#A7F3D0" stroke-opacity="0.14" stroke-width="1.2" stroke-dasharray="4 3"/>
+                    <path d="M18 126 Q 125 84 225 112 T 406 78" stroke="#FDE68A" stroke-opacity="0.13" stroke-width="1.1"/>
+                    <path d="M24 94 Q 130 58 230 84 T 398 52" stroke="#A7F3D0" stroke-opacity="0.11" stroke-width="1"/>
+
+                    <!-- 山间盘山公路/林道与溪谷 -->
+                    <path d="M12 178 C 68 162, 108 172, 152 150 C 186 132, 224 146, 268 124 C 314 102, 362 118, 410 96" stroke="#E2E8F0" stroke-opacity="0.24" stroke-width="1.6" stroke-dasharray="5 3"/>
+                    <path d="M58 14 C 78 56, 106 88, 128 134 C 144 166, 168 182, 188 194" stroke="#38BDF8" stroke-opacity="0.24" stroke-width="1.5"/>
+
+                    <!-- 坐标网格 -->
+                    <g class="terrain-grid">
+                      <rect x="0" y="0" width="420" height="196" fill="url(#satSunGlow)" opacity="0.01"/>
+                      <line x1="84" y1="0" x2="84" y2="196" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                      <line x1="168" y1="0" x2="168" y2="196" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                      <line x1="252" y1="0" x2="252" y2="196" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                      <line x1="336" y1="0" x2="336" y2="196" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                      <line x1="0" y1="49" x2="420" y2="49" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                      <line x1="0" y1="98" x2="420" y2="98" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                      <line x1="0" y1="147" x2="420" y2="147" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+                    </g>
+                  </g>
+
+                  <!-- 飞行航迹线（底层光晕 + 橙色盘旋主航迹 + 终点进场段） -->
+                  <g id="sat-track-layer">
+                    <path
+                      d="M 192 132 C 165 120, 152 142, 178 150 C 212 158, 224 128, 188 118 C 154 110, 146 138, 176 144 C 204 150, 218 122, 195 110 C 228 90, 268 98, 286 72 C 304 48, 272 34, 256 50 C 242 64, 268 80, 254 94 C 240 108, 222 92, 234 68"
+                      stroke="rgba(15, 23, 42, 0.55)" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"
+                    />
+                    <path
+                      d="M 192 132 C 165 120, 152 142, 178 150 C 212 158, 224 128, 188 118 C 154 110, 146 138, 176 144 C 204 150, 218 122, 195 110 C 228 90, 268 98, 286 72 C 304 48, 272 34, 256 50 C 242 64, 268 80, 254 94 C 240 108, 222 92, 234 68"
+                      stroke="#F97316" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"
+                    />
+                    <path
+                      d="M 234 68 C 246 52, 236 36, 222 42"
+                      stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"
+                    />
+                  </g>
+
+                  <!-- 起飞点与降落点标记 -->
+                  <g id="sat-markers-layer">
+                    <circle cx="192" cy="132" r="5.5" fill="#22C55E" stroke="#FFFFFF" stroke-width="2"/>
+                    <rect x="148" y="156" width="112" height="19" rx="6" fill="rgba(15, 23, 42, 0.82)" stroke="rgba(255,255,255,0.22)"/>
+                    <text id="sat-takeoff-text" x="204" y="169" fill="#F8FAFC" font-size="9.5" font-family="JetBrains Mono" font-weight="700" text-anchor="middle">
+                      Takeoff · 409m
+                    </text>
+
+                    <circle cx="222" cy="42" r="5.5" fill="#EF4444" stroke="#FFFFFF" stroke-width="2"/>
+                    <rect x="232" y="28" width="112" height="19" rx="6" fill="rgba(15, 23, 42, 0.82)" stroke="rgba(255,255,255,0.22)"/>
+                    <text id="sat-landing-text" x="288" y="41" fill="#F8FAFC" font-size="9.5" font-family="JetBrains Mono" font-weight="700" text-anchor="middle">
+                      Landing · 100m
+                    </text>
+                  </g>
+
+                  <!-- 卫星地图底部比例尺与来源角标 -->
+                  <g class="pointer-events-none">
+                    <line x1="14" y1="182" x2="66" y2="182" stroke="#F8FAFC" stroke-width="1.8" stroke-opacity="0.85"/>
+                    <line x1="14" y1="178" x2="14" y2="185" stroke="#F8FAFC" stroke-width="1.8" stroke-opacity="0.85"/>
+                    <line x1="66" y1="178" x2="66" y2="185" stroke="#F8FAFC" stroke-width="1.8" stroke-opacity="0.85"/>
+                    <text x="72" y="185" fill="#F8FAFC" fill-opacity="0.85" font-size="9" font-family="JetBrains Mono">~500 m</text>
+
+                    <rect x="334" y="170" width="74" height="16" rx="4" fill="rgba(0,0,0,0.48)"/>
+                    <text x="371" y="181" fill="#E2E8F0" font-size="8.5" font-family="JetBrains Mono" text-anchor="middle">Satellite · DEM</text>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <!-- 3. ALTITUDE PROFILE 高度剖面图 -->
+            <div class="px-5 pt-3.5">
+              <div class="rounded-2xl bg-parchment-100 dark:bg-[#0E141F] border border-parchment-300/90 dark:border-slate-800 p-3.5">
+                <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
+                  <span id="card-alt-profile-title" class="font-bold tracking-wider text-stone-700 dark:text-slate-300">ALTITUDE PROFILE</span>
+                  <span class="font-semibold text-ember-700 dark:text-amber-400 tabular-nums">Max 535 m · Min 99 m</span>
+                </div>
+
+                <svg class="w-full h-24 block" viewBox="0 0 380 92" fill="none" role="img" aria-label="高度剖面图">
+                  <defs>
+                    <linearGradient id="shareAltFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#D96432" stop-opacity="0.34"/>
+                      <stop offset="100%" stop-color="#D96432" stop-opacity="0.03"/>
+                    </linearGradient>
+                  </defs>
+                  <line x1="6" y1="14" x2="374" y2="14" stroke="#D96432" stroke-opacity="0.22" stroke-dasharray="3 3"/>
+                  <line x1="6" y1="76" x2="374" y2="76" stroke="#94A3B8" stroke-opacity="0.25" stroke-dasharray="3 3"/>
+                  <path
+                    d="M 6 32 L 34 24 L 62 35 L 94 18 L 126 38 L 158 14 L 190 29 L 222 22 L 254 42 L 286 30 L 318 58 L 350 76 L 374 75 L 374 84 L 6 84 Z"
+                    fill="url(#shareAltFill)"
+                  />
+                  <path
+                    d="M 6 32 L 34 24 L 62 35 L 94 18 L 126 38 L 158 14 L 190 29 L 222 22 L 254 42 L 286 30 L 318 58 L 350 76 L 374 75"
+                    stroke="#D96432" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"
+                  />
+                  <circle cx="158" cy="14" r="3.5" fill="#D96432"/>
+                  <text x="164" y="17" fill="#B45309" font-size="9" font-family="JetBrains Mono" font-weight="700">535 m</text>
+                  <circle cx="350" cy="76" r="3.5" fill="#0284C7"/>
+                  <text id="alt-min-label" x="314" y="88" fill="#64748B" font-size="9" font-family="JetBrains Mono" font-weight="600">Min 99 m</text>
+                  <text x="6" y="88" fill="#64748B" font-size="9" font-family="JetBrains Mono">14:27:47</text>
+                  <text x="374" y="88" fill="#64748B" font-size="9" font-family="JetBrains Mono" text-anchor="end">16:38:49</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- 4. 航线与闭合指标区（完整展示各段及 closing 728 m，杜绝 '...' 截断） -->
+            <div class="px-5 pt-3.5 space-y-2.5 tabular-nums">
+              <div class="rounded-2xl bg-parchment-100/90 dark:bg-[#182130] border border-parchment-300/90 dark:border-slate-800 p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                  <span id="card-route-section-title" class="text-xs font-mono font-bold uppercase tracking-wider text-ember-700 dark:text-amber-400">
+                    ROUTE METRICS &amp; CLOSING
+                  </span>
+                  <span id="card-maxstart-eff-line" class="text-[11px] font-mono text-stone-600 dark:text-slate-400">
+                    Max from start: <strong class="text-stone-900 dark:text-slate-100">1.28 km</strong> · Eff: <strong class="text-stone-900 dark:text-slate-100">3%</strong>
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="rounded-xl bg-parchment-50 dark:bg-slate-900/80 border border-parchment-200 dark:border-slate-800 px-3 py-2">
+                    <span id="card-lbl-straight" class="text-[11px] text-stone-500 dark:text-slate-400 block">Straight distance</span>
+                    <span class="font-mono text-sm font-bold text-stone-900 dark:text-slate-100">1.76 km</span>
+                  </div>
+                  <div class="rounded-xl bg-parchment-50 dark:bg-slate-900/80 border border-parchment-200 dark:border-slate-800 px-3 py-2">
+                    <span id="card-lbl-3tp" class="text-[11px] text-stone-500 dark:text-slate-400 block">3-turnpoint distance</span>
+                    <span class="font-mono text-sm font-bold text-ember-700 dark:text-amber-400">5.70 km</span>
+                  </div>
+                </div>
+
+                <!-- 3-turnpoint legs 明细 -->
+                <div class="rounded-xl bg-parchment-50 dark:bg-slate-900/80 border border-parchment-200 dark:border-slate-800 px-3 py-2 text-xs">
+                  <div class="flex items-center justify-between mb-1">
+                    <span id="card-lbl-3tp-legs-title" class="font-semibold text-stone-700 dark:text-slate-300">3-turnpoint legs (5.70 km)</span>
+                    <span id="card-lbl-4segs" class="font-mono text-[11px] text-stone-500 dark:text-slate-400">4 segments</span>
+                  </div>
+                  <p id="card-3tp-legs-text" class="font-mono text-[11px] text-stone-800 dark:text-slate-200 leading-relaxed break-words">
+                    1.14 km / 1.34 km / 1.46 km / 1.76 km
+                  </p>
+                </div>
+
+                <!-- FAI triangle 明细（完整显示 closing 728 m，不截断） -->
+                <div class="rounded-xl bg-parchment-50 dark:bg-slate-900/80 border border-parchment-200 dark:border-slate-800 px-3 py-2 text-xs space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-1">
+                    <span id="card-lbl-fai-title" class="font-semibold text-stone-800 dark:text-slate-100">FAI triangle · <span class="font-mono">2.98 km</span></span>
+                    <span id="card-fai-closing-badge" class="font-mono text-[11px] font-bold text-ember-700 dark:text-amber-400">closing 728 m</span>
+                  </div>
+                  <p id="card-fai-legs-text" class="font-mono text-[11px] text-stone-700 dark:text-slate-300 leading-relaxed break-words">
+                    Legs: 1.06 km / 1.05 km / 1.60 km · closing 728 m
+                  </p>
+                </div>
+
+                <!-- Flat triangle 明细（完整显示 closing 728 m，不截断） -->
+                <div class="rounded-xl bg-parchment-50 dark:bg-slate-900/80 border border-parchment-200 dark:border-slate-800 px-3 py-2 text-xs space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-1">
+                    <span id="card-lbl-flat-title" class="font-semibold text-stone-800 dark:text-slate-100">Flat triangle · <span class="font-mono">3.36 km</span></span>
+                    <span id="card-flat-closing-badge" class="font-mono text-[11px] font-bold text-sky-700 dark:text-sky-400">closing 728 m</span>
+                  </div>
+                  <p id="card-flat-legs-text" class="font-mono text-[11px] text-stone-700 dark:text-slate-300 leading-relaxed break-words">
+                    Legs: 1.49 km / 844 m / 1.76 km · closing 728 m
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. 飞行性能、升降与时间拆解区 -->
+            <div class="px-5 pt-3.5 space-y-2.5 tabular-nums">
+              <!-- Speed, Glide & Climb -->
+              <div class="rounded-2xl bg-parchment-100/90 dark:bg-[#182130] border border-parchment-300/90 dark:border-slate-800 p-3.5 space-y-2 text-xs">
+                <span id="card-perf-section-title" class="text-xs font-mono font-bold uppercase tracking-wider text-ember-700 dark:text-amber-400 block">
+                  SPEED, GLIDE &amp; CLIMB
+                </span>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+                  <div class="bg-parchment-50 dark:bg-slate-900/80 rounded-lg p-2 border border-parchment-200 dark:border-slate-800">
+                    <span id="card-lbl-avggs" class="text-[10px] font-sans text-stone-500 dark:text-slate-400 block">Avg ground</span>
+                    <strong class="text-stone-900 dark:text-slate-100">31.7 km/h</strong>
+                  </div>
+                  <div class="bg-parchment-50 dark:bg-slate-900/80 rounded-lg p-2 border border-parchment-200 dark:border-slate-800">
+                    <span id="card-lbl-avgcs" class="text-[10px] font-sans text-stone-500 dark:text-slate-400 block">Avg cruise</span>
+                    <strong class="text-stone-900 dark:text-slate-100">30.8 km/h</strong>
+                  </div>
+                  <div class="bg-parchment-50 dark:bg-slate-900/80 rounded-lg p-2 border border-parchment-200 dark:border-slate-800">
+                    <span id="card-lbl-avggr" class="text-[10px] font-sans text-stone-500 dark:text-slate-400 block">Avg glide</span>
+                    <strong class="text-ember-700 dark:text-amber-400">12.9</strong>
+                  </div>
+                  <div class="bg-parchment-50 dark:bg-slate-900/80 rounded-lg p-2 border border-parchment-200 dark:border-slate-800">
+                    <span id="card-lbl-maxcs" class="text-[10px] font-sans text-stone-500 dark:text-slate-400 block">Max climb/sink</span>
+                    <strong class="text-stone-900 dark:text-slate-100">0.7 / -1.0</strong>
+                  </div>
+                </div>
+
+                <!-- 完整飞行摘要模式下展开更多爬升/高度/起降/设备数据 -->
+                <div id="extra-climb-altitude-block" class="hidden pt-2 border-t border-parchment-300/70 dark:border-slate-800 space-y-2 font-mono text-[11px]">
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div><span id="extra-lbl-avgclimb" class="text-stone-500 dark:text-slate-400">Avg climb:</span> <strong class="text-stone-900 dark:text-slate-100">0.6 m/s</strong></div>
+                    <div><span id="extra-lbl-avgsink" class="text-stone-500 dark:text-slate-400">Avg sink:</span> <strong class="text-stone-900 dark:text-slate-100">-0.7 m/s</strong></div>
+                    <div><span id="extra-lbl-thermals" class="text-stone-500 dark:text-slate-400">Thermals:</span> <strong class="text-stone-900 dark:text-slate-100">606</strong></div>
+                    <div><span id="extra-lbl-altgained" class="text-stone-500 dark:text-slate-400">Alt gained:</span> <strong class="text-stone-900 dark:text-slate-100">1962 m</strong></div>
+                    <div><span id="extra-lbl-altlost" class="text-stone-500 dark:text-slate-400">Alt lost:</span> <strong class="text-stone-900 dark:text-slate-100">2272 m</strong></div>
+                    <div><span id="extra-lbl-maxgain" class="text-stone-500 dark:text-slate-400">Max. alt. gain:</span> <strong class="text-stone-900 dark:text-slate-100">144 m</strong></div>
+                    <div><span id="extra-lbl-elevdrop" class="text-stone-500 dark:text-slate-400">Elev. drop:</span> <strong class="text-stone-900 dark:text-slate-100">310 m</strong></div>
+                    <div><span id="extra-lbl-takeoffalt" class="text-stone-500 dark:text-slate-400">Takeoff alt:</span> <strong class="text-stone-900 dark:text-slate-100">409 m</strong></div>
+                    <div><span id="extra-lbl-landingalt" class="text-stone-500 dark:text-slate-400">Landing alt:</span> <strong class="text-stone-900 dark:text-slate-100">100 m</strong></div>
+                  </div>
+                  <div id="extra-coords-line" class="text-[10px] text-stone-500 dark:text-slate-400 pt-1 border-t border-parchment-200/80 dark:border-slate-800/80">
+                    Landing: 23.5293°N, 114.2670°E · GPS ±2 m · Wind 13.1 km/h · 951–1001 hPa
+                  </div>
+                </div>
+              </div>
+
+              <!-- Time Breakdown -->
+              <div class="rounded-2xl bg-parchment-100/90 dark:bg-[#182130] border border-parchment-300/90 dark:border-slate-800 p-3.5 space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                  <span id="card-time-section-title" class="text-xs font-mono font-bold uppercase tracking-wider text-ember-700 dark:text-amber-400">
+                    TIME BREAKDOWN
+                  </span>
+                  <span id="card-moving-badge" class="font-mono text-[11px] font-semibold text-stone-700 dark:text-slate-300">
+                    Moving 2h 11m 01s
+                  </span>
+                </div>
+
+                <!-- 爬升 32m 25s / 滑翔 1h 00m 31s / 下沉 38m 03s 比例条 (总计 7861s) -->
+                <div class="w-full h-2 rounded-full overflow-hidden flex bg-parchment-200 dark:bg-slate-800" aria-hidden="true">
+                  <span class="h-full bg-emerald-500" style="width: 24.74%"></span>
+                  <span class="h-full bg-sky-500" style="width: 46.19%"></span>
+                  <span class="h-full bg-amber-500" style="width: 29.04%"></span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div class="bg-parchment-50 dark:bg-slate-900/80 rounded-lg px-2.5 py-1.5 border border-parchment-200 dark:border-slate-800">
+                    <span id="card-lbl-climb" class="text-stone-500 dark:text-slate-400 block">Climb</span>
+                    <strong class="text-emerald-700 dark:text-emerald-400">32m 25s</strong>
+                  </div>
+                  <div class="bg-parchment-50 dark:bg-slate-900/80 rounded-lg px-2.5 py-1.5 border border-parchment-200 dark:border-slate-800">
+                    <span id="card-lbl-glide" class="text-stone-500 dark:text-slate-400 block">Glide</span>
+                    <strong class="text-sky-700 dark:text-sky-400">1h 00m 31s</strong>
+                  </div>
+                  <div class="bg-parchment-50 dark:bg-slate-900/80 rounded-lg px-2.5 py-1.5 border border-parchment-200 dark:border-slate-800">
+                    <span id="card-lbl-sink" class="text-stone-500 dark:text-slate-400 block">Sink</span>
+                    <strong class="text-amber-700 dark:text-amber-400">38m 03s</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. 品牌水印页脚 -->
+            <footer class="mt-4 px-6 py-3.5 bg-parchment-200/70 dark:bg-[#0D121B] border-t border-parchment-300 dark:border-slate-800 flex items-center justify-between text-[11px] font-mono text-stone-600 dark:text-slate-400">
+              <span id="card-footer-watermark">Recorded with ParaBeacon · 4884 points</span>
+              <span class="text-ember-700 dark:text-amber-400 font-semibold">2026-11-15</span>
+            </footer>
+          </article>
+        </div>
+      </div>
+
+      <!-- ==================== 右侧：分享卡片优化设计说明 (5列) ==================== -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="bg-parchment-50 dark:bg-[#131923] rounded-2xl p-5 border border-parchment-300 dark:border-slate-800 shadow-xs transition-colors">
+          <span id="side-eyebrow" class="text-xs font-mono font-bold uppercase tracking-wider text-ember-700 dark:text-amber-400">
+            SHARE CARD UPGRADE SUMMARY
+          </span>
+          <h3 id="side-main-title" class="text-lg font-extrabold text-stone-900 dark:text-slate-100 mt-1">
+            为什么这样优化分享卡片？
+          </h3>
+          <p id="side-main-desc" class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 mt-1.5 leading-relaxed">
+            原分享卡几乎把飞行详情页的整张长表塞进一张图，导致视觉重心分散、留白零碎，甚至出现了 <code class="font-mono text-xs bg-parchment-200 dark:bg-slate-800 px-1 rounded">closing 728...</code> 截断。新版以“<strong>海报摘要 + 卫星地图/高度曲线 + 完整航线/时间数据</strong>”重构，并支持全页中英文与主题切换。
+          </p>
+        </div>
+
+        <div class="bg-parchment-50 dark:bg-[#131923] rounded-2xl p-4 border border-parchment-300 dark:border-slate-800 space-y-1.5 transition-colors">
+          <h4 id="side-c1-title" class="text-sm font-bold text-stone-900 dark:text-slate-100">1. 首屏 KPI 摘要 + TRACK 卫星地图视觉</h4>
+          <p id="side-c1-desc" class="text-xs text-stone-600 dark:text-slate-400 leading-relaxed">
+            头部直接提炼 <code class="font-mono">69.26 km</code>、<code class="font-mono">2h 11m</code>、<code class="font-mono">Max 535 m</code>、<code class="font-mono">Max 50.3 km/h</code>；<code class="font-mono">TRACK</code> 内置山脊/林斑/道路/等高线卫星影像层与比例尺，并可交互开关“地形细节”与“起降点”。
+          </p>
+        </div>
+
+        <div class="bg-parchment-50 dark:bg-[#131923] rounded-2xl p-4 border border-parchment-300 dark:border-slate-800 space-y-1.5 transition-colors">
+          <h4 id="side-c2-title" class="text-sm font-bold text-stone-900 dark:text-slate-100">2. 彻底消除 <code class="font-mono">closing 728...</code> 截断</h4>
+          <p id="side-c2-desc" class="text-xs text-stone-600 dark:text-slate-400 leading-relaxed">
+            将 3-turnpoint 各段（<code class="font-mono">1.14 km / 1.34 km / 1.46 km / 1.76 km</code>）、FAI 三角（<code class="font-mono">2.98 km</code> · <code class="font-mono">1.06 km / 1.05 km / 1.60 km</code>）与扁平三角（<code class="font-mono">3.36 km</code> · <code class="font-mono">1.49 km / 844 m / 1.76 km</code>）改为支持换行的独立结构，并完整呈现 <code class="font-mono">closing 728 m</code>。
+          </p>
+        </div>
+
+        <div class="bg-parchment-50 dark:bg-[#131923] rounded-2xl p-4 border border-parchment-300 dark:border-slate-800 space-y-1.5 transition-colors">
+          <h4 id="side-c3-title" class="text-sm font-bold text-stone-900 dark:text-slate-100">3. 全页中英双语 + 场景与航段模式切换</h4>
+          <p id="side-c3-desc" class="text-xs text-stone-600 dark:text-slate-400 leading-relaxed">
+            点击顶部 <code class="font-mono">中文 / EN</code> 可实时切换整页与分享卡片的中英文显示；还可在“<strong>社交精选版</strong>”与“<strong>完整飞行摘要</strong>”以及“<strong>紧凑摘要</strong>”与“<strong>比例展开</strong>”之间自由切换。
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    let currentScenePreset = 'highlights';
+    let isDetailedLegs = false;
+    let isTerrainVisible = true;
+    let isMarkersVisible = true;
+
+    const I18N = {
+      zh: {
+        docTitle: 'ParaBeacon 分享卡片优化设计 — 尖峰山 (2026-11-15)',
+        pageTitle: 'ParaBeacon 海报级社交分享卡片设计',
+        flightChip: '2026-11-15 · 尖峰山',
+        pilotChip: '飞行员: Beacon · BGD Base 2 (单人伞)',
+        pageSubtitle: '告别原分享卡信息堆砌与 closing 728... 截断 · 支持全页中英双语、卫星地图交互、航线明细模式、预览缩放与 Light/Dark 主题切换',
+        presetHighlights: '社交精选版',
+        presetFull: '完整飞行摘要',
+        legsCompact: '航段: 紧凑摘要',
+        legsDetailed: '航段: 比例展开',
+        exportBtn: '导出海报预览',
+        langBtnLabel: '中文 / EN',
+        closeBtn: '关闭',
+        cardPilotPill: '飞行员: Beacon · BGD Base 2',
+        cardSiteName: '尖峰山',
+        kpiDistance: '航迹距离',
+        kpiDuration: '飞行时长',
+        kpiMaxAlt: '最高海拔',
+        kpiMaxSpeed: '最大速度',
+        mapBadgeTrack: 'TRACK · 卫星',
+        terrainOn: '地形细节: 开',
+        terrainOff: '地形细节: 关',
+        markersOn: '起降点: 开',
+        markersOff: '起降点: 关',
+        satTakeoff: '起飞 · 409m',
+        satLanding: '落地 · 100m',
+        altProfileTitle: '高度剖面 (ALTITUDE PROFILE)',
+        altMinLabel: '最低 99 m',
+        routeSectionTitle: '航线与闭合指标 (ROUTE & CLOSING)',
+        maxStartEffLine: '离起点最远: 1.28 km · 效率: 3%',
+        lblStraight: '直线距离',
+        lbl3tp: '3 转折点折线',
+        lbl3tpLegsTitle: '3 转折点航段 (5.70 km)',
+        lbl4segs: '4 段航线',
+        threeTpLegsText: '1.14 km / 1.34 km / 1.46 km / 1.76 km',
+        faiTitleHtml: 'FAI 三角 · <span class="font-mono">2.98 km</span>',
+        faiClosingBadge: '闭合缺口 728 m',
+        faiLegsCompact: '航段: 1.06 km / 1.05 km / 1.60 km · 闭合缺口 728 m',
+        faiLegsDetailed: '航段: 1.06 km (26.2%) · 1.05 km (25.9%) · 1.60 km (39.5%) · 闭合缺口 728 m',
+        flatTitleHtml: '扁平三角 · <span class="font-mono">3.36 km</span>',
+        flatClosingBadge: '闭合缺口 728 m',
+        flatLegsCompact: '航段: 1.49 km / 844 m / 1.76 km · 闭合缺口 728 m',
+        flatLegsDetailed: '航段: 1.49 km (36.4%) · 844 m (20.6%) · 1.76 km (43.0%) · 闭合缺口 728 m',
+        perfSectionTitle: '速度、滑翔与爬升',
+        lblAvgGs: '平均地速',
+        lblAvgCs: '平均巡航',
+        lblAvgGr: '平均滑翔比',
+        lblMaxCs: '最大升降率',
+        extraAvgClimb: '平均爬升:',
+        extraAvgSink: '平均下沉:',
+        extraThermals: '热气流:',
+        extraAltGained: '累计爬升:',
+        extraAltLost: '累计下降:',
+        extraMaxGain: '单次最大爬升:',
+        extraElevDrop: '起降净高差:',
+        extraTakeoffAlt: '起飞海拔:',
+        extraLandingAlt: '落地海拔:',
+        extraCoordsLine: '落地坐标: 23.5293°N, 114.2670°E · GPS 精度 ±2 m · 风速 13.1 km/h · 气压 951–1001 hPa',
+        timeSectionTitle: '飞行阶段时长',
+        movingBadge: '移动时长 2h 11m 01s',
+        lblClimb: '爬升',
+        lblGlide: '滑翔',
+        lblSink: '下沉',
+        footerWatermark: '由 ParaBeacon 记录 · 4884 个航迹点',
+        sideEyebrow: '分享卡片优化说明',
+        sideMainTitle: '为什么这样优化分享卡片？',
+        sideMainDesc: '原分享卡把详情页整张长表塞进一张图，导致信息过载并出现 closing 728... 截断。新版以“首屏 KPI + 卫星地图/高度曲线 + 完整航线/时间数据”重构，并支持全页中英双语与主题切换。',
+        sideC1Title: '1. 首屏 KPI 摘要 + TRACK 卫星地图视觉',
+        sideC1Desc: '头部突出 69.26 km、2h 11m、Max 535 m、Max 50.3 km/h；TRACK 内置山脊、林斑、道路与等高线卫星影像细节及比例尺，可交互开关地形细节与起降点。',
+        sideC2Title: '2. 彻底消除 closing 728... 截断',
+        sideC2Desc: '3 转折点四段（1.14 km / 1.34 km / 1.46 km / 1.76 km）、FAI 三角（2.98 km · 1.06 km / 1.05 km / 1.60 km）与扁平三角（3.36 km · 1.49 km / 844 m / 1.76 km）均支持自动换行并完整显示闭合缺口 728 m。',
+        sideC3Title: '3. 全页中英双语 + 场景与航段模式切换',
+        sideC3Desc: '点击顶部 中文 / EN 可实时切换整页与分享卡片的中英文显示；还可在“社交精选版”与“完整飞行摘要”以及“紧凑摘要”与“比例展开”之间自由切换。',
+        exportBannerText: (mode, legs) => `海报预览已就绪 · 模式: ${mode} · 航段: ${legs} · 闭合缺口 728 m 完整无截断`
+      },
+      en: {
+        docTitle: 'ParaBeacon Share Card Redesign — 尖峰山 (2026-11-15)',
+        pageTitle: 'ParaBeacon Poster Share Card Design',
+        flightChip: '2026-11-15 · 尖峰山',
+        pilotChip: 'Pilot: Beacon · BGD Base 2 (Solo)',
+        pageSubtitle: 'Replaces cluttered tables and closing 728... truncation · Full ZH/EN toggle, satellite TRACK map, leg detail modes, zoom & Light/Dark theme',
+        presetHighlights: 'Social Highlights',
+        presetFull: 'Full Flight Summary',
+        legsCompact: 'Legs: Compact',
+        legsDetailed: 'Legs: Detailed %',
+        exportBtn: 'Export Preview',
+        langBtnLabel: 'EN / 中文',
+        closeBtn: 'Close',
+        cardPilotPill: 'Pilot: Beacon · BGD Base 2',
+        cardSiteName: '尖峰山',
+        kpiDistance: 'Distance',
+        kpiDuration: 'Duration',
+        kpiMaxAlt: 'Max Alt',
+        kpiMaxSpeed: 'Max Speed',
+        mapBadgeTrack: 'TRACK · SAT',
+        terrainOn: 'Terrain: ON',
+        terrainOff: 'Terrain: OFF',
+        markersOn: 'Pins: ON',
+        markersOff: 'Pins: OFF',
+        satTakeoff: 'Takeoff · 409m',
+        satLanding: 'Landing · 100m',
+        altProfileTitle: 'ALTITUDE PROFILE',
+        altMinLabel: 'Min 99 m',
+        routeSectionTitle: 'ROUTE METRICS & CLOSING',
+        maxStartEffLine: 'Max from start: 1.28 km · Eff: 3%',
+        lblStraight: 'Straight distance',
+        lbl3tp: '3-turnpoint distance',
+        lbl3tpLegsTitle: '3-turnpoint legs (5.70 km)',
+        lbl4segs: '4 segments',
+        threeTpLegsText: '1.14 km / 1.34 km / 1.46 km / 1.76 km',
+        faiTitleHtml: 'FAI triangle · <span class="font-mono">2.98 km</span>',
+        faiClosingBadge: 'closing 728 m',
+        faiLegsCompact: 'Legs: 1.06 km / 1.05 km / 1.60 km · closing 728 m',
+        faiLegsDetailed: 'Legs: 1.06 km (26.2%) · 1.05 km (25.9%) · 1.60 km (39.5%) · closing 728 m',
+        flatTitleHtml: 'Flat triangle · <span class="font-mono">3.36 km</span>',
+        flatClosingBadge: 'closing 728 m',
+        flatLegsCompact: 'Legs: 1.49 km / 844 m / 1.76 km · closing 728 m',
+        flatLegsDetailed: 'Legs: 1.49 km (36.4%) · 844 m (20.6%) · 1.76 km (43.0%) · closing 728 m',
+        perfSectionTitle: 'SPEED, GLIDE & CLIMB',
+        lblAvgGs: 'Avg ground',
+        lblAvgCs: 'Avg cruise',
+        lblAvgGr: 'Avg glide',
+        lblMaxCs: 'Max climb/sink',
+        extraAvgClimb: 'Avg climb:',
+        extraAvgSink: 'Avg sink:',
+        extraThermals: 'Thermals:',
+        extraAltGained: 'Alt gained:',
+        extraAltLost: 'Alt lost:',
+        extraMaxGain: 'Max. alt. gain:',
+        extraElevDrop: 'Elev. drop:',
+        extraTakeoffAlt: 'Takeoff alt:',
+        extraLandingAlt: 'Landing alt:',
+        extraCoordsLine: 'Landing: 23.5293°N, 114.2670°E · GPS ±2 m · Wind 13.1 km/h · 951–1001 hPa',
+        timeSectionTitle: 'TIME BREAKDOWN',
+        movingBadge: 'Moving 2h 11m 01s',
+        lblClimb: 'Climb',
+        lblGlide: 'Glide',
+        lblSink: 'Sink',
+        footerWatermark: 'Recorded with ParaBeacon · 4884 points',
+        sideEyebrow: 'SHARE CARD UPGRADE SUMMARY',
+        sideMainTitle: 'Why Redesign the Share Card?',
+        sideMainDesc: 'The original share card packed an entire flight detail table into one image, creating visual clutter and truncating closing 728... This layout pairs key KPIs, a satellite TRACK map, and altitude profile with un-truncated route & time metrics and full ZH/EN switching.',
+        sideC1Title: '1. Hero KPIs + Satellite TRACK Map',
+        sideC1Desc: 'Highlights 69.26 km, 2h 11m, Max 535 m, and Max 50.3 km/h up front, with a layered satellite terrain map (ridges, forest patches, mountain road/stream, contour lines, scale bar) and interactive Terrain/Pins toggles.',
+        sideC2Title: '2. Zero Truncation on closing 728 m',
+        sideC2Desc: '3-turnpoint legs (1.14 km / 1.34 km / 1.46 km / 1.76 km), FAI triangle (2.98 km · 1.06 km / 1.05 km / 1.60 km), and Flat triangle (3.36 km · 1.49 km / 844 m / 1.76 km) wrap cleanly with closing 728 m always visible.',
+        sideC3Title: '3. Full ZH/EN Switching & View Modes',
+        sideC3Desc: 'Toggle 中文 / EN at any time to switch both the page and share card language, and switch between Social Highlights vs. Full Flight Summary and Compact vs. Detailed leg percentages.',
+        exportBannerText: (mode, legs) => `Share card preview ready · Mode: ${mode} · Legs: ${legs} · closing 728 m un-truncated`
+      }
+    };
+
+    function getCurrentLang() {
+      return document.documentElement.getAttribute('data-lang') === 'en' ? 'en' : 'zh';
+    }
+
+    function toggleLanguage() {
+      const nextLang = getCurrentLang() === 'zh' ? 'en' : 'zh';
+      document.documentElement.setAttribute('data-lang', nextLang);
+      document.documentElement.setAttribute('lang', nextLang === 'en' ? 'en' : 'zh-CN');
+      try {
+        localStorage.setItem('parabeacon_share_card_lang', nextLang);
+      } catch (e) {
+        // 忽略存储异常
+      }
+      applyLanguage();
+    }
+
+    function applyLanguage() {
+      const lang = getCurrentLang();
+      const t = I18N[lang];
+      document.title = t.docTitle;
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+      const setHtml = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = val;
+      };
+
+      setText('ui-page-title', t.pageTitle);
+      setText('ui-flight-chip', t.flightChip);
+      setText('ui-pilot-chip', t.pilotChip);
+      setText('ui-page-subtitle', t.pageSubtitle);
+      setText('preset-btn-highlights', t.presetHighlights);
+      setText('preset-btn-full', t.presetFull);
+      setText('export-preview-btn', t.exportBtn);
+      setText('lang-label', t.langBtnLabel);
+      setText('close-banner-btn', t.closeBtn);
+
+      setText('card-pilot-pill', t.cardPilotPill);
+      setText('card-site-name', t.cardSiteName);
+      setText('kpi-lbl-distance', t.kpiDistance);
+      setText('kpi-lbl-duration', t.kpiDuration);
+      setText('kpi-lbl-maxalt', t.kpiMaxAlt);
+      setText('kpi-lbl-maxspeed', t.kpiMaxSpeed);
+
+      setText('map-badge-track', t.mapBadgeTrack);
+      updateMapToggleLabels();
+
+      setText('alt-profile-title', t.altProfileTitle);
+      setText('alt-min-label', t.altMinLabel);
+      setText('routeSectionTitle' in t ? 'card-route-section-title' : 'card-route-section-title', t.routeSectionTitle);
+      setText('card-maxstart-eff-line', t.maxStartEffLine);
+      setText('card-lbl-straight', t.lblStraight);
+      setText('card-lbl-3tp', t.lbl3tp);
+      setText('card-lbl-3tp-legs-title', t.lbl3tpLegsTitle);
+      setText('card-lbl-4segs', t.lbl4segs);
+      setText('card-3tp-legs-text', t.threeTpLegsText);
+
+      setHtml('card-lbl-fai-title', t.faiTitleHtml);
+      setText('card-fai-closing-badge', t.faiClosingBadge);
+      setHtml('card-lbl-flat-title', t.flatTitleHtml);
+      setText('card-flat-closing-badge', t.flatClosingBadge);
+      updateLegsText();
+
+      setText('card-perf-section-title', t.perfSectionTitle);
+      setText('card-lbl-avggs', t.lblAvgGs);
+      setText('card-lbl-avgcs', t.lblAvgCs);
+      setText('card-lbl-avggr', t.lblAvgGr);
+      setText('card-lbl-maxcs', t.lblMaxCs);
+
+      setText('extra-lbl-avgclimb', t.extraAvgClimb);
+      setText('extra-lbl-avgsink', t.extraAvgSink);
+      setText('extra-lbl-thermals', t.extraThermals);
+      setText('extra-lbl-altgained', t.extraAltGained);
+      setText('extra-lbl-altlost', t.extraAltLost);
+      setText('extra-lbl-maxgain', t.extraMaxGain);
+      setText('extra-lbl-elevdrop', t.extraElevDrop);
+      setText('extra-lbl-takeoffalt', t.extraTakeoffAlt);
+      setText('extra-lbl-landingalt', t.extraLandingAlt);
+      setText('extra-coords-line', t.extraCoordsLine);
+
+      setText('card-time-section-title', t.timeSectionTitle);
+      setText('card-moving-badge', t.movingBadge);
+      setText('card-lbl-climb', t.lblClimb);
+      setText('card-lbl-glide', t.lblGlide);
+      setText('card-lbl-sink', t.lblSink);
+      setText('card-footer-watermark', t.footerWatermark);
+
+      setText('side-eyebrow', t.sideEyebrow);
+      setText('side-main-title', t.sideMainTitle);
+      setText('side-main-desc', t.sideMainDesc);
+      setText('side-c1-title', t.sideC1Title);
+      setText('side-c1-desc', t.sideC1Desc);
+      setText('side-c2-title', t.sideC2Title);
+      setText('side-c2-desc', t.sideC2Desc);
+      setText('side-c3-title', t.sideC3Title);
+      setText('side-c3-desc', t.sideC3Desc);
+    }
+
+    function updateMapToggleLabels() {
+      const t = I18N[getCurrentLang()];
+      const terrainBtn = document.getElementById('map-btn-terrain');
+      const markersBtn = document.getElementById('map-btn-markers');
+      const takeoffText = document.getElementById('sat-takeoff-text');
+      const landingText = document.getElementById('sat-landing-text');
+
+      if (terrainBtn) terrainBtn.textContent = isTerrainVisible ? t.terrainOn : t.terrainOff;
+      if (markersBtn) markersBtn.textContent = isMarkersVisible ? t.markersOn : t.markersOff;
+      if (takeoffText) takeoffText.textContent = t.satTakeoff;
+      if (landingText) landingText.textContent = t.satLanding;
+    }
+
+    function toggleSatelliteTerrain() {
+      isTerrainVisible = !isTerrainVisible;
+      const layer = document.getElementById('sat-terrain-layer');
+      if (layer) layer.classList.toggle('hidden', !isTerrainVisible);
+      updateMapToggleLabels();
+    }
+
+    function toggleMapMarkers() {
+      isMarkersVisible = !isMarkersVisible;
+      const layer = document.getElementById('sat-markers-layer');
+      if (layer) layer.classList.toggle('hidden', !isMarkersVisible);
+      updateMapToggleLabels();
+    }
+
+    function syncThemeButton() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const iconEl = document.getElementById('theme-icon');
+      const labelEl = document.getElementById('theme-label');
+      if (iconEl) iconEl.textContent = isDark ? '☀️' : '🌙';
+      if (labelEl) labelEl.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+    }
+
+    function toggleThemeMode() {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      document.documentElement.classList.toggle('dark', nextDark);
+      try {
+        localStorage.setItem('parabeacon_share_card_theme', nextDark ? 'dark' : 'light');
+      } catch (e) {
+        // 忽略存储异常
+      }
+      syncThemeButton();
+    }
+
+    function setScenePreset(preset) {
+      currentScenePreset = preset;
+      const btnHighlights = document.getElementById('preset-btn-highlights');
+      const btnFull = document.getElementById('preset-btn-full');
+      const extraBlock = document.getElementById('extra-climb-altitude-block');
+
+      const activeClasses = 'px-3 py-1.5 rounded-lg bg-ember-700 dark:bg-amber-600 text-parchment-50 shadow-xs transition';
+      const inactiveClasses = 'px-3 py-1.5 rounded-lg text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition';
+
+      if (preset === 'full') {
+        if (btnFull) btnFull.className = activeClasses;
+        if (btnHighlights) btnHighlights.className = inactiveClasses;
+        if (extraBlock) extraBlock.classList.remove('hidden');
+      } else {
+        if (btnHighlights) btnHighlights.className = activeClasses;
+        if (btnFull) btnFull.className = inactiveClasses;
+        if (extraBlock) extraBlock.classList.add('hidden');
+      }
+    }
+
+    function updateLegsText() {
+      const t = I18N[getCurrentLang()];
+      const btn = document.getElementById('legs-mode-btn');
+      const faiText = document.getElementById('card-fai-legs-text');
+      const flatText = document.getElementById('card-flat-legs-text');
+
+      if (btn) btn.textContent = isDetailedLegs ? t.legsDetailed : t.legsCompact;
+      if (faiText) faiText.textContent = isDetailedLegs ? t.faiLegsDetailed : t.faiLegsCompact;
+      if (flatText) flatText.textContent = isDetailedLegs ? t.flatLegsDetailed : t.flatLegsCompact;
+    }
+
+    function toggleLegsDetailMode() {
+      isDetailedLegs = !isDetailedLegs;
+      updateLegsText();
+    }
+
+    function setPreviewZoom(scale) {
+      const wrapper = document.getElementById('share-card-zoom-wrapper');
+      if (wrapper) {
+        wrapper.style.transform = `scale(${scale})`;
+      }
+      [0.85, 1.0, 1.08].forEach(z => {
+        const key = String(z).replace('.', '');
+        const btn = document.getElementById('zoom-btn-' + key);
+        if (!btn) return;
+        btn.className = z === scale
+          ? 'px-2.5 py-1.5 rounded-lg bg-parchment-50 dark:bg-slate-900 text-ember-700 dark:text-amber-400 shadow-2xs transition'
+          : 'px-2.5 py-1.5 rounded-lg text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition';
+      });
+    }
+
+    function triggerExportPreview() {
+      const banner = document.getElementById('export-status-banner');
+      const textEl = document.getElementById('export-status-text');
+      const t = I18N[getCurrentLang()];
+      if (banner && textEl) {
+        const modeLabel = currentScenePreset === 'full' ? t.presetFull : t.presetHighlights;
+        const legsLabel = isDetailedLegs ? t.legsDetailed : t.legsCompact;
+        textEl.textContent = t.exportBannerText(modeLabel, legsLabel);
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function hideExportBanner() {
+      const banner = document.getElementById('export-status-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      syncThemeButton();
+      setScenePreset('highlights');
+      setPreviewZoom(1.0);
+      applyLanguage();
+    });
+  </script>
+</body>
+</html>

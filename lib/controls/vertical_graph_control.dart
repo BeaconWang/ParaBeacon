@@ -26,8 +26,8 @@ class VerticalGraphControl extends StatelessWidget {
   const VerticalGraphControl({
     super.key,
     this.intervalSeconds = 60.0,
-    this.verticalStep = 50.0,
-    this.dotSize = 3.0,
+    this.verticalStep = 10.0,
+    this.dotSize = 2.6,
     this.showVerticalAcceleration = true,
     this.verticalAccelerationFillOpacity = 30.0,
   });
@@ -165,10 +165,11 @@ class _VerticalGraphPainter extends CustomPainter {
       return;
     }
 
-    const left = 34.0;
-    const right = 8.0;
-    const top = 8.0;
-    const bottom = 18.0;
+    // Plot margins match the design mock (44 / 10 / 12 / 22).
+    const left = 44.0;
+    const right = 10.0;
+    const top = 12.0;
+    const bottom = 22.0;
     final graph = Rect.fromLTRB(
       left,
       top,
@@ -206,17 +207,39 @@ class _VerticalGraphPainter extends CustomPainter {
     // smooth, while allowing stronger manoeuvres to expand the right axis.
     final accelerationScale = math.max(1.0, accelerationAbsMax * 1.15);
 
+    // Fixed semantic palette from the design mock instead of theme roles: the
+    // theme presets recolour `primary` / `secondary` / `tertiary` (amber, cyan,
+    // orange …), which would break the altitude-is-sky / acceleration-is-violet
+    // reading convention.
+    final isDark = theme.brightness == Brightness.dark;
+    final altitudeColor = isDark
+        ? const Color(0xFF38BDF8)
+        : const Color(0xFF0284C7);
+    final accelerationColor = isDark
+        ? const Color(0xFFC084FC)
+        : const Color(0xFF9333EA);
+    final dotColor = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+    final labelColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
+
     final gridPaint = Paint()
-      ..color = theme.colorScheme.onSurface.withAlpha(35)
+      ..color = (isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A))
+          .withAlpha(31)
       ..strokeWidth = 1;
     final labelStyle =
         theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+          color: labelColor,
           fontSize: 10,
+          fontWeight: FontWeight.w600,
         ) ??
-        TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 10);
+        TextStyle(
+          color: labelColor,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        );
     final accelerationLabelStyle = labelStyle.copyWith(
-      color: theme.colorScheme.tertiary,
+      color: accelerationColor,
     );
     final labelPaint = TextPainter(
       textDirection: TextDirection.ltr,
@@ -242,7 +265,7 @@ class _VerticalGraphPainter extends CustomPainter {
       labelPaint.layout(maxWidth: left - 4);
       labelPaint.paint(
         canvas,
-        Offset(left - labelPaint.width - 4, y - labelPaint.height / 2),
+        Offset(left - labelPaint.width - 6, y - labelPaint.height / 2),
       );
     }
 
@@ -351,10 +374,10 @@ class _VerticalGraphPainter extends CustomPainter {
       final fillAlpha =
           (verticalAccelerationFillOpacity.clamp(0.0, 100.0) * 2.55).round();
       final positiveFill = Paint()
-        ..color = Colors.green.withAlpha(fillAlpha)
+        ..color = const Color(0xFF10B981).withAlpha(fillAlpha)
         ..style = PaintingStyle.fill;
       final negativeFill = Paint()
-        ..color = Colors.red.withAlpha(fillAlpha)
+        ..color = const Color(0xFFEF4444).withAlpha(fillAlpha)
         ..style = PaintingStyle.fill;
 
       Offset baselinePoint(double x) => Offset(x, baseline);
@@ -415,9 +438,9 @@ class _VerticalGraphPainter extends CustomPainter {
         accelerationLine,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.25
+          ..strokeWidth = 1.4
           ..strokeJoin = StrokeJoin.round
-          ..color = theme.colorScheme.tertiary,
+          ..color = accelerationColor,
       );
     }
 
@@ -434,12 +457,12 @@ class _VerticalGraphPainter extends CustomPainter {
       line,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
+        ..strokeWidth = 2.0
         ..strokeJoin = StrokeJoin.round
-        ..color = theme.colorScheme.primary,
+        ..color = altitudeColor,
     );
 
-    final dotPaint = Paint()..color = theme.colorScheme.secondary;
+    final dotPaint = Paint()..color = dotColor;
     final radius = dotSize.clamp(1.0, 10.0).toDouble();
     for (final sample in samples) {
       canvas.drawCircle(point(sample), radius, dotPaint);
@@ -447,11 +470,14 @@ class _VerticalGraphPainter extends CustomPainter {
   }
 
   void _drawEmpty(Canvas canvas, Size size) {
+    final isDark = theme.brightness == Brightness.dark;
     final text = TextPainter(
       text: TextSpan(
         text: 'Waiting for flight data',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+        style: (theme.textTheme.bodySmall ?? const TextStyle()).copyWith(
+          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
         ),
       ),
       textDirection: TextDirection.ltr,

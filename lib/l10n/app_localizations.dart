@@ -494,30 +494,6 @@ abstract class AppLocalizations {
   /// **'Use default server'**
   String get paraBeaconServerAddressReset;
 
-  /// No description provided for @shareCardFlatDesign.
-  ///
-  /// In en, this message translates to:
-  /// **'Flat share cards'**
-  String get shareCardFlatDesign;
-
-  /// No description provided for @shareCardFlatDesignSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a flat design instead of the glass style'**
-  String get shareCardFlatDesignSubtitle;
-
-  /// No description provided for @shareCardCompactLayout.
-  ///
-  /// In en, this message translates to:
-  /// **'Compact share card layout'**
-  String get shareCardCompactLayout;
-
-  /// No description provided for @shareCardCompactLayoutSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'On: current grouped mobile layout. Off: classic layout from the older share card.'**
-  String get shareCardCompactLayoutSubtitle;
-
   /// No description provided for @shareCardMapSource.
   ///
   /// In en, this message translates to:
@@ -1789,6 +1765,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Contest claiming is locked after live tracking starts. You can change it for the next flight.'**
   String get liveTrackingClaimContestLockedSubtitle;
+
+  /// No description provided for @liveTrackingXContestAutoUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim to XContest automatically'**
+  String get liveTrackingXContestAutoUpload;
+
+  /// No description provided for @liveTrackingXContestAutoUploadSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'After landing, wait 60 seconds then upload the IGC privately. Pending uploads retry when the app returns online or to the foreground.'**
+  String get liveTrackingXContestAutoUploadSubtitle;
+
+  /// No description provided for @liveTrackingXContestUploadNeedsRelogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out and sign in again to enable uploads from this device.'**
+  String get liveTrackingXContestUploadNeedsRelogin;
+
+  /// No description provided for @xcontestUploadStatusNotUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not uploaded'**
+  String get xcontestUploadStatusNotUploaded;
+
+  /// No description provided for @xcontestUploadStatusUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading'**
+  String get xcontestUploadStatusUploading;
+
+  /// No description provided for @xcontestUploadStatusPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded (Private)'**
+  String get xcontestUploadStatusPrivate;
+
+  /// No description provided for @xcontestUploadStatusPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded (Public)'**
+  String get xcontestUploadStatusPublic;
+
+  /// No description provided for @xcontestUploadStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload failed'**
+  String get xcontestUploadStatusFailed;
+
+  /// No description provided for @xcontestUploadStatusAlreadyUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Already on XContest'**
+  String get xcontestUploadStatusAlreadyUploaded;
+
+  /// No description provided for @xcontestUploadButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to XContest'**
+  String get xcontestUploadButton;
+
+  /// No description provided for @xcontestUploadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload flight to XContest'**
+  String get xcontestUploadTitle;
+
+  /// No description provided for @xcontestUploadSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to XContest before uploading a flight.'**
+  String get xcontestUploadSignInRequired;
+
+  /// No description provided for @xcontestUploadNeedsRelogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out and sign in to XContest again to securely authorize flight uploads.'**
+  String get xcontestUploadNeedsRelogin;
+
+  /// No description provided for @xcontestUpload14DayWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Exceeds the XContest 14-day valid claim period and may not count toward points.'**
+  String get xcontestUpload14DayWarning;
+
+  /// No description provided for @xcontestUploadGlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Glider model'**
+  String get xcontestUploadGlider;
+
+  /// No description provided for @xcontestUploadTakeoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Takeoff site'**
+  String get xcontestUploadTakeoff;
+
+  /// No description provided for @xcontestUploadTakeoffHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest requires the takeoff site name; type one or pick a suggestion'**
+  String get xcontestUploadTakeoffHelper;
+
+  /// No description provided for @xcontestUploadPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Make this flight public'**
+  String get xcontestUploadPublic;
+
+  /// No description provided for @xcontestUploadPrivateByDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default; the flight will be uploaded privately.'**
+  String get xcontestUploadPrivateByDefault;
+
+  /// No description provided for @xcontestUploadComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment (optional)'**
+  String get xcontestUploadComment;
+
+  /// No description provided for @xcontestUploadSuccessPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight uploaded to XContest as private.'**
+  String get xcontestUploadSuccessPrivate;
+
+  /// No description provided for @xcontestUploadSuccessPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight uploaded to XContest as public.'**
+  String get xcontestUploadSuccessPublic;
+
+  /// No description provided for @xcontestUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest upload failed. The flight remains saved on this device.'**
+  String get xcontestUploadFailed;
+
+  /// No description provided for @xcontestUploadAlreadySubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest already has this flight: this IGC was submitted before, so nothing was uploaded again.'**
+  String get xcontestUploadAlreadySubmitted;
+
+  /// No description provided for @xcontestUploadStagePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the IGC file…'**
+  String get xcontestUploadStagePreparing;
+
+  /// No description provided for @xcontestUploadStageAuthorising.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting an upload ticket…'**
+  String get xcontestUploadStageAuthorising;
+
+  /// No description provided for @xcontestUploadStageUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending the tracklog…'**
+  String get xcontestUploadStageUploading;
+
+  /// No description provided for @xcontestUploadStageClaiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming the claim with XContest…'**
+  String get xcontestUploadStageClaiming;
+
+  /// No description provided for @xcontestUploadStageFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing…'**
+  String get xcontestUploadStageFinishing;
 
   /// No description provided for @liveTrackingShowPublic.
   ///
@@ -3637,6 +3787,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replace layout'**
   String get pageTemplateReplace;
+
+  /// No description provided for @pageTemplateFromLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages from {name}'**
+  String pageTemplateFromLayout(String name);
+
+  /// No description provided for @pageTemplateControlCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} controls'**
+  String pageTemplateControlCount(int count);
 
   /// No description provided for @editMode.
   ///
@@ -5714,6 +5876,48 @@ abstract class AppLocalizations {
   /// **'This control has no settings.'**
   String get controlNoSettings;
 
+  /// No description provided for @controlSettingsTabAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get controlSettingsTabAppearance;
+
+  /// No description provided for @controlSettingsTabMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get controlSettingsTabMap;
+
+  /// No description provided for @controlSettingsTabLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Layers'**
+  String get controlSettingsTabLayers;
+
+  /// No description provided for @controlSettingsTabPilots.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilots'**
+  String get controlSettingsTabPilots;
+
+  /// No description provided for @controlSettingsTabMarkers.
+  ///
+  /// In en, this message translates to:
+  /// **'Markers'**
+  String get controlSettingsTabMarkers;
+
+  /// No description provided for @controlSettingsTabPrecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Precision'**
+  String get controlSettingsTabPrecision;
+
+  /// No description provided for @controlSettingsTabThermal.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal assistant'**
+  String get controlSettingsTabThermal;
+
   /// No description provided for @controlWindDir.
   ///
   /// In en, this message translates to:
@@ -6247,6 +6451,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dot size'**
   String get settingVerticalGraphDotSize;
+
+  /// No description provided for @settingVarioShowReadout.
+  ///
+  /// In en, this message translates to:
+  /// **'Show reading badge'**
+  String get settingVarioShowReadout;
+
+  /// No description provided for @settingVarioShowScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Show scale'**
+  String get settingVarioShowScale;
 
   /// No description provided for @settingTextColor.
   ///
@@ -6968,11 +7184,65 @@ abstract class AppLocalizations {
   /// **'Show flight track'**
   String get settingShowTrack;
 
-  /// No description provided for @settingShowThermal.
+  /// No description provided for @settingThermalAssist.
   ///
   /// In en, this message translates to:
-  /// **'Show thermal assistant'**
-  String get settingShowThermal;
+  /// **'Thermal assistant'**
+  String get settingThermalAssist;
+
+  /// No description provided for @settingThermalAssistOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get settingThermalAssistOff;
+
+  /// No description provided for @settingThermalAssistZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom only'**
+  String get settingThermalAssistZoom;
+
+  /// No description provided for @settingThermalAssistBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubbles'**
+  String get settingThermalAssistBubbles;
+
+  /// No description provided for @settingThermalDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal detection'**
+  String get settingThermalDetect;
+
+  /// No description provided for @settingThermalActionSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal action sound'**
+  String get settingThermalActionSound;
+
+  /// No description provided for @mapThermalStrongLift.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong lift'**
+  String get mapThermalStrongLift;
+
+  /// No description provided for @mapThermalTighten.
+  ///
+  /// In en, this message translates to:
+  /// **'Tighten the turn'**
+  String get mapThermalTighten;
+
+  /// No description provided for @mapThermalFlatten.
+  ///
+  /// In en, this message translates to:
+  /// **'Flatten the turn'**
+  String get mapThermalFlatten;
+
+  /// No description provided for @mapThermalZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'{zoom}× · thermal'**
+  String mapThermalZoom(String zoom);
 
   /// No description provided for @settingWindAlgorithm.
   ///
@@ -8550,6 +8820,114 @@ abstract class AppLocalizations {
   /// **'Site names'**
   String get flightDetailSiteNames;
 
+  /// No description provided for @flightDetailRouteXcScoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Route & XC Scoring'**
+  String get flightDetailRouteXcScoring;
+
+  /// No description provided for @flightDetailXcScoreOptimal.
+  ///
+  /// In en, this message translates to:
+  /// **'XContest Score (Optimal)'**
+  String get flightDetailXcScoreOptimal;
+
+  /// No description provided for @flightDetailBestScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Best: {points} pts'**
+  String flightDetailBestScore(String points);
+
+  /// No description provided for @flightDetailRouteValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Route: {route}'**
+  String flightDetailRouteValue(String route);
+
+  /// No description provided for @flightDetailRouteThreeTurnpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'3-Turnpoint Free'**
+  String get flightDetailRouteThreeTurnpoint;
+
+  /// No description provided for @flightDetailRouteFlatTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat Triangle'**
+  String get flightDetailRouteFlatTriangle;
+
+  /// No description provided for @flightDetailRouteFaiTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'FAI Triangle'**
+  String get flightDetailRouteFaiTriangle;
+
+  /// No description provided for @flightDetailScoreEquation.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} km × {multiplier}×'**
+  String flightDetailScoreEquation(String distance, String multiplier);
+
+  /// No description provided for @flightDetailTrackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'(Track {distance} km)'**
+  String flightDetailTrackSubtitle(String distance);
+
+  /// No description provided for @flightDetailLegsPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get flightDetailLegsPrefix;
+
+  /// No description provided for @flightDetailTriangleLegsPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Legs'**
+  String get flightDetailTriangleLegsPrefix;
+
+  /// No description provided for @flightDetailMinLegBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Min {ratio}% < {threshold}%'**
+  String flightDetailMinLegBelow(String ratio, String threshold);
+
+  /// No description provided for @flightDetailMinLegOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Min {ratio}% ≥ {threshold}%'**
+  String flightDetailMinLegOk(String ratio, String threshold);
+
+  /// No description provided for @flightDetailClosingGapOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap {ratio}% > {threshold}%'**
+  String flightDetailClosingGapOver(String ratio, String threshold);
+
+  /// No description provided for @flightDetailClosingGapOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap {ratio}% ≤ {threshold}%'**
+  String flightDetailClosingGapOk(String ratio, String threshold);
+
+  /// No description provided for @flightDetailClosingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'closing {distance}'**
+  String flightDetailClosingValue(String distance);
+
+  /// No description provided for @flightDetailTrackEfficiencyValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% ({exact}%)'**
+  String flightDetailTrackEfficiencyValue(String percent, String exact);
+
+  /// No description provided for @flightDetailRouteMetricsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Route metrics unavailable for this flight.'**
+  String get flightDetailRouteMetricsUnavailable;
+
   /// No description provided for @flightExportShareCard.
   ///
   /// In en, this message translates to:
@@ -8567,6 +8945,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No altitude data'**
   String get flightShareCardNoAltitude;
+
+  /// No description provided for @shareCardPilotLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot: {details}'**
+  String shareCardPilotLine(String details);
+
+  /// No description provided for @shareCardMaxMinAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {max} · Min {min}'**
+  String shareCardMaxMinAlt(String max, String min);
+
+  /// No description provided for @shareCardRouteClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Route metrics & closing'**
+  String get shareCardRouteClosing;
+
+  /// No description provided for @shareCardThreeTurnpointLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'3-turnpoint legs'**
+  String get shareCardThreeTurnpointLegs;
+
+  /// No description provided for @shareCardSegments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} segments'**
+  String shareCardSegments(int count);
+
+  /// No description provided for @shareCardMaxFromStartEff.
+  ///
+  /// In en, this message translates to:
+  /// **'Max from start: {distance} · Eff: {percent}'**
+  String shareCardMaxFromStartEff(String distance, String percent);
+
+  /// No description provided for @shareCardSpeedGlideClimb.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed, glide & climb'**
+  String get shareCardSpeedGlideClimb;
+
+  /// No description provided for @shareCardAvgGround.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg ground'**
+  String get shareCardAvgGround;
+
+  /// No description provided for @shareCardAvgCruise.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg cruise'**
+  String get shareCardAvgCruise;
+
+  /// No description provided for @shareCardAvgGlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg glide'**
+  String get shareCardAvgGlide;
+
+  /// No description provided for @shareCardMaxClimbSink.
+  ///
+  /// In en, this message translates to:
+  /// **'Max climb / sink'**
+  String get shareCardMaxClimbSink;
+
+  /// No description provided for @shareCardClimb.
+  ///
+  /// In en, this message translates to:
+  /// **'Climb'**
+  String get shareCardClimb;
+
+  /// No description provided for @shareCardGlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Glide'**
+  String get shareCardGlide;
+
+  /// No description provided for @shareCardSink.
+  ///
+  /// In en, this message translates to:
+  /// **'Sink'**
+  String get shareCardSink;
+
+  /// No description provided for @shareCardFlightSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight summary'**
+  String get shareCardFlightSummary;
 
   /// No description provided for @flightShareCardFooter.
   ///
@@ -10121,7 +10589,7 @@ abstract class AppLocalizations {
   /// No description provided for @altitudeAnnouncementGlideDescription.
   ///
   /// In en, this message translates to:
-  /// **'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then repeats at the set interval while it stays there.'**
+  /// **'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then at most once per interval while it stays there.'**
   String get altitudeAnnouncementGlideDescription;
 
   /// No description provided for @altitudeAnnouncementGlideRange.
@@ -10129,6 +10597,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dead zone: {minimum} to {maximum} m/s'**
   String altitudeAnnouncementGlideRange(String minimum, String maximum);
+
+  /// No description provided for @altitudeAnnouncementGlideUseVarioThresholds.
+  ///
+  /// In en, this message translates to:
+  /// **'Use vario sound thresholds'**
+  String get altitudeAnnouncementGlideUseVarioThresholds;
+
+  /// No description provided for @altitudeAnnouncementGlideVarioThresholds.
+  ///
+  /// In en, this message translates to:
+  /// **'Vario deadband: sink {sink} to lift {lift} m/s'**
+  String altitudeAnnouncementGlideVarioThresholds(String sink, String lift);
 
   /// No description provided for @altitudeAnnouncementGlideDelay.
   ///
@@ -10139,7 +10619,7 @@ abstract class AppLocalizations {
   /// No description provided for @altitudeAnnouncementGlideRepeat.
   ///
   /// In en, this message translates to:
-  /// **'Repeat every {seconds} s while in the zone'**
+  /// **'At most one announcement every {seconds} s'**
   String altitudeAnnouncementGlideRepeat(String seconds);
 
   /// No description provided for @altitudeAnnouncementRecordEnabled.
@@ -10651,6 +11131,1080 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Long'**
   String get varioWaveformLong;
+
+  /// No description provided for @dashboardLayoutManagerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard layouts'**
+  String get dashboardLayoutManagerTitle;
+
+  /// No description provided for @dashboardLayoutCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current dashboard'**
+  String get dashboardLayoutCurrent;
+
+  /// No description provided for @dashboardLayoutLocalSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device'**
+  String get dashboardLayoutLocalSection;
+
+  /// No description provided for @dashboardLayoutRemoteSection.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server'**
+  String get dashboardLayoutRemoteSection;
+
+  /// No description provided for @dashboardLayoutLocalEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No layouts saved yet.'**
+  String get dashboardLayoutLocalEmpty;
+
+  /// No description provided for @dashboardLayoutRemoteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No layouts on the server yet.'**
+  String get dashboardLayoutRemoteEmpty;
+
+  /// No description provided for @dashboardLayoutSaveCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Save current layout'**
+  String get dashboardLayoutSaveCurrent;
+
+  /// No description provided for @dashboardLayoutSaveSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Update with current dashboard'**
+  String get dashboardLayoutSaveSnapshot;
+
+  /// No description provided for @dashboardLayoutSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save dashboard layout'**
+  String get dashboardLayoutSaveTitle;
+
+  /// No description provided for @dashboardLayoutRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename layout'**
+  String get dashboardLayoutRenameTitle;
+
+  /// No description provided for @dashboardLayoutNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout name'**
+  String get dashboardLayoutNameLabel;
+
+  /// No description provided for @dashboardLayoutInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name of 1–60 characters.'**
+  String get dashboardLayoutInvalidName;
+
+  /// No description provided for @dashboardLayoutUploadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to ParaBeacon Server'**
+  String get dashboardLayoutUploadTitle;
+
+  /// No description provided for @dashboardLayoutUploadConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload “{name}” to the ParaBeacon Server?'**
+  String dashboardLayoutUploadConfirm(String name);
+
+  /// No description provided for @dashboardLayoutDeleteRemoteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}” from the ParaBeacon Server? This cannot be undone.'**
+  String dashboardLayoutDeleteRemoteConfirm(String name);
+
+  /// No description provided for @dashboardLayoutDeleteLocalConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}” from this device?'**
+  String dashboardLayoutDeleteLocalConfirm(String name);
+
+  /// No description provided for @dashboardLayoutSnapshotConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Update “{name}” with the current dashboard?'**
+  String dashboardLayoutSnapshotConfirm(String name);
+
+  /// No description provided for @dashboardLayoutApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to dashboard'**
+  String get dashboardLayoutApply;
+
+  /// No description provided for @dashboardLayoutRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get dashboardLayoutRename;
+
+  /// No description provided for @dashboardLayoutUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get dashboardLayoutUpload;
+
+  /// No description provided for @dashboardLayoutDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get dashboardLayoutDelete;
+
+  /// No description provided for @dashboardLayoutPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String dashboardLayoutPageCount(int count);
+
+  /// No description provided for @dashboardLayoutUntitledPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number}'**
+  String dashboardLayoutUntitledPage(int number);
+
+  /// No description provided for @dashboardLayoutUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {date}'**
+  String dashboardLayoutUpdatedAt(String date);
+
+  /// No description provided for @dashboardLayoutSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout saved.'**
+  String get dashboardLayoutSaved;
+
+  /// No description provided for @dashboardLayoutSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to save the layout.'**
+  String get dashboardLayoutSaveFailed;
+
+  /// No description provided for @dashboardLayoutRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout renamed.'**
+  String get dashboardLayoutRenamed;
+
+  /// No description provided for @dashboardLayoutRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to rename the layout.'**
+  String get dashboardLayoutRenameFailed;
+
+  /// No description provided for @dashboardLayoutDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout deleted.'**
+  String get dashboardLayoutDeleted;
+
+  /// No description provided for @dashboardLayoutDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to delete the layout.'**
+  String get dashboardLayoutDeleteFailed;
+
+  /// No description provided for @dashboardLayoutUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout uploaded to the ParaBeacon Server.'**
+  String get dashboardLayoutUploaded;
+
+  /// No description provided for @dashboardLayoutUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to upload the layout.'**
+  String get dashboardLayoutUploadFailed;
+
+  /// No description provided for @dashboardLayoutDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to download the layout.'**
+  String get dashboardLayoutDownloadFailed;
+
+  /// No description provided for @dashboardLayoutApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout applied.'**
+  String get dashboardLayoutApplied;
+
+  /// No description provided for @dashboardLayoutSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to a ParaBeacon account to manage server layouts.'**
+  String get dashboardLayoutSignInRequired;
+
+  /// No description provided for @dashboardLayoutLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'The layout limit has been reached.'**
+  String get dashboardLayoutLimitReached;
+
+  /// No description provided for @dashboardLayoutTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This layout is too large to upload.'**
+  String get dashboardLayoutTooLarge;
+
+  /// No description provided for @dashboardLayoutRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get dashboardLayoutRefresh;
+
+  /// No description provided for @dashboardLayoutLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load the server layouts.'**
+  String get dashboardLayoutLoadFailed;
+
+  /// No description provided for @dashboardLayoutRenamePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename page'**
+  String get dashboardLayoutRenamePage;
+
+  /// No description provided for @dashboardLayoutPageNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Page name'**
+  String get dashboardLayoutPageNameLabel;
+
+  /// No description provided for @dashboardLayoutPageNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty for an untitled page.'**
+  String get dashboardLayoutPageNameHint;
+
+  /// No description provided for @dashboardLayoutPageRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Page renamed.'**
+  String get dashboardLayoutPageRenamed;
+
+  /// No description provided for @dashboardLayoutPageRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to rename the page.'**
+  String get dashboardLayoutPageRenameFailed;
+
+  /// No description provided for @dashboardLayoutSelectPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages to upload'**
+  String get dashboardLayoutSelectPages;
+
+  /// No description provided for @dashboardLayoutSelectAllPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get dashboardLayoutSelectAllPages;
+
+  /// No description provided for @dashboardLayoutSelectPagesRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one page.'**
+  String get dashboardLayoutSelectPagesRequired;
+
+  /// No description provided for @dashboardLayoutRemotePageConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Renaming a page also updates “{name}” on the ParaBeacon Server.'**
+  String dashboardLayoutRemotePageConfirm(String name);
+
+  /// No description provided for @dashboardLayoutApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply layout'**
+  String get dashboardLayoutApplyTitle;
+
+  /// No description provided for @dashboardLayoutApplyEntire.
+  ///
+  /// In en, this message translates to:
+  /// **'Entire dashboard'**
+  String get dashboardLayoutApplyEntire;
+
+  /// No description provided for @dashboardLayoutApplyEntireSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace every page of the dashboard.'**
+  String get dashboardLayoutApplyEntireSubtitle;
+
+  /// No description provided for @dashboardLayoutApplyPage.
+  ///
+  /// In en, this message translates to:
+  /// **'This page only'**
+  String get dashboardLayoutApplyPage;
+
+  /// No description provided for @dashboardLayoutApplyPageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the page you are viewing.'**
+  String get dashboardLayoutApplyPageSubtitle;
+
+  /// No description provided for @dashboardLayoutApplyChoosePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page to apply'**
+  String get dashboardLayoutApplyChoosePage;
+
+  /// No description provided for @dashboardLayoutSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search layouts, pages or pilots'**
+  String get dashboardLayoutSearchHint;
+
+  /// No description provided for @dashboardLayoutYou.
+  ///
+  /// In en, this message translates to:
+  /// **'you'**
+  String get dashboardLayoutYou;
+
+  /// No description provided for @dashboardLayoutNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No layouts match your search.'**
+  String get dashboardLayoutNoMatches;
+
+  /// No description provided for @dashboardLayoutLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get dashboardLayoutLike;
+
+  /// No description provided for @dashboardLayoutUnlike.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlike'**
+  String get dashboardLayoutUnlike;
+
+  /// No description provided for @dashboardLayoutLikeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to update the like.'**
+  String get dashboardLayoutLikeFailed;
+
+  /// No description provided for @dashboardLayoutUseAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use as page template'**
+  String get dashboardLayoutUseAsTemplate;
+
+  /// No description provided for @dashboardLayoutUsingAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Used as the page layout template'**
+  String get dashboardLayoutUsingAsTemplate;
+
+  /// No description provided for @airspaceEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace editor'**
+  String get airspaceEditor;
+
+  /// No description provided for @airspaceEditorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw, edit, and import or export airspace volumes'**
+  String get airspaceEditorSubtitle;
+
+  /// No description provided for @airspaceEditorSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} volumes · {active} enabled'**
+  String airspaceEditorSummary(int total, int active);
+
+  /// No description provided for @airspaceEditorEmptySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'No volumes yet'**
+  String get airspaceEditorEmptySummary;
+
+  /// No description provided for @airspaceTabMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get airspaceTabMap;
+
+  /// No description provided for @airspaceTabLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get airspaceTabLibrary;
+
+  /// No description provided for @airspaceTabIo.
+  ///
+  /// In en, this message translates to:
+  /// **'Import/export'**
+  String get airspaceTabIo;
+
+  /// No description provided for @airspaceMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace drawing and editing map'**
+  String get airspaceMapTitle;
+
+  /// No description provided for @airspaceMapActiveStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} of {total} enabled'**
+  String airspaceMapActiveStats(int active, int total);
+
+  /// No description provided for @airspaceMapScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale {value} km'**
+  String airspaceMapScale(String value);
+
+  /// No description provided for @airspaceDrawPolygonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing polygon airspace'**
+  String get airspaceDrawPolygonTitle;
+
+  /// No description provided for @airspaceDrawPolygonMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} points · {area} km²'**
+  String airspaceDrawPolygonMeta(int count, String area);
+
+  /// No description provided for @airspaceDrawCircleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle airspace mode'**
+  String get airspaceDrawCircleTitle;
+
+  /// No description provided for @airspaceDrawCircleMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap anywhere on the map to place the centre'**
+  String get airspaceDrawCircleMeta;
+
+  /// No description provided for @airspaceUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get airspaceUndo;
+
+  /// No description provided for @airspaceFinishDrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish drawing'**
+  String get airspaceFinishDrawing;
+
+  /// No description provided for @airspaceGeometryEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Geometry'**
+  String get airspaceGeometryEdit;
+
+  /// No description provided for @airspacePropertiesAndVertices.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties / vertices'**
+  String get airspacePropertiesAndVertices;
+
+  /// No description provided for @airspacePolygonMetrics.
+  ///
+  /// In en, this message translates to:
+  /// **'{area} km² · perimeter {perimeter} km'**
+  String airspacePolygonMetrics(String area, String perimeter);
+
+  /// No description provided for @airspaceNudgeNorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Move north (lat +0.0005°)'**
+  String get airspaceNudgeNorth;
+
+  /// No description provided for @airspaceNudgeSouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Move south (lat −0.0005°)'**
+  String get airspaceNudgeSouth;
+
+  /// No description provided for @airspaceNudgeWest.
+  ///
+  /// In en, this message translates to:
+  /// **'Move west (lon −0.0005°)'**
+  String get airspaceNudgeWest;
+
+  /// No description provided for @airspaceNudgeEast.
+  ///
+  /// In en, this message translates to:
+  /// **'Move east (lon +0.0005°)'**
+  String get airspaceNudgeEast;
+
+  /// No description provided for @airspaceDeleteVertex.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete point'**
+  String get airspaceDeleteVertex;
+
+  /// No description provided for @airspaceToolSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select / edit'**
+  String get airspaceToolSelect;
+
+  /// No description provided for @airspaceToolPolygon.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw polygon'**
+  String get airspaceToolPolygon;
+
+  /// No description provided for @airspaceToolCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw circle'**
+  String get airspaceToolCircle;
+
+  /// No description provided for @airspaceZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get airspaceZoomIn;
+
+  /// No description provided for @airspaceZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get airspaceZoomOut;
+
+  /// No description provided for @airspaceZoomReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset view'**
+  String get airspaceZoomReset;
+
+  /// No description provided for @airspaceDrawerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace properties and vertices'**
+  String get airspaceDrawerTitle;
+
+  /// No description provided for @airspaceDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get airspaceDuplicate;
+
+  /// No description provided for @airspacePropertiesTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get airspacePropertiesTab;
+
+  /// No description provided for @airspaceVerticesTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertices ({count})'**
+  String airspaceVerticesTab(int count);
+
+  /// No description provided for @airspaceNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace name (AN)'**
+  String get airspaceNameLabel;
+
+  /// No description provided for @airspaceEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get airspaceEnabled;
+
+  /// No description provided for @airspaceClassLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Class (AC)'**
+  String get airspaceClassLabel;
+
+  /// No description provided for @airspaceClassCtr.
+  ///
+  /// In en, this message translates to:
+  /// **'CTR control'**
+  String get airspaceClassCtr;
+
+  /// No description provided for @airspaceClassTma.
+  ///
+  /// In en, this message translates to:
+  /// **'TMA terminal'**
+  String get airspaceClassTma;
+
+  /// No description provided for @airspaceClassRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'R restricted'**
+  String get airspaceClassRestricted;
+
+  /// No description provided for @airspaceClassProhibited.
+  ///
+  /// In en, this message translates to:
+  /// **'P prohibited'**
+  String get airspaceClassProhibited;
+
+  /// No description provided for @airspaceClassDanger.
+  ///
+  /// In en, this message translates to:
+  /// **'D danger'**
+  String get airspaceClassDanger;
+
+  /// No description provided for @airspaceClassGunnery.
+  ///
+  /// In en, this message translates to:
+  /// **'Q gunnery'**
+  String get airspaceClassGunnery;
+
+  /// No description provided for @airspaceClassGliding.
+  ///
+  /// In en, this message translates to:
+  /// **'G gliding'**
+  String get airspaceClassGliding;
+
+  /// No description provided for @airspaceAltitudeBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Altitude band (AL / AH)'**
+  String get airspaceAltitudeBand;
+
+  /// No description provided for @airspaceMeters.
+  ///
+  /// In en, this message translates to:
+  /// **'Metres (m)'**
+  String get airspaceMeters;
+
+  /// No description provided for @airspaceFeet.
+  ///
+  /// In en, this message translates to:
+  /// **'Feet (ft)'**
+  String get airspaceFeet;
+
+  /// No description provided for @airspaceLowerLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower (AL)'**
+  String get airspaceLowerLimit;
+
+  /// No description provided for @airspaceUpperLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Upper (AH)'**
+  String get airspaceUpperLimit;
+
+  /// No description provided for @airspaceCircleRadiusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle radius (DC)'**
+  String get airspaceCircleRadiusLabel;
+
+  /// No description provided for @airspaceFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency (MHz)'**
+  String get airspaceFrequency;
+
+  /// No description provided for @airspaceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remark'**
+  String get airspaceNote;
+
+  /// No description provided for @airspaceVertexSequence.
+  ///
+  /// In en, this message translates to:
+  /// **'WGS84 vertices (latitude / longitude)'**
+  String get airspaceVertexSequence;
+
+  /// No description provided for @airspaceInsertVertex.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert vertex'**
+  String get airspaceInsertVertex;
+
+  /// No description provided for @airspaceSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get airspaceSaveChanges;
+
+  /// No description provided for @airspaceLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace library'**
+  String get airspaceLibraryTitle;
+
+  /// No description provided for @airspaceLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search, filter, duplicate, and batch enable volumes'**
+  String get airspaceLibrarySubtitle;
+
+  /// No description provided for @airspaceBatchOperations.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch'**
+  String get airspaceBatchOperations;
+
+  /// No description provided for @airspaceExitBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit batch'**
+  String get airspaceExitBatch;
+
+  /// No description provided for @airspaceNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get airspaceNew;
+
+  /// No description provided for @airspaceSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String airspaceSelectedCount(int count);
+
+  /// No description provided for @airspaceBatchEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get airspaceBatchEnable;
+
+  /// No description provided for @airspaceBatchDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable'**
+  String get airspaceBatchDisable;
+
+  /// No description provided for @airspaceExportSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Export selected'**
+  String get airspaceExportSelected;
+
+  /// No description provided for @airspaceBatchSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get airspaceBatchSelectAll;
+
+  /// No description provided for @airspaceBatchSelectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Select none'**
+  String get airspaceBatchSelectNone;
+
+  /// No description provided for @airspaceBatchDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get airspaceBatchDelete;
+
+  /// No description provided for @airspaceBatchDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete airspaces'**
+  String get airspaceBatchDeleteTitle;
+
+  /// No description provided for @airspaceBatchDeleteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} selected airspaces from this device? This cannot be undone.'**
+  String airspaceBatchDeleteMessage(int count);
+
+  /// No description provided for @airspaceBatchDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} airspaces.'**
+  String airspaceBatchDeleted(int count);
+
+  /// No description provided for @airspaceSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, class, or frequency…'**
+  String get airspaceSearchHint;
+
+  /// No description provided for @airspaceFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get airspaceFilterAll;
+
+  /// No description provided for @airspaceFilterCtrTma.
+  ///
+  /// In en, this message translates to:
+  /// **'CTR / TMA'**
+  String get airspaceFilterCtrTma;
+
+  /// No description provided for @airspaceFilterRpd.
+  ///
+  /// In en, this message translates to:
+  /// **'R / P / D'**
+  String get airspaceFilterRpd;
+
+  /// No description provided for @airspaceFilterGq.
+  ///
+  /// In en, this message translates to:
+  /// **'G / Q'**
+  String get airspaceFilterGq;
+
+  /// No description provided for @airspaceEmptyLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'No airspaces yet. Tap New and draw your first volume on the map.'**
+  String get airspaceEmptyLibrary;
+
+  /// No description provided for @airspaceNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No airspaces match your search.'**
+  String get airspaceNoMatches;
+
+  /// No description provided for @airspaceLocateVertices.
+  ///
+  /// In en, this message translates to:
+  /// **'Locate'**
+  String get airspaceLocateVertices;
+
+  /// No description provided for @airspaceIoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAir / GeoJSON'**
+  String get airspaceIoTitle;
+
+  /// No description provided for @airspaceIoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate standard airspace text, or parse an OpenAir snippet into the editor'**
+  String get airspaceIoSubtitle;
+
+  /// No description provided for @airspaceCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get airspaceCopyCode;
+
+  /// No description provided for @airspaceImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parse OpenAir text'**
+  String get airspaceImportTitle;
+
+  /// No description provided for @airspaceFillSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert sample'**
+  String get airspaceFillSample;
+
+  /// No description provided for @airspaceParseImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Parse and add to map'**
+  String get airspaceParseImport;
+
+  /// No description provided for @airspaceImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste OpenAir code (AC / AN / AL / AH / DP)…'**
+  String get airspaceImportHint;
+
+  /// No description provided for @airspaceSampleOpenAir.
+  ///
+  /// In en, this message translates to:
+  /// **'* Example data only — replace it with your own\nAC D\nAN Example danger area\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E'**
+  String get airspaceSampleOpenAir;
+
+  /// No description provided for @airspaceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved \"{name}\".'**
+  String airspaceSaved(String name);
+
+  /// No description provided for @airspaceCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created \"{name}\".'**
+  String airspaceCreated(String name);
+
+  /// No description provided for @airspaceDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted \"{name}\".'**
+  String airspaceDeleted(String name);
+
+  /// No description provided for @airspaceDuplicated.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicated \"{name}\".'**
+  String airspaceDuplicated(String name);
+
+  /// No description provided for @airspaceCopiedCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {format} code.'**
+  String airspaceCopiedCode(String format);
+
+  /// No description provided for @airspaceImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} airspaces.'**
+  String airspaceImported(int count);
+
+  /// No description provided for @airspaceImportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable airspaces found in that OpenAir text.'**
+  String get airspaceImportNone;
+
+  /// No description provided for @airspaceImportSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {count} invalid record(s).'**
+  String airspaceImportSkipped(int count);
+
+  /// No description provided for @airspaceServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server'**
+  String get airspaceServerTitle;
+
+  /// No description provided for @airspaceServerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the airspace file ParaBeacon Server currently publishes and add its volumes to this library'**
+  String get airspaceServerSubtitle;
+
+  /// No description provided for @airspaceServerApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply from server'**
+  String get airspaceServerApply;
+
+  /// No description provided for @airspaceServerApplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the airspace file from ParaBeacon Server…'**
+  String get airspaceServerApplying;
+
+  /// No description provided for @airspaceServerApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {count} airspaces from ParaBeacon Server.'**
+  String airspaceServerApplied(int count);
+
+  /// No description provided for @airspaceServerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The airspace file on ParaBeacon Server has no usable volumes.'**
+  String get airspaceServerEmpty;
+
+  /// No description provided for @airspaceServerNothingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library already has every airspace in the server file.'**
+  String get airspaceServerNothingNew;
+
+  /// No description provided for @airspaceServerNoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server has not published an airspace file yet.'**
+  String get airspaceServerNoFile;
+
+  /// No description provided for @airspaceServerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server request failed: {error}'**
+  String airspaceServerFailed(String error);
+
+  /// No description provided for @airspaceMinimumVertices.
+  ///
+  /// In en, this message translates to:
+  /// **'A polygon needs at least 3 vertices.'**
+  String get airspaceMinimumVertices;
+
+  /// No description provided for @airspaceVertexInserted.
+  ///
+  /// In en, this message translates to:
+  /// **'Inserted vertex V{index}.'**
+  String airspaceVertexInserted(int index);
+
+  /// No description provided for @airspaceVertexDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted the selected vertex.'**
+  String get airspaceVertexDeleted;
+
+  /// No description provided for @airspaceCircleCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle airspace created. Drag the edge handle to resize it.'**
+  String get airspaceCircleCreated;
+
+  /// No description provided for @airspaceGeometryDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Geometry editing finished.'**
+  String get airspaceGeometryDone;
+
+  /// No description provided for @airspaceMapReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Map view reset.'**
+  String get airspaceMapReset;
+
+  /// No description provided for @airspaceNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an airspace name.'**
+  String get airspaceNameRequired;
+
+  /// No description provided for @airspaceDefaultPolygonName.
+  ///
+  /// In en, this message translates to:
+  /// **'New polygon airspace #{index}'**
+  String airspaceDefaultPolygonName(int index);
+
+  /// No description provided for @airspaceDefaultCircleName.
+  ///
+  /// In en, this message translates to:
+  /// **'New circle airspace #{index}'**
+  String airspaceDefaultCircleName(int index);
+
+  /// No description provided for @airspaceCircleCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle centre (WGS84)'**
+  String get airspaceCircleCenter;
+
+  /// No description provided for @airspaceLatitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Latitude'**
+  String get airspaceLatitude;
+
+  /// No description provided for @airspaceLongitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Longitude'**
+  String get airspaceLongitude;
+
+  /// No description provided for @airspaceMapSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Map source'**
+  String get airspaceMapSource;
+
+  /// No description provided for @airspaceMapSourceGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Tactical grid (no basemap)'**
+  String get airspaceMapSourceGrid;
 }
 
 class _AppLocalizationsDelegate

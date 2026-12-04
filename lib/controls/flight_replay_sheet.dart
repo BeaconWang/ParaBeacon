@@ -691,7 +691,6 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                                                 ),
                                                 groundSpeed:
                                                     cur.data.groundSpeed,
-                                                label: l10n.replay3dStatSpd,
                                                 hasData: !inGap,
                                                 size: instrumentSize,
                                               ),

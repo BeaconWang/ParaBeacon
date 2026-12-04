@@ -280,8 +280,8 @@ class ControlWidget extends StatelessWidget {
           borderRadius: innerRadius,
           child: VerticalGraphControl(
             intervalSeconds: control.doubleSetting('interval', fallback: 60.0),
-            verticalStep: control.doubleSetting('verticalStep', fallback: 50.0),
-            dotSize: control.doubleSetting('dotSize', fallback: 3.0),
+            verticalStep: control.doubleSetting('verticalStep', fallback: 10.0),
+            dotSize: control.doubleSetting('dotSize', fallback: 2.6),
             showVerticalAcceleration: control.boolSetting(
               'showVerticalAcceleration',
               fallback: true,
@@ -296,8 +296,10 @@ class ControlWidget extends StatelessWidget {
         return ClipRRect(
           borderRadius: innerRadius,
           child: VarioControl(
-            maxScale: control.doubleSetting('maxScale', fallback: 8.0),
+            maxScale: control.doubleSetting('maxScale', fallback: 7.0),
             liquidGlass: control.boolSetting('liquidGlass', fallback: false),
+            showReadout: control.boolSetting('showReadout', fallback: true),
+            showScale: control.boolSetting('showVarioScale', fallback: true),
           ),
         );
       case 'vertical_speed':
@@ -514,6 +516,16 @@ class ControlWidget extends StatelessWidget {
           fallback: true,
         );
 
+        // Layouts saved before the mode setting only carry the old on/off
+        // toggle. Treat "on" as the full assistant (zoom + bubbles) until the
+        // settings sheet rewrites the key.
+        final assistMode = control.setting('thermalAssist');
+        final thermalAssist = assistMode is String
+            ? assistMode
+            : (control.boolSetting('showThermal', fallback: true)
+                  ? 'bubbles'
+                  : 'off');
+
         return ClipRRect(
           borderRadius: innerRadius,
           child: MapControl(
@@ -561,6 +573,10 @@ class ControlWidget extends StatelessWidget {
                 .doubleSetting('latestThermals', fallback: 8.0)
                 .round(),
             windAlgorithm: windAlg is String ? windAlg : 'classic',
+            thermalActionSound: control.boolSetting(
+              'thermalActionSound',
+              fallback: false,
+            ),
             showWind: control.boolSetting('showWind', fallback: true),
             showSun: control.boolSetting('showSun', fallback: false),
             showBearing: control.boolSetting('showBearing', fallback: false),
@@ -613,7 +629,8 @@ class ControlWidget extends StatelessWidget {
             ),
             showScale: control.boolSetting('showScale', fallback: true),
             showTrack: control.boolSetting('showTrack', fallback: true),
-            showThermal: control.boolSetting('showThermal', fallback: true),
+            thermalAssist: thermalAssist,
+            thermalDetect: control.boolSetting('thermalDetect', fallback: true),
             showAirspace: control.boolSetting('showAirspace', fallback: true),
             airspaceCount: control
                 .doubleSetting('airspaceCount', fallback: 20.0)

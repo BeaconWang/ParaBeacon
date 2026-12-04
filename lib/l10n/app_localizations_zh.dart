@@ -212,18 +212,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get paraBeaconServerAddressReset => '使用默认服务器';
 
   @override
-  String get shareCardFlatDesign => '扁平风格分享卡片';
-
-  @override
-  String get shareCardFlatDesignSubtitle => '使用扁平设计，而不是玻璃风格';
-
-  @override
-  String get shareCardCompactLayout => '紧凑分享卡片布局';
-
-  @override
-  String get shareCardCompactLayoutSubtitle => '开启：当前分组式手机布局。关闭：旧版经典分享卡片布局。';
-
-  @override
   String get shareCardMapSource => '分享卡片地图源';
 
   @override
@@ -882,6 +870,97 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get liveTrackingClaimContestLockedSubtitle =>
       '实时追踪开始后，当前飞行的竞赛认领状态将锁定；可为下一次飞行更改。';
+
+  @override
+  String get liveTrackingXContestAutoUpload => '自动认领到 XContest';
+
+  @override
+  String get liveTrackingXContestAutoUploadSubtitle =>
+      '落地并稳定 60 秒后，以私有状态上传 IGC。待上传记录会在应用恢复联网或回到前台时自动重试。';
+
+  @override
+  String get liveTrackingXContestUploadNeedsRelogin =>
+      '请先退出并重新登录 XContest，以启用此设备的飞行上传。';
+
+  @override
+  String get xcontestUploadStatusNotUploaded => '未上传';
+
+  @override
+  String get xcontestUploadStatusUploading => '上传中';
+
+  @override
+  String get xcontestUploadStatusPrivate => '已上传（私有）';
+
+  @override
+  String get xcontestUploadStatusPublic => '已上传（公开）';
+
+  @override
+  String get xcontestUploadStatusFailed => '上传失败';
+
+  @override
+  String get xcontestUploadStatusAlreadyUploaded => 'XContest 已有该飞行';
+
+  @override
+  String get xcontestUploadButton => '上传到 XContest';
+
+  @override
+  String get xcontestUploadTitle => '上传飞行到 XContest';
+
+  @override
+  String get xcontestUploadSignInRequired => '请先登录 XContest，再上传飞行记录。';
+
+  @override
+  String get xcontestUploadNeedsRelogin => '请退出并重新登录 XContest，以安全授权飞行记录上传。';
+
+  @override
+  String get xcontestUpload14DayWarning => '已超过 XContest 14 天有效认领期限，可能无法计入积分。';
+
+  @override
+  String get xcontestUploadGlider => '滑翔伞型号';
+
+  @override
+  String get xcontestUploadTakeoff => '起飞场';
+
+  @override
+  String get xcontestUploadTakeoffHelper =>
+      'XContest 认领航班必须填写起飞场名称，可直接输入或选择建议项';
+
+  @override
+  String get xcontestUploadPublic => '公开此飞行';
+
+  @override
+  String get xcontestUploadPrivateByDefault => '默认关闭；飞行记录将以私有状态上传。';
+
+  @override
+  String get xcontestUploadComment => '备注（可选）';
+
+  @override
+  String get xcontestUploadSuccessPrivate => '飞行记录已以私有状态上传到 XContest。';
+
+  @override
+  String get xcontestUploadSuccessPublic => '飞行记录已公开上传到 XContest。';
+
+  @override
+  String get xcontestUploadFailed => 'XContest 上传失败，飞行记录仍保存在本设备。';
+
+  @override
+  String get xcontestUploadAlreadySubmitted =>
+      'XContest 已收录过这条航迹（IGC 重复提交），本次未重复上传。';
+
+  @override
+  String get xcontestUploadStagePreparing => '正在准备 IGC 文件…';
+
+  @override
+  String get xcontestUploadStageAuthorising => '正在获取上传票据…';
+
+  @override
+  String get xcontestUploadStageUploading => '正在上传航迹…';
+
+  @override
+  String get xcontestUploadStageClaiming => '正在向 XContest 确认认领…';
+
+  @override
+  String get xcontestUploadStageFinishing => '正在收尾…';
 
   @override
   String get liveTrackingShowPublic => '显示公开追踪';
@@ -1824,6 +1903,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pageTemplateReplace => '替换页面布局';
+
+  @override
+  String pageTemplateFromLayout(String name) {
+    return '来自“$name”的页面';
+  }
+
+  @override
+  String pageTemplateControlCount(int count) {
+    return '$count 个控件';
+  }
 
   @override
   String get editMode => '编辑模式';
@@ -2909,6 +2998,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get controlNoSettings => '此控件没有可设置项。';
 
   @override
+  String get controlSettingsTabAppearance => '外观';
+
+  @override
+  String get controlSettingsTabMap => '地图';
+
+  @override
+  String get controlSettingsTabLayers => '图层';
+
+  @override
+  String get controlSettingsTabPilots => '飞行员';
+
+  @override
+  String get controlSettingsTabMarkers => '标记';
+
+  @override
+  String get controlSettingsTabPrecision => '精度';
+
+  @override
+  String get controlSettingsTabThermal => '热气流助理';
+
+  @override
   String get controlWindDir => '风向';
 
   @override
@@ -3185,6 +3295,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingVerticalGraphDotSize => '点大小';
+
+  @override
+  String get settingVarioShowReadout => '显示读数框';
+
+  @override
+  String get settingVarioShowScale => '显示刻度';
 
   @override
   String get settingTextColor => '文字颜色';
@@ -3559,7 +3675,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingShowTrack => '显示飞行航迹';
 
   @override
-  String get settingShowThermal => '显示热气流助手';
+  String get settingThermalAssist => '热气流助手';
+
+  @override
+  String get settingThermalAssistOff => '禁用';
+
+  @override
+  String get settingThermalAssistZoom => '仅缩放';
+
+  @override
+  String get settingThermalAssistBubbles => '气泡';
+
+  @override
+  String get settingThermalDetect => '热气流探测';
+
+  @override
+  String get settingThermalActionSound => '热气流动作声音';
+
+  @override
+  String get mapThermalStrongLift => '强上升气流';
+
+  @override
+  String get mapThermalTighten => '收紧转弯靠近核心';
+
+  @override
+  String get mapThermalFlatten => '压平曲线靠近核心';
+
+  @override
+  String mapThermalZoom(String zoom) {
+    return '$zoom× · 热气流';
+  }
 
   @override
   String get settingWindAlgorithm => '在计算中考虑风';
@@ -4394,6 +4539,80 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightDetailSiteNames => '地名';
 
   @override
+  String get flightDetailRouteXcScoring => '航线与 XC 算分';
+
+  @override
+  String get flightDetailXcScoreOptimal => 'XContest 得分（最优）';
+
+  @override
+  String flightDetailBestScore(String points) {
+    return '最优：$points 分';
+  }
+
+  @override
+  String flightDetailRouteValue(String route) {
+    return '路线：$route';
+  }
+
+  @override
+  String get flightDetailRouteThreeTurnpoint => '3 转折点自由航线';
+
+  @override
+  String get flightDetailRouteFlatTriangle => '扁平三角航线';
+
+  @override
+  String get flightDetailRouteFaiTriangle => 'FAI 三角航线';
+
+  @override
+  String flightDetailScoreEquation(String distance, String multiplier) {
+    return '$distance km × $multiplier×';
+  }
+
+  @override
+  String flightDetailTrackSubtitle(String distance) {
+    return '（全段 $distance km）';
+  }
+
+  @override
+  String get flightDetailLegsPrefix => '航段';
+
+  @override
+  String get flightDetailTriangleLegsPrefix => '三边';
+
+  @override
+  String flightDetailMinLegBelow(String ratio, String threshold) {
+    return '最短边 $ratio% < $threshold%';
+  }
+
+  @override
+  String flightDetailMinLegOk(String ratio, String threshold) {
+    return '最短边 $ratio% ≥ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOver(String ratio, String threshold) {
+    return '缺口 $ratio% > $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOk(String ratio, String threshold) {
+    return '缺口 $ratio% ≤ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingValue(String distance) {
+    return '闭合缺口 $distance';
+  }
+
+  @override
+  String flightDetailTrackEfficiencyValue(String percent, String exact) {
+    return '$percent%（$exact%）';
+  }
+
+  @override
+  String get flightDetailRouteMetricsUnavailable => '本次飞行暂无航线数据。';
+
+  @override
   String get flightExportShareCard => '分享卡片';
 
   @override
@@ -4401,6 +4620,59 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get flightShareCardNoAltitude => '无海拔数据';
+
+  @override
+  String shareCardPilotLine(String details) {
+    return '飞行员：$details';
+  }
+
+  @override
+  String shareCardMaxMinAlt(String max, String min) {
+    return '最高 $max · 最低 $min';
+  }
+
+  @override
+  String get shareCardRouteClosing => '航线与闭合指标';
+
+  @override
+  String get shareCardThreeTurnpointLegs => '3 转折点航段';
+
+  @override
+  String shareCardSegments(int count) {
+    return '$count 段';
+  }
+
+  @override
+  String shareCardMaxFromStartEff(String distance, String percent) {
+    return '离起点最远：$distance · 效率：$percent';
+  }
+
+  @override
+  String get shareCardSpeedGlideClimb => '速度、滑翔与爬升';
+
+  @override
+  String get shareCardAvgGround => '平均地速';
+
+  @override
+  String get shareCardAvgCruise => '平均巡航';
+
+  @override
+  String get shareCardAvgGlide => '平均滑翔比';
+
+  @override
+  String get shareCardMaxClimbSink => '最大升降率';
+
+  @override
+  String get shareCardClimb => '爬升';
+
+  @override
+  String get shareCardGlide => '滑翔';
+
+  @override
+  String get shareCardSink => '下沉';
+
+  @override
+  String get shareCardFlightSummary => '飞行概要';
 
   @override
   String flightShareCardFooter(int points) {
@@ -5267,11 +5539,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get altitudeAnnouncementGlideDescription =>
-      '垂直速度处于死区时升降音保持静音。飞行中垂直速度在死区内停留设定的延时后播报，之后只要仍在死区内，就按设定的间隔重复播报。';
+      '垂直速度处于死区时升降音保持静音。飞行中垂直速度在死区内停留设定的延时后播报，之后只要仍在死区内，最多按设定的间隔播报一次，反复进出死区也不会额外播报。';
 
   @override
   String altitudeAnnouncementGlideRange(String minimum, String maximum) {
     return '死区范围：$minimum 至 $maximum m/s';
+  }
+
+  @override
+  String get altitudeAnnouncementGlideUseVarioThresholds => '使用升降音阈值';
+
+  @override
+  String altitudeAnnouncementGlideVarioThresholds(String sink, String lift) {
+    return '升降音静音区间：下降 $sink 至上升 $lift m/s';
   }
 
   @override
@@ -5281,7 +5561,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String altitudeAnnouncementGlideRepeat(String seconds) {
-    return '停留在死区内时每 $seconds 秒重复播报';
+    return '最多每 $seconds 秒播报一次';
   }
 
   @override
@@ -5557,4 +5837,606 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get varioWaveformLong => '长音';
+
+  @override
+  String get dashboardLayoutManagerTitle => '仪表盘布局';
+
+  @override
+  String get dashboardLayoutCurrent => '当前仪表盘';
+
+  @override
+  String get dashboardLayoutLocalSection => '本机已保存';
+
+  @override
+  String get dashboardLayoutRemoteSection => 'ParaBeacon 服务器';
+
+  @override
+  String get dashboardLayoutLocalEmpty => '还没有保存的布局。';
+
+  @override
+  String get dashboardLayoutRemoteEmpty => '服务器上还没有布局。';
+
+  @override
+  String get dashboardLayoutSaveCurrent => '保存当前布局';
+
+  @override
+  String get dashboardLayoutSaveSnapshot => '用当前仪表盘更新';
+
+  @override
+  String get dashboardLayoutSaveTitle => '保存仪表盘布局';
+
+  @override
+  String get dashboardLayoutRenameTitle => '重命名布局';
+
+  @override
+  String get dashboardLayoutNameLabel => '布局名称';
+
+  @override
+  String get dashboardLayoutInvalidName => '请输入 1–60 个字符的名称。';
+
+  @override
+  String get dashboardLayoutUploadTitle => '上传到 ParaBeacon 服务器';
+
+  @override
+  String dashboardLayoutUploadConfirm(String name) {
+    return '将“$name”上传到 ParaBeacon 服务器？';
+  }
+
+  @override
+  String dashboardLayoutDeleteRemoteConfirm(String name) {
+    return '从 ParaBeacon 服务器删除“$name”？此操作无法撤销。';
+  }
+
+  @override
+  String dashboardLayoutDeleteLocalConfirm(String name) {
+    return '从本机删除“$name”？';
+  }
+
+  @override
+  String dashboardLayoutSnapshotConfirm(String name) {
+    return '用当前仪表盘更新“$name”？';
+  }
+
+  @override
+  String get dashboardLayoutApply => '应用到仪表盘';
+
+  @override
+  String get dashboardLayoutRename => '重命名';
+
+  @override
+  String get dashboardLayoutUpload => '上传';
+
+  @override
+  String get dashboardLayoutDelete => '删除';
+
+  @override
+  String dashboardLayoutPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 页',
+      one: '1 页',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardLayoutUntitledPage(int number) {
+    return '第 $number 页';
+  }
+
+  @override
+  String dashboardLayoutUpdatedAt(String date) {
+    return '更新于 $date';
+  }
+
+  @override
+  String get dashboardLayoutSaved => '布局已保存。';
+
+  @override
+  String get dashboardLayoutSaveFailed => '无法保存布局。';
+
+  @override
+  String get dashboardLayoutRenamed => '布局已重命名。';
+
+  @override
+  String get dashboardLayoutRenameFailed => '无法重命名布局。';
+
+  @override
+  String get dashboardLayoutDeleted => '布局已删除。';
+
+  @override
+  String get dashboardLayoutDeleteFailed => '无法删除布局。';
+
+  @override
+  String get dashboardLayoutUploaded => '布局已上传到 ParaBeacon 服务器。';
+
+  @override
+  String get dashboardLayoutUploadFailed => '无法上传布局。';
+
+  @override
+  String get dashboardLayoutDownloadFailed => '无法下载布局。';
+
+  @override
+  String get dashboardLayoutApplied => '布局已应用。';
+
+  @override
+  String get dashboardLayoutSignInRequired => '请先登录 ParaBeacon 账号以管理服务器上的布局。';
+
+  @override
+  String get dashboardLayoutLimitReached => '已达到布局数量上限。';
+
+  @override
+  String get dashboardLayoutTooLarge => '该布局过大，无法上传。';
+
+  @override
+  String get dashboardLayoutRefresh => '刷新';
+
+  @override
+  String get dashboardLayoutLoadFailed => '无法加载服务器布局。';
+
+  @override
+  String get dashboardLayoutRenamePage => '重命名页面';
+
+  @override
+  String get dashboardLayoutPageNameLabel => '页面名称';
+
+  @override
+  String get dashboardLayoutPageNameHint => '留空表示无标题页面。';
+
+  @override
+  String get dashboardLayoutPageRenamed => '页面已重命名。';
+
+  @override
+  String get dashboardLayoutPageRenameFailed => '无法重命名页面。';
+
+  @override
+  String get dashboardLayoutSelectPages => '要上传的页面';
+
+  @override
+  String get dashboardLayoutSelectAllPages => '全选';
+
+  @override
+  String get dashboardLayoutSelectPagesRequired => '请至少选择一页。';
+
+  @override
+  String dashboardLayoutRemotePageConfirm(String name) {
+    return '重命名页面会同时更新 ParaBeacon 服务器上的“$name”。';
+  }
+
+  @override
+  String get dashboardLayoutApplyTitle => '应用布局';
+
+  @override
+  String get dashboardLayoutApplyEntire => '整个仪表盘';
+
+  @override
+  String get dashboardLayoutApplyEntireSubtitle => '替换仪表盘的所有页面。';
+
+  @override
+  String get dashboardLayoutApplyPage => '仅当前页';
+
+  @override
+  String get dashboardLayoutApplyPageSubtitle => '只替换当前显示的页面。';
+
+  @override
+  String get dashboardLayoutApplyChoosePage => '要应用的页面';
+
+  @override
+  String get dashboardLayoutSearchHint => '搜索布局、页面或飞行员';
+
+  @override
+  String get dashboardLayoutYou => '我';
+
+  @override
+  String get dashboardLayoutNoMatches => '没有匹配的布局。';
+
+  @override
+  String get dashboardLayoutLike => '点赞';
+
+  @override
+  String get dashboardLayoutUnlike => '取消点赞';
+
+  @override
+  String get dashboardLayoutLikeFailed => '无法更新点赞。';
+
+  @override
+  String get dashboardLayoutUseAsTemplate => '用作页面模板';
+
+  @override
+  String get dashboardLayoutUsingAsTemplate => '已用作页面模板';
+
+  @override
+  String get airspaceEditor => '空域编辑';
+
+  @override
+  String get airspaceEditorSubtitle => '绘制、编辑、导入与导出空域';
+
+  @override
+  String airspaceEditorSummary(int total, int active) {
+    return '共 $total 个 · 启用 $active 个';
+  }
+
+  @override
+  String get airspaceEditorEmptySummary => '暂无空域';
+
+  @override
+  String get airspaceTabMap => '地图';
+
+  @override
+  String get airspaceTabLibrary => '空域库';
+
+  @override
+  String get airspaceTabIo => '导入/导出';
+
+  @override
+  String get airspaceMapTitle => '空域标绘与编辑图';
+
+  @override
+  String airspaceMapActiveStats(int active, int total) {
+    return '启用 $active / $total 区';
+  }
+
+  @override
+  String airspaceMapScale(String value) {
+    return '比例尺 $value km';
+  }
+
+  @override
+  String get airspaceDrawPolygonTitle => '多边形空域绘制中';
+
+  @override
+  String airspaceDrawPolygonMeta(int count, String area) {
+    return '已落点 $count 个 · 面积 $area km²';
+  }
+
+  @override
+  String get airspaceDrawCircleTitle => '圆形空域创建模式';
+
+  @override
+  String get airspaceDrawCircleMeta => '点击地图任意位置作为圆心生成圆形空域';
+
+  @override
+  String get airspaceUndo => '撤销';
+
+  @override
+  String get airspaceFinishDrawing => '完成绘制';
+
+  @override
+  String get airspaceGeometryEdit => '几何编辑';
+
+  @override
+  String get airspacePropertiesAndVertices => '属性/顶点表';
+
+  @override
+  String airspacePolygonMetrics(String area, String perimeter) {
+    return '$area km² · 周长 $perimeter km';
+  }
+
+  @override
+  String get airspaceNudgeNorth => '北移（纬度 +0.0005°）';
+
+  @override
+  String get airspaceNudgeSouth => '南移（纬度 −0.0005°）';
+
+  @override
+  String get airspaceNudgeWest => '西移（经度 −0.0005°）';
+
+  @override
+  String get airspaceNudgeEast => '东移（经度 +0.0005°）';
+
+  @override
+  String get airspaceDeleteVertex => '删点';
+
+  @override
+  String get airspaceToolSelect => '点选/编辑';
+
+  @override
+  String get airspaceToolPolygon => '画多边形';
+
+  @override
+  String get airspaceToolCircle => '画圆形区';
+
+  @override
+  String get airspaceZoomIn => '放大';
+
+  @override
+  String get airspaceZoomOut => '缩小';
+
+  @override
+  String get airspaceZoomReset => '重置视图';
+
+  @override
+  String get airspaceDrawerTitle => '空域属性与顶点坐标编辑';
+
+  @override
+  String get airspaceDuplicate => '复制';
+
+  @override
+  String get airspacePropertiesTab => '属性';
+
+  @override
+  String airspaceVerticesTab(int count) {
+    return '顶点（$count）';
+  }
+
+  @override
+  String get airspaceNameLabel => '空域名称 (AN)';
+
+  @override
+  String get airspaceEnabled => '启用';
+
+  @override
+  String get airspaceClassLabel => '空域类型 / 等级 (AC)';
+
+  @override
+  String get airspaceClassCtr => 'CTR 管制';
+
+  @override
+  String get airspaceClassTma => 'TMA 终端';
+
+  @override
+  String get airspaceClassRestricted => 'R 限制区';
+
+  @override
+  String get airspaceClassProhibited => 'P 禁飞区';
+
+  @override
+  String get airspaceClassDanger => 'D 危险区';
+
+  @override
+  String get airspaceClassGunnery => 'Q 炮射区';
+
+  @override
+  String get airspaceClassGliding => 'G 滑翔区';
+
+  @override
+  String get airspaceAltitudeBand => '高度上下限 (AL / AH)';
+
+  @override
+  String get airspaceMeters => '米 (m)';
+
+  @override
+  String get airspaceFeet => '英尺 (ft)';
+
+  @override
+  String get airspaceLowerLimit => '下限 (AL)';
+
+  @override
+  String get airspaceUpperLimit => '上限 (AH)';
+
+  @override
+  String get airspaceCircleRadiusLabel => '圆形空域半径 (DC)';
+
+  @override
+  String get airspaceFrequency => '频率 (MHz)';
+
+  @override
+  String get airspaceNote => '空域备注';
+
+  @override
+  String get airspaceVertexSequence => 'WGS84 顶点序列（纬度 / 经度）';
+
+  @override
+  String get airspaceInsertVertex => '+ 插入顶点';
+
+  @override
+  String get airspaceSaveChanges => '保存更改';
+
+  @override
+  String get airspaceLibraryTitle => '空域库管理';
+
+  @override
+  String get airspaceLibrarySubtitle => '检索、筛选、复制与批量启用/停用空域';
+
+  @override
+  String get airspaceBatchOperations => '批量操作';
+
+  @override
+  String get airspaceExitBatch => '退出批量';
+
+  @override
+  String get airspaceNew => '+ 新建';
+
+  @override
+  String airspaceSelectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get airspaceBatchEnable => '批量启用';
+
+  @override
+  String get airspaceBatchDisable => '批量停用';
+
+  @override
+  String get airspaceExportSelected => '导出选中';
+
+  @override
+  String get airspaceBatchSelectAll => '全选';
+
+  @override
+  String get airspaceBatchSelectNone => '取消全选';
+
+  @override
+  String get airspaceBatchDelete => '删除所选';
+
+  @override
+  String get airspaceBatchDeleteTitle => '删除空域';
+
+  @override
+  String airspaceBatchDeleteMessage(int count) {
+    return '将从本机删除选中的 $count 个空域，此操作不可撤销。';
+  }
+
+  @override
+  String airspaceBatchDeleted(int count) {
+    return '已删除 $count 个空域';
+  }
+
+  @override
+  String get airspaceSearchHint => '搜索空域名称、等级或频率…';
+
+  @override
+  String get airspaceFilterAll => '全部';
+
+  @override
+  String get airspaceFilterCtrTma => 'CTR / TMA';
+
+  @override
+  String get airspaceFilterRpd => 'R / P / D';
+
+  @override
+  String get airspaceFilterGq => 'G / Q';
+
+  @override
+  String get airspaceEmptyLibrary => '还没有空域。点击「新建」在地图上绘制第一个空域。';
+
+  @override
+  String get airspaceNoMatches => '未找到匹配的空域';
+
+  @override
+  String get airspaceLocateVertices => '定位顶点';
+
+  @override
+  String get airspaceIoTitle => 'OpenAir / GeoJSON';
+
+  @override
+  String get airspaceIoSubtitle => '实时生成标准空域文本，或将 OpenAir 片段解析导入编辑器';
+
+  @override
+  String get airspaceCopyCode => '复制代码';
+
+  @override
+  String get airspaceImportTitle => 'OpenAir 文本解析导入';
+
+  @override
+  String get airspaceFillSample => '填充示例文本';
+
+  @override
+  String get airspaceParseImport => '解析并添加到地图';
+
+  @override
+  String get airspaceImportHint => '粘贴标准 OpenAir 代码 (AC / AN / AL / AH / DP)…';
+
+  @override
+  String get airspaceSampleOpenAir =>
+      '* 仅为示例数据，请替换为你自己的空域\nAC D\nAN 示例危险区\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E';
+
+  @override
+  String airspaceSaved(String name) {
+    return '已保存「$name」';
+  }
+
+  @override
+  String airspaceCreated(String name) {
+    return '已创建「$name」';
+  }
+
+  @override
+  String airspaceDeleted(String name) {
+    return '已删除「$name」';
+  }
+
+  @override
+  String airspaceDuplicated(String name) {
+    return '已复制「$name」';
+  }
+
+  @override
+  String airspaceCopiedCode(String format) {
+    return '已复制 $format 代码';
+  }
+
+  @override
+  String airspaceImported(int count) {
+    return '已导入 $count 个空域';
+  }
+
+  @override
+  String get airspaceImportNone => '未解析到可用空域，请检查 OpenAir 文本';
+
+  @override
+  String airspaceImportSkipped(int count) {
+    return '已跳过 $count 条无效记录';
+  }
+
+  @override
+  String get airspaceServerTitle => 'ParaBeacon 服务器';
+
+  @override
+  String get airspaceServerSubtitle => '下载 ParaBeacon 服务器当前发布的空域文件并加入本机空域库';
+
+  @override
+  String get airspaceServerApply => '从服务器应用';
+
+  @override
+  String get airspaceServerApplying => '正在从 ParaBeacon 服务器下载空域文件…';
+
+  @override
+  String airspaceServerApplied(int count) {
+    return '已从 ParaBeacon 服务器应用 $count 个空域';
+  }
+
+  @override
+  String get airspaceServerEmpty => '服务器上的空域文件没有可用空域';
+
+  @override
+  String get airspaceServerNothingNew => '本地空域库已包含服务器文件中的全部空域';
+
+  @override
+  String get airspaceServerNoFile => 'ParaBeacon 服务器尚未发布空域文件';
+
+  @override
+  String airspaceServerFailed(String error) {
+    return 'ParaBeacon 服务器请求失败：$error';
+  }
+
+  @override
+  String get airspaceMinimumVertices => '多边形至少需要 3 个顶点';
+
+  @override
+  String airspaceVertexInserted(int index) {
+    return '已插入顶点 V$index';
+  }
+
+  @override
+  String get airspaceVertexDeleted => '已删除选中顶点';
+
+  @override
+  String get airspaceCircleCreated => '已创建圆形空域，可拖动边缘手柄调整半径';
+
+  @override
+  String get airspaceGeometryDone => '已完成几何编辑';
+
+  @override
+  String get airspaceMapReset => '已重置地图视野';
+
+  @override
+  String get airspaceNameRequired => '请输入空域名称';
+
+  @override
+  String airspaceDefaultPolygonName(int index) {
+    return '新建多边形空域 #$index';
+  }
+
+  @override
+  String airspaceDefaultCircleName(int index) {
+    return '新建圆形空域 #$index';
+  }
+
+  @override
+  String get airspaceCircleCenter => '圆心坐标 (WGS84)';
+
+  @override
+  String get airspaceLatitude => '纬度';
+
+  @override
+  String get airspaceLongitude => '经度';
+
+  @override
+  String get airspaceMapSource => '地图源';
+
+  @override
+  String get airspaceMapSourceGrid => '战术网格（无底图）';
 }

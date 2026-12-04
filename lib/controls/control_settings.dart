@@ -87,13 +87,13 @@ class ControlSetting {
     required this.label,
     required this.defaultValue,
     required this.options,
+    this.visibleWhenKey,
   }) : kind = SettingKind.choice,
        min = 0,
        max = 1,
        divisions = null,
        unit = '',
-       maxDecimalPlaces = 0,
-       visibleWhenKey = null;
+       maxDecimalPlaces = 0;
 
   /// A color setting. The picker uses the shared preset palette and supports
   /// custom ARGB color numbers.
@@ -280,8 +280,12 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingLatestThermals;
     case 'showTrack':
       return l10n.settingShowTrack;
-    case 'showThermal':
-      return l10n.settingShowThermal;
+    case 'thermalAssist':
+      return l10n.settingThermalAssist;
+    case 'thermalDetect':
+      return l10n.settingThermalDetect;
+    case 'thermalActionSound':
+      return l10n.settingThermalActionSound;
     case 'windAlgorithm':
       return l10n.settingWindAlgorithm;
     case 'showWind':
@@ -292,6 +296,8 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingShowBearing;
     case 'showTask':
       return l10n.settingShowCompetitionTask;
+    case 'filterOtherPilotsByTask':
+      return l10n.competitionMapTaskFilter;
     case 'showTakeoffLine':
       return l10n.settingShowTakeoffLine;
     case 'showTakeoffPoint':
@@ -432,6 +438,10 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingVerticalGraphStep;
     case 'dotSize':
       return l10n.settingVerticalGraphDotSize;
+    case 'showReadout':
+      return l10n.settingVarioShowReadout;
+    case 'showVarioScale':
+      return l10n.settingVarioShowScale;
     // `format` is shared by the heading and wind-direction controls; both use
     // the same label and option set.
     case 'format':
@@ -572,6 +582,17 @@ String? _settingOptionLabel(
           return l10n.settingWindAlgorithmParticle;
       }
       return null;
+    case 'thermalAssist':
+      switch (optionKey) {
+        case 'off':
+          return l10n.settingThermalAssistOff;
+        case 'zoom':
+          return l10n.settingThermalAssistZoom;
+        case 'bubbles':
+          return l10n.settingThermalAssistBubbles;
+      }
+      return null;
+
     default:
       return null;
   }
@@ -756,7 +777,7 @@ const Map<String, List<ControlSetting>> _typeSettings = {
     ControlSetting.slider(
       key: 'verticalStep',
       label: 'Vertical step',
-      defaultValue: 50.0,
+      defaultValue: 10.0,
       min: 5.0,
       max: 500.0,
       divisions: 99,
@@ -765,10 +786,10 @@ const Map<String, List<ControlSetting>> _typeSettings = {
     ControlSetting.slider(
       key: 'dotSize',
       label: 'Dot size',
-      defaultValue: 3.0,
+      defaultValue: 2.6,
       min: 1.0,
       max: 8.0,
-      divisions: 14,
+      divisions: 35,
       unit: 'px',
     ),
     ControlSetting.toggle(
@@ -815,7 +836,7 @@ const Map<String, List<ControlSetting>> _typeSettings = {
     ControlSetting.slider(
       key: 'maxScale',
       label: 'Scale (max)',
-      defaultValue: 8.0,
+      defaultValue: 7.0,
       min: 2.0,
       max: 12.0,
       divisions: 10,
@@ -825,6 +846,16 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       key: 'liquidGlass',
       label: 'Glass bottle / liquid fill',
       defaultValue: false,
+    ),
+    ControlSetting.toggle(
+      key: 'showReadout',
+      label: 'Show reading badge',
+      defaultValue: true,
+    ),
+    ControlSetting.toggle(
+      key: 'showVarioScale',
+      label: 'Show scale',
+      defaultValue: true,
     ),
   ],
   'vertical_speed': [
@@ -1154,10 +1185,21 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       label: 'Show flight track',
       defaultValue: true,
     ),
+    ControlSetting.choice(
+      key: 'thermalAssist',
+      label: 'Thermal assistant',
+      defaultValue: 'bubbles',
+      options: {'off': 'Disabled', 'zoom': 'Zoom only', 'bubbles': 'Bubbles'},
+    ),
     ControlSetting.toggle(
-      key: 'showThermal',
-      label: 'Show thermal assistant',
+      key: 'thermalDetect',
+      label: 'Thermal detection',
       defaultValue: true,
+    ),
+    ControlSetting.toggle(
+      key: 'thermalActionSound',
+      label: 'Thermal action sound',
+      defaultValue: false,
     ),
     ControlSetting.choice(
       key: 'windAlgorithm',
@@ -1260,6 +1302,9 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       label: 'Display map scale',
       defaultValue: true,
     ),
+    // Master switch for every airspace drawn on the map: the OpenAir file and
+    // the pilot's own airspace-editor library alike. Off means the overlay is
+    // not built at all, so the map stays cheap on large datasets.
     ControlSetting.toggle(
       key: 'showAirspace',
       label: 'Show airspace',
@@ -1272,6 +1317,8 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       min: 0.0,
       max: 60.0,
       divisions: 60,
+      // Nothing to count while the overlay is hidden.
+      visibleWhenKey: 'showAirspace',
     ),
     ControlSetting.toggle(
       key: 'showLegend',

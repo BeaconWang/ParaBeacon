@@ -6,6 +6,7 @@ import '../controls/dash_page.dart';
 import '../controls/placed_control.dart';
 import '../l10n/app_localizations.dart';
 import 'imported_page_template_data.dart';
+import 'layout_store.dart';
 import 'map_source.dart' show defaultMapSourceIdForLocale;
 
 enum DashboardPageTemplate { defaultLayout, land, competitionSpectator }
@@ -30,6 +31,30 @@ extension DashboardPageTemplateDetails on DashboardPageTemplate {
     DashboardPageTemplate.competitionSpectator =>
       'Competition map and task view',
   };
+}
+
+/// One ready-to-apply page layout offered by the "Page layout template" chooser.
+///
+/// Built-in templates come from [DashboardPageTemplate]; when a dashboard
+/// layout is selected on the ParaBeacon Server its pages are offered instead.
+@immutable
+class PageLayoutTemplate {
+  const PageLayoutTemplate({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.sourceControls,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final IconData icon;
+
+  /// Controls in the template's own grid coordinates; they are rescaled to the
+  /// device grid when the template is applied.
+  final List<PlacedControl> sourceControls;
 }
 
 class DashboardPageTemplates {
@@ -72,13 +97,82 @@ class DashboardPageTemplates {
         .toList(growable: false);
   }
 
+  /// The built-in templates, shown when no server layout is selected.
+  static List<PageLayoutTemplate> builtIn(AppLocalizations l10n) => all
+      .map(
+        (template) => PageLayoutTemplate(
+          id: 'builtin.${template.name}',
+          title: template.titleOf(l10n),
+          description: template.descriptionOf(l10n),
+          icon: template.icon,
+          sourceControls: _sourceControls[template]!,
+        ),
+      )
+      .toList(growable: false);
+
+  /// One template per page of [layout], so the chooser offers exactly the pages
+  /// of the dashboard layout selected on the ParaBeacon Server.
+  static List<PageLayoutTemplate> fromLayout({
+    required SavedLayout layout,
+    required String layoutName,
+    required AppLocalizations l10n,
+  }) => [
+    for (var index = 0; index < layout.pages.length; index++)
+      PageLayoutTemplate(
+        id: 'server.$index',
+        title: _pageTemplateTitle(layout.pages[index], index, l10n),
+        description: l10n.pageTemplateControlCount(
+          layout.pages[index].controls.length,
+        ),
+        icon: layout.pages[index].icon,
+        sourceControls: layout.pages[index].controls,
+      ),
+  ];
+
+  static String _pageTemplateTitle(
+    DashPage page,
+    int index,
+    AppLocalizations l10n,
+  ) {
+    final title = page.title?.trim();
+    if (title != null && title.isNotEmpty) return title;
+    return l10n.dashboardLayoutUntitledPage(index + 1);
+  }
+
+  /// Rescales [PageLayoutTemplate.sourceControls] onto the device grid.
+  static List<PlacedControl> createControlsFor({
+    required PageLayoutTemplate template,
+    required Size viewport,
+    required double gridSize,
+    required String Function() nextInstanceId,
+  }) => _createControls(
+    sourceControls: template.sourceControls,
+    compactPriority: _compactPriorityFor(template.sourceControls),
+    viewport: viewport,
+    gridSize: gridSize,
+    nextInstanceId: nextInstanceId,
+  );
+
   static List<PlacedControl> createControls({
     required DashboardPageTemplate template,
     required Size viewport,
     required double gridSize,
     required String Function() nextInstanceId,
+  }) => _createControls(
+    sourceControls: _sourceControls[template]!,
+    compactPriority: _compactPriorityOf(template),
+    viewport: viewport,
+    gridSize: gridSize,
+    nextInstanceId: nextInstanceId,
+  );
+
+  static List<PlacedControl> _createControls({
+    required List<PlacedControl> sourceControls,
+    required List<String> compactPriority,
+    required Size viewport,
+    required double gridSize,
+    required String Function() nextInstanceId,
   }) {
-    final sourceControls = _sourceControls[template]!;
     final cols = (viewport.width / gridSize).round().clamp(1, 1000);
     final rows = (viewport.height / gridSize).round().clamp(1, 1000);
     final columnEdges = _edgesFor(
@@ -94,7 +188,7 @@ class DashboardPageTemplates {
 
     if (mappedColumns == null || mappedRows == null) {
       return _createCompactControls(
-        template: template,
+        priority: compactPriority,
         sourceControls: sourceControls,
         cols: cols,
         rows: rows,
@@ -118,6 +212,35 @@ class DashboardPageTemplates {
         )
         .toList(growable: false);
   }
+
+  /// Compact-layout preference for an arbitrary page: the map keeps its space,
+  /// then the remaining controls in page order.
+  static List<String> _compactPriorityFor(List<PlacedControl> controls) {
+    final priority = <String>[];
+    for (final control in controls) {
+      if (!priority.contains(control.type.id)) priority.add(control.type.id);
+    }
+    if (priority.remove('map')) priority.insert(0, 'map');
+    return priority;
+  }
+
+  static List<String> _compactPriorityOf(DashboardPageTemplate template) =>
+      switch (template) {
+        DashboardPageTemplate.defaultLayout => const [
+          'status_line',
+          'map',
+          'flight_button',
+          'vario',
+          'compass_wind',
+          'vertical_graph',
+        ],
+        DashboardPageTemplate.land => const [
+          'map',
+          'default_landing_waypoint',
+          'nearest_landing_waypoint',
+        ],
+        DashboardPageTemplate.competitionSpectator => const ['map'],
+      };
 
   static List<DashPage> createPages({
     required AppLocalizations l10n,
@@ -169,28 +292,12 @@ class DashboardPageTemplates {
   }
 
   static List<PlacedControl> _createCompactControls({
-    required DashboardPageTemplate template,
+    required List<String> priority,
     required List<PlacedControl> sourceControls,
     required int cols,
     required int rows,
     required String Function() nextInstanceId,
   }) {
-    final priority = switch (template) {
-      DashboardPageTemplate.defaultLayout => const [
-        'status_line',
-        'map',
-        'flight_button',
-        'vario',
-        'compass_wind',
-        'vertical_graph',
-      ],
-      DashboardPageTemplate.land => const [
-        'map',
-        'default_landing_waypoint',
-        'nearest_landing_waypoint',
-      ],
-      DashboardPageTemplate.competitionSpectator => const ['map'],
-    };
     final controlsByType = {
       for (final control in sourceControls) control.type.id: control,
     };

@@ -26,7 +26,7 @@ void main() {
       expect(archive.files.single.isCompressed, isTrue);
       expect(
         jsonDecode(utf8.decode(archive.files.single.content as List<int>)),
-        track.toJson(),
+        track.toJson(includeLocalState: false),
       );
     },
   );

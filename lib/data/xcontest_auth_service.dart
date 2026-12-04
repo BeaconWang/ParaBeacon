@@ -24,6 +24,7 @@ class XContestAuthService extends ChangeNotifier {
   static const _uidKey = 'xcontest_uid';
   static const _usernameKey = 'xcontest_username';
   static const _fullNameKey = 'xcontest_full_name';
+  static const _uploadPasswordKey = 'xcontest_upload_password';
 
   final http.Client _client;
   final FlutterSecureStorage _storage;
@@ -34,6 +35,7 @@ class XContestAuthService extends ChangeNotifier {
   String? _uid;
   String? _username;
   String? _fullName;
+  String? _uploadPassword;
   String? _errorCode;
   String? _errorMessage;
 
@@ -44,6 +46,9 @@ class XContestAuthService extends ChangeNotifier {
   String? get username => _username;
   String? get uid => _uid;
   String? get fullName => _fullName;
+  bool get canUploadTracklogs =>
+      _username?.isNotEmpty == true && _uploadPassword?.isNotEmpty == true;
+  String? get uploadPassword => _uploadPassword;
 
   /// Safe account fields for display. The access token is intentionally excluded.
   Map<String, String> get accountInformation => {
@@ -60,6 +65,7 @@ class XContestAuthService extends ChangeNotifier {
     _uid = await _storage.read(key: _uidKey);
     _username = await _storage.read(key: _usernameKey);
     _fullName = await _storage.read(key: _fullNameKey);
+    _uploadPassword = await _storage.read(key: _uploadPasswordKey);
     _loaded = true;
     notifyListeners();
   }
@@ -93,8 +99,9 @@ class XContestAuthService extends ChangeNotifier {
               'grant_type': 'password',
               'clientid': 'xctrack',
               'username': normalizedUsername,
-              // Do not persist or log the password; it is sent only for this
-              // request, matching XContest's password grant.
+              // The credential is kept only in platform secure storage after
+              // successful login because XContest's IGC upload endpoint also
+              // requires it; it is never written to preferences or logs.
               'password': password,
             },
           )
@@ -117,7 +124,9 @@ class XContestAuthService extends ChangeNotifier {
       _uid = _stringOrNull(decoded?['uid']);
       _fullName = _stringOrNull(decoded?['full_name']);
       _username = normalizedUsername;
+      _uploadPassword = password;
       await _storage.write(key: _tokenKey, value: _token);
+      await _storage.write(key: _uploadPasswordKey, value: password);
       await _writeOrDelete(_uidKey, _uid);
       await _writeOrDelete(_usernameKey, _username);
       await _writeOrDelete(_fullNameKey, _fullName);
@@ -180,12 +189,14 @@ class XContestAuthService extends ChangeNotifier {
     _uid = null;
     _username = null;
     _fullName = null;
+    _uploadPassword = null;
     _errorCode = null;
     _errorMessage = null;
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _uidKey);
     await _storage.delete(key: _usernameKey);
     await _storage.delete(key: _fullNameKey);
+    await _storage.delete(key: _uploadPasswordKey);
     notifyListeners();
   }
 }

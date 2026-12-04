@@ -66,17 +66,21 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'pb.language': 'en'});
+    // The settings sheet is taller than the default 800×600 test surface, and a
+    // cramped viewport pushes the map-source menu off the tappable area.
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final settings = FlightDetailsSettings.instance;
     final verticalSpeedSettings = VerticalSpeedSettings.instance;
     final shareCardSettings = ShareCardSettings.instance;
     await shareCardSettings.load();
     await UserAgentSettings.instance.load();
-    expect(shareCardSettings.mapSourceId, 'none');
+    expect(shareCardSettings.mapSourceId, 'google-sat');
     expect(
       UserAgentSettings.instance.userAgent,
       UserAgentSettings.chromeDefault,
     );
-    expect(shareCardSettings.compactLayout, isTrue);
     await settings.setFilterVarioOutliers(true);
     await verticalSpeedSettings.setAverageWindowSeconds(2.0);
 
@@ -110,8 +114,9 @@ void main() {
     expect(find.text('Share card map source'), findsOneWidget);
     expect(find.text('Network User-Agent'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-    expect(find.text('Compact share card layout'), findsOneWidget);
-    expect(find.byType(Slider), findsNWidgets(4));
+    expect(find.text('Flat share cards'), findsNothing);
+    expect(find.text('Compact share card layout'), findsNothing);
+    expect(find.byType(Slider), findsNWidgets(5));
     expect(settings.filterVarioOutliers, isTrue);
 
     final userAgentTile = find.text('Network User-Agent');
@@ -126,12 +131,6 @@ void main() {
       UserAgentSettings.instance.userAgent,
       UserAgentSettings.chromeDefault,
     );
-
-    final compactLayoutTile = find.text('Compact share card layout');
-    await tester.ensureVisible(compactLayoutTile);
-    await tester.tap(compactLayoutTile);
-    await tester.pumpAndSettle();
-    expect(shareCardSettings.compactLayout, isFalse);
 
     final mapSourceDropdown = find.byType(DropdownButtonFormField<String>);
     await tester.ensureVisible(mapSourceDropdown);
@@ -155,6 +154,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(settings.filterVarioOutliers, isFalse);
-    expect(find.byType(Slider), findsOneWidget);
+    // The averaging window and the competition radius stay visible.
+    expect(find.byType(Slider), findsNWidgets(2));
   });
 }

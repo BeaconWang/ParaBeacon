@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../data/aircraft_settings.dart';
 import '../data/flight_aircraft_editor.dart';
 import '../data/flight_derived_stats.dart';
-import '../data/flight_details_settings.dart';
 import '../data/flight_export_service.dart';
 import '../data/flight_library_io.dart';
 import '../data/flight_log_sync_service.dart';
@@ -15,13 +17,14 @@ import '../data/flight_report_service.dart';
 import '../data/flight_share_card_service.dart';
 import '../data/geo_name_settings.dart';
 import '../data/igc_import_service.dart';
+import '../data/xcontest_auth_service.dart';
+import '../data/xcontest_flight_upload_service.dart';
 import '../data/reverse_geocoder_service.dart';
-import '../l10n/aircraft_l10n.dart';
 import '../l10n/app_localizations.dart';
 import 'app_notice.dart';
+import 'flight_details_page.dart';
 import 'flight_replay_sheet.dart';
 import 'flight_statistics_sheet.dart';
-import 'map_picker_sheet.dart' show showMapLocationSheet;
 import 'replay_gaps.dart' show formatGapDuration;
 import 'track_3d_sheet.dart';
 
@@ -192,6 +195,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   void initState() {
     super.initState();
     _recorder.addListener(_onChanged);
+    // Upload/auth notifications drive the per-flight sync status, so the list
+    // reflects a finished upload without waiting for a rebuild elsewhere.
+    XContestAuthService.instance.addListener(_onChanged);
+    XContestFlightUploadService.instance.addListener(_onChanged);
     // Prime the geo settings for the site-name actions.
     GeoNameSettings.instance.load();
   }
@@ -199,6 +206,8 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   @override
   void dispose() {
     _recorder.removeListener(_onChanged);
+    XContestAuthService.instance.removeListener(_onChanged);
+    XContestFlightUploadService.instance.removeListener(_onChanged);
     super.dispose();
   }
 
@@ -229,6 +238,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               // Header.
               _buildHeader(theme, tracks),
               const Divider(height: 1),
+              const _XContestUploadProgressStrip(),
               Expanded(
                 child: tracks.isEmpty
                     ? _empty(theme)
@@ -472,7 +482,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 color: theme.colorScheme.onPrimaryContainer,
               ),
             ),
-      isThreeLine: route.isNotEmpty,
+      isThreeLine: true,
       titleAlignment: ListTileTitleAlignment.center,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,12 +529,41 @@ class _FlightsSheetState extends State<_FlightsSheet> {
             ),
         ],
       ),
-      subtitle: Text(
-        l10n.flightsListSubtitle(
-          _fmtDuration(track.duration),
-          (track.distanceM / 1000).toStringAsFixed(2),
-          track.pointCount,
-        ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l10n.flightsListSubtitle(
+              _fmtDuration(track.duration),
+              (track.distanceM / 1000).toStringAsFixed(2),
+              track.pointCount,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Icon(
+                _xcontestStatusIcon(track.xcontestUploadStatus),
+                size: 14,
+                color: _xcontestStatusColor(theme, track.xcontestUploadStatus),
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: _xcontestStatusColor(
+                      theme,
+                      track.xcontestUploadStatus,
+                    ),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       trailing: _selectionMode
           ? null
@@ -559,6 +598,45 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       onLongPress: () => _enterSelectionModeWith(track),
     );
   }
+
+  String _xcontestStatusLabel(
+    AppLocalizations l10n,
+    XContestFlightUploadStatus status,
+  ) => switch (status) {
+    XContestFlightUploadStatus.notUploaded =>
+      l10n.xcontestUploadStatusNotUploaded,
+    XContestFlightUploadStatus.uploading => l10n.xcontestUploadStatusUploading,
+    XContestFlightUploadStatus.uploadedPrivate =>
+      l10n.xcontestUploadStatusPrivate,
+    XContestFlightUploadStatus.uploadedPublic =>
+      l10n.xcontestUploadStatusPublic,
+    XContestFlightUploadStatus.failed => l10n.xcontestUploadStatusFailed,
+    XContestFlightUploadStatus.alreadyUploaded =>
+      l10n.xcontestUploadStatusAlreadyUploaded,
+  };
+
+  IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>
+      switch (status) {
+        XContestFlightUploadStatus.notUploaded => Icons.cloud_upload_outlined,
+        XContestFlightUploadStatus.uploading => Icons.sync,
+        XContestFlightUploadStatus.uploadedPrivate => Icons.cloud_done_outlined,
+        XContestFlightUploadStatus.uploadedPublic => Icons.public,
+        XContestFlightUploadStatus.failed => Icons.error_outline,
+        XContestFlightUploadStatus.alreadyUploaded => Icons.cloud_done_outlined,
+      };
+
+  Color _xcontestStatusColor(
+    ThemeData theme,
+    XContestFlightUploadStatus status,
+  ) => switch (status) {
+    XContestFlightUploadStatus.notUploaded =>
+      theme.colorScheme.onSurfaceVariant,
+    XContestFlightUploadStatus.uploading => theme.colorScheme.primary,
+    XContestFlightUploadStatus.uploadedPrivate => theme.colorScheme.primary,
+    XContestFlightUploadStatus.uploadedPublic => theme.colorScheme.primary,
+    XContestFlightUploadStatus.failed => theme.colorScheme.error,
+    XContestFlightUploadStatus.alreadyUploaded => theme.colorScheme.primary,
+  };
 
   void _replay(FlightTrack track) {
     showFlightReplaySheet(context, track);
@@ -789,6 +867,182 @@ class _FlightsSheetState extends State<_FlightsSheet> {
           : service.shareIgc(track),
       'IGC',
     );
+  }
+
+  Future<void> _uploadToXContest(
+    FlightTrack track, {
+    VoidCallback? refreshDetail,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final auth = XContestAuthService.instance;
+    if (!auth.isSignedIn) {
+      _snack(l10n.xcontestUploadSignInRequired);
+      return;
+    }
+    if (!auth.canUploadTracklogs) {
+      _snack(l10n.xcontestUploadNeedsRelogin);
+      return;
+    }
+    if (track.xcontestUploadStatus == XContestFlightUploadStatus.uploading ||
+        track.xcontestUploadStatus ==
+            XContestFlightUploadStatus.uploadedPrivate ||
+        track.xcontestUploadStatus ==
+            XContestFlightUploadStatus.uploadedPublic) {
+      return;
+    }
+
+    final service = XContestFlightUploadService.instance;
+    final gliderController = TextEditingController(
+      text: track.aircraftLabel ?? AircraftSettings.instance.displayName,
+    );
+    // XContest refuses a claim without a takeoff site and only suggests names
+    // after typing, so prefill from the flight's own takeoff name first, then
+    // from the last name a claim was made with.
+    final detailTakeoff = track.takeoffSite?.trim() ?? '';
+    final storedTakeoff = detailTakeoff.isEmpty
+        ? ((await service.savedTakeoffName()) ?? '')
+        : detailTakeoff;
+    debugPrint(
+      'xcontest upload dialog: takeoff prefilled from '
+      '${detailTakeoff.isNotEmpty ? 'flight details' : 'last claim'} '
+      '("$storedTakeoff")',
+    );
+    final takeoffController = TextEditingController(text: storedTakeoff);
+    final commentController = TextEditingController();
+    var isPublic = false;
+    if (!mounted) return;
+    try {
+      final expired =
+          DateTime.now().toUtc().difference(track.startTime.toUtc()) >
+          const Duration(days: 14);
+      final options = await showDialog<Map<String, Object?>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Text(l10n.xcontestUploadTitle),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (expired) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          dialogContext,
+                        ).colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        l10n.xcontestUpload14DayWarning,
+                        style: TextStyle(
+                          color: Theme.of(
+                            dialogContext,
+                          ).colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  TextField(
+                    controller: gliderController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: l10n.xcontestUploadGlider,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: takeoffController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: l10n.xcontestUploadTakeoff,
+                      helperText: l10n.xcontestUploadTakeoffHelper,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.xcontestUploadPublic),
+                    subtitle: Text(l10n.xcontestUploadPrivateByDefault),
+                    value: isPublic,
+                    onChanged: (value) =>
+                        setDialogState(() => isPublic = value ?? false),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: commentController,
+                    maxLines: 3,
+                    maxLength: 500,
+                    decoration: InputDecoration(
+                      labelText: l10n.xcontestUploadComment,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton.icon(
+                onPressed:
+                    gliderController.text.trim().isEmpty ||
+                        takeoffController.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(dialogContext).pop({
+                        'glider': gliderController.text.trim(),
+                        'takeoff': takeoffController.text.trim(),
+                        'public': isPublic,
+                        'comment': commentController.text.trim(),
+                      }),
+                icon: const Icon(Icons.cloud_upload_outlined),
+                label: Text(l10n.xcontestUploadButton),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (options == null || !mounted) return;
+      final isPublicFlight = options['public'] == true;
+      final takeoffName = (options['takeoff'] as String?)?.trim() ?? '';
+      unawaited(service.rememberTakeoffName(takeoffName));
+      final upload = service.uploadManually(
+        track,
+        gliderName: options['glider'] as String,
+        isPublic: isPublicFlight,
+        comment: options['comment'] as String,
+        takeoffName: takeoffName,
+      );
+      refreshDetail?.call();
+      final success = await upload;
+      if (!mounted) return;
+      refreshDetail?.call();
+      final alreadyUploaded =
+          track.xcontestUploadStatus ==
+          XContestFlightUploadStatus.alreadyUploaded;
+      _snack(
+        alreadyUploaded
+            ? l10n.xcontestUploadAlreadySubmitted
+            : success
+            ? isPublicFlight
+                  ? l10n.xcontestUploadSuccessPublic
+                  : l10n.xcontestUploadSuccessPrivate
+            : (XContestFlightUploadService.instance.lastUploadError ??
+                  l10n.xcontestUploadFailed),
+      );
+    } finally {
+      gliderController.dispose();
+      takeoffController.dispose();
+      commentController.dispose();
+    }
   }
 
   Future<void> _exportPdf(FlightTrack track) async {
@@ -1309,457 +1563,41 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     AppNotice.show(message);
   }
 
-  Widget _sectionLabel(ThemeData theme, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 2),
-      child: Text(
-        text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.bold,
+  void _showDetail(FlightTrack track) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog.fullscreen(
+        child: FlightDetailsPage(
+          track: track,
+          onClose: () => Navigator.of(dialogContext).pop(),
+          onEditNames: () => _editFlightNames(track),
+          onEditAircraft: () => _editAircraft(track),
+          onDeleteSamples: () async {
+            final confirmed = await _confirmDeleteSamples(track);
+            if (confirmed != true) return false;
+            _recorder.deleteTrackSamples(track);
+            return true;
+          },
+          onExportGpx: () => _exportGpx(track),
+          onExportIgc: () => _exportIgc(track),
+          onExportPdf: () => _exportPdf(track),
+          onShareCard: () => _saveShareCard(track),
+          onReplay: track.samples.length >= 2
+              ? () {
+                  Navigator.of(dialogContext).pop();
+                  _replay(track);
+                }
+              : null,
+          onReplay3D: track.hasSamples
+              ? () {
+                  Navigator.of(dialogContext).pop();
+                  _replay3D(track);
+                }
+              : null,
+          onUploadToXContest: () => _uploadToXContest(track),
         ),
       ),
     );
-  }
-
-  void _showDetail(FlightTrack track) {
-    final Future<FlightDerivedStats?> statsFuture = track.hasSamples
-        ? _computeFlightDetails(track)
-        : Future<FlightDerivedStats?>.value(null);
-    FlightDerivedStats? computedStats;
-    var statsFailed = false;
-    StateSetter? updateDialog;
-    statsFuture.then<void>(
-      (result) {
-        computedStats = result;
-        updateDialog?.call(() {});
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        statsFailed = true;
-        updateDialog?.call(() {});
-      },
-    );
-    final dialogFuture = showDialog<void>(
-      context: context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final l10n = AppLocalizations.of(context);
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            updateDialog = setDialogState;
-            final stats = computedStats;
-            final maxAltGainM = track.maxAltGainM;
-            final elevationDropM = track.elevationDropM;
-            return Dialog.fullscreen(
-              child: Scaffold(
-                appBar: AppBar(
-                  title: Text(l10n.flightDetailsTitle),
-                  leading: IconButton(
-                    icon: const Icon(Icons.close),
-                    tooltip: l10n.close,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  actions: [
-                    if (track.hasSamples)
-                      IconButton(
-                        icon: const Icon(Icons.data_array),
-                        iconSize: 20,
-                        tooltip: l10n.flightDetailDeleteSamples,
-                        color: theme.colorScheme.error,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () async {
-                          final confirmed = await _confirmDeleteSamples(track);
-                          if (confirmed != true) return;
-                          _recorder.deleteTrackSamples(track);
-                          setDialogState(() {});
-                        },
-                      ),
-                    if (track.hasSamples)
-                      IconButton(
-                        icon: const Icon(Icons.threed_rotation),
-                        iconSize: 20,
-                        tooltip: l10n.flights3dReplay,
-                        color: theme.colorScheme.primary,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          _replay3D(track);
-                        },
-                      ),
-                    if (track.samples.length >= 2)
-                      IconButton(
-                        icon: const Icon(Icons.play_circle_outline),
-                        iconSize: 20,
-                        tooltip: l10n.flightsReplay,
-                        color: theme.colorScheme.primary,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          _replay(track);
-                        },
-                      ),
-                  ],
-                ),
-                body: SafeArea(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 8),
-                        _sectionLabel(theme, l10n.flightDetailFlight),
-                        _detailRow(
-                          l10n.flightDetailStart,
-                          _fmtDateTime(track.firstRecordedTime),
-                        ),
-                        _detailRow(
-                          l10n.flightDetailEnd,
-                          track.endTime != null
-                              ? _fmtDateTime(track.lastRecordedTime)
-                              : '—',
-                        ),
-                        _detailRow(
-                          l10n.flightDetailDuration,
-                          _fmtDuration(track.duration),
-                        ),
-                        _detailRow(
-                          l10n.flightDetailSamples,
-                          '${track.pointCount}',
-                        ),
-                        if (track.pilotName?.isNotEmpty ?? false)
-                          _detailRow(l10n.flightDetailPilot, track.pilotName!),
-                        const SizedBox(height: 8),
-                        _sectionLabel(theme, l10n.flightDetailRoute),
-                        _detailRow(
-                          l10n.flightDetailDistance,
-                          '${(track.distanceM / 1000).toStringAsFixed(2)} km',
-                        ),
-                        ...() {
-                          final takeoff = _endpointText(
-                            track.takeoffSite,
-                            track.takeoffLatitude,
-                            track.takeoffLongitude,
-                          );
-                          final landing = _endpointText(
-                            track.landingSite,
-                            track.landingLatitude,
-                            track.landingLongitude,
-                          );
-                          return [
-                            if (takeoff != null)
-                              _endpointDetailRow(
-                                l10n.flightDetailTakeoff,
-                                takeoff,
-                                latitude: track.takeoffLatitude,
-                                longitude: track.takeoffLongitude,
-                              ),
-                            if (track.takeoffAltitude != null)
-                              _detailRow(
-                                l10n.flightDetailTakeoffAltitude,
-                                '${track.takeoffAltitude!.round()} m',
-                              ),
-                            if (landing != null)
-                              _endpointDetailRow(
-                                l10n.flightDetailLanding,
-                                landing,
-                                latitude: track.landingLatitude,
-                                longitude: track.landingLongitude,
-                              ),
-                            if (track.landingAltitude != null)
-                              _detailRow(
-                                l10n.flightDetailLandingAltitude,
-                                '${track.landingAltitude!.round()} m',
-                              ),
-                          ];
-                        }(),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: () async {
-                              await _editFlightNames(track);
-                              setDialogState(() {});
-                            },
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: Text(l10n.flightDetailEditNames),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _sectionLabel(theme, l10n.flightDetailAltitude),
-                        _detailRow(
-                          l10n.flightDetailMaxAltitude,
-                          '${track.maxAltitude.toStringAsFixed(0)} m',
-                        ),
-                        _detailRow(
-                          l10n.flightDetailMinAltitude,
-                          '${track.minAltitude.toStringAsFixed(0)} m',
-                        ),
-                        _detailRow(
-                          l10n.flightDetailMaxClimb,
-                          '${track.maxClimb.toStringAsFixed(1)} m/s',
-                        ),
-                        _detailRow(
-                          l10n.flightDetailMaxSink,
-                          '${track.maxSink.toStringAsFixed(1)} m/s',
-                        ),
-                        const SizedBox(height: 8),
-                        _sectionLabel(theme, l10n.flightDetailAircraft),
-                        if (track.hasAircraftInformation) ...[
-                          if (track.aircraftName?.isNotEmpty ?? false)
-                            _detailRow(
-                              l10n.flightDetailAircraftName,
-                              track.aircraftName!,
-                            ),
-                          if (track.aircraftFaiClass?.isNotEmpty ?? false)
-                            _detailRow(
-                              l10n.flightDetailAircraftClass,
-                              aircraftFaiClassLabel(
-                                l10n,
-                                track.aircraftFaiClass!,
-                              ),
-                            ),
-                          if (track.aircraftManufacturer?.isNotEmpty ?? false)
-                            _detailRow(
-                              l10n.flightDetailAircraftManufacturer,
-                              track.aircraftManufacturer!,
-                            ),
-                          if (track.aircraftModel?.isNotEmpty ?? false)
-                            _detailRow(
-                              l10n.flightDetailAircraftModel,
-                              track.aircraftModel!,
-                            ),
-                          if (!const {
-                                '3',
-                                '11',
-                                '12',
-                              }.contains(track.aircraftFaiClass?.trim()) &&
-                              (track.aircraftCategory?.isNotEmpty ?? false))
-                            _detailRow(
-                              l10n.flightDetailAircraftCategory,
-                              track.aircraftCategory!,
-                            ),
-                          if (track.aircraftTandem != null)
-                            _detailRow(
-                              l10n.flightDetailAircraftTandem,
-                              track.aircraftTandem!
-                                  ? l10n.aircraftTandemYes
-                                  : l10n.aircraftTandemNo,
-                            ),
-                          if (track.aircraftEngineType?.isNotEmpty ?? false)
-                            _detailRow(
-                              l10n.flightDetailAircraftEngine,
-                              track.aircraftEngineType!,
-                            ),
-                          if (track.aircraftTrimSpeedKmh != null)
-                            _detailRow(
-                              l10n.flightDetailAircraftTrimSpeed,
-                              '${track.aircraftTrimSpeedKmh!.toStringAsFixed(1)} km/h',
-                            ),
-                          if (track.aircraftGoalGlideRatio != null)
-                            _detailRow(
-                              l10n.flightDetailAircraftGlideRatio,
-                              track.aircraftGoalGlideRatio!.toStringAsFixed(2),
-                            ),
-                        ],
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: () async {
-                              await _editAircraft(track);
-                              setDialogState(() {});
-                            },
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: Text(l10n.flightDetailAircraftEdit),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        if (track.hasSamples && stats == null && !statsFailed)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child: Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(),
-                              ),
-                            ),
-                          ),
-                        if (track.hasSamples && stats != null) ...[
-                          const SizedBox(height: 8),
-                          _sectionLabel(theme, l10n.flightDetailPerformance),
-                          _sectionLabel(theme, l10n.flightDetailRouteMetrics),
-                          _detailRow(
-                            l10n.flightDetailStraightDistance,
-                            '${(stats.straightDistanceM / 1000).toStringAsFixed(2)} km',
-                          ),
-                          if (stats.threeTurnpointM > 0)
-                            _detailRow(
-                              l10n.flightDetailThreeTurnpoints,
-                              _routeText(
-                                stats.threeTurnpointM,
-                                stats.threeTurnpointLegsM,
-                              ),
-                            ),
-                          if (stats.faiTriangleM > 0)
-                            _detailRow(
-                              l10n.flightDetailFaiTriangle,
-                              _triangleText(
-                                l10n,
-                                stats.faiTriangleM,
-                                stats.faiTriangleLegsM,
-                                stats.faiClosingM,
-                                stats.faiClosed,
-                              ),
-                            ),
-                          if (stats.flatTriangleM > 0)
-                            _detailRow(
-                              l10n.flightDetailFlatTriangle,
-                              _triangleText(
-                                l10n,
-                                stats.flatTriangleM,
-                                stats.flatTriangleLegsM,
-                                stats.flatClosingM,
-                                stats.flatClosed,
-                              ),
-                            ),
-                          _detailRow(
-                            l10n.flightDetailMaxFromStart,
-                            '${(stats.maxDistanceFromStartM / 1000).toStringAsFixed(2)} km',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailTrackEfficiency,
-                            '${(stats.trackEfficiency * 100).toStringAsFixed(0)} %',
-                          ),
-                          _sectionLabel(theme, l10n.flightDetailSpeedGlide),
-                          _detailRow(
-                            l10n.flightDetailAvgGroundSpeed,
-                            '${stats.avgGroundSpeedKph.toStringAsFixed(1)} km/h',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailAvgCruiseSpeed,
-                            '${stats.avgCruiseSpeedKph.toStringAsFixed(1)} km/h',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailMaxSpeed,
-                            '${stats.maxSpeedKph.toStringAsFixed(1)} km/h',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailAvgGlideRatio,
-                            stats.avgGlideRatio > 0
-                                ? stats.avgGlideRatio.toStringAsFixed(1)
-                                : '—',
-                          ),
-                          _sectionLabel(theme, l10n.flightDetailClimbAltitude),
-                          _detailRow(
-                            l10n.flightDetailAvgClimb,
-                            '${stats.avgClimbMs.toStringAsFixed(1)} m/s',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailAvgSink,
-                            '${stats.avgSinkMs.toStringAsFixed(1)} m/s',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailThermals,
-                            '${stats.thermalCount}',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailAltGained,
-                            '${stats.altitudeGainedM.toStringAsFixed(0)} m',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailAltLost,
-                            '${stats.altitudeLostM.toStringAsFixed(0)} m',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailMaxAltGain,
-                            '${(maxAltGainM ?? stats.maxAltGainM).toStringAsFixed(0)} m',
-                          ),
-                          _detailRow(
-                            l10n.flightDetailElevationDrop,
-                            '${(elevationDropM ?? stats.elevationDropM).toStringAsFixed(0)} m',
-                          ),
-                          _sectionLabel(theme, l10n.flightDetailTimeBreakdown),
-                          _detailRow(
-                            l10n.flightDetailClimbTime,
-                            _fmtDuration(stats.climbTime),
-                          ),
-                          _detailRow(
-                            l10n.flightDetailGlideTime,
-                            _fmtDuration(stats.glideTime),
-                          ),
-                          _detailRow(
-                            l10n.flightDetailSinkTime,
-                            _fmtDuration(stats.sinkTime),
-                          ),
-                          _detailRow(
-                            l10n.flightDetailMovingTime,
-                            _fmtDuration(stats.movingTime),
-                          ),
-                          const SizedBox(height: 8),
-                          _sectionLabel(theme, l10n.flightDetailExport),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () => _exportGpx(track),
-                                icon: const Icon(Icons.map_outlined, size: 18),
-                                label: const Text('GPX'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => _exportIgc(track),
-                                icon: const Icon(
-                                  Icons.description_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('IGC'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => _exportPdf(track),
-                                icon: const Icon(
-                                  Icons.picture_as_pdf_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('PDF'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => _saveShareCard(track),
-                                icon: const Icon(
-                                  Icons.image_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(l10n.flightExportShareCard),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (!track.hasSamples &&
-                            (maxAltGainM != null ||
-                                elevationDropM != null)) ...[
-                          const SizedBox(height: 8),
-                          _sectionLabel(theme, l10n.flightDetailAltitude),
-                          if (maxAltGainM != null)
-                            _detailRow(
-                              l10n.flightDetailMaxAltGain,
-                              '${maxAltGainM.toStringAsFixed(0)} m',
-                            ),
-                          if (elevationDropM != null)
-                            _detailRow(
-                              l10n.flightDetailElevationDrop,
-                              '${elevationDropM.toStringAsFixed(0)} m',
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-    dialogFuture.whenComplete(() => updateDialog = null);
   }
 
   Future<bool?> _confirmDeleteSamples(FlightTrack track) {
@@ -1785,82 +1623,6 @@ class _FlightsSheetState extends State<_FlightsSheet> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(l10n.delete),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _detailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _endpointDetailRow(
-    String label,
-    String value, {
-    required double? latitude,
-    required double? longitude,
-  }) {
-    final l10n = AppLocalizations.of(context);
-    final hasCoordinates =
-        latitude != null &&
-        longitude != null &&
-        latitude.isFinite &&
-        longitude.isFinite &&
-        latitude >= -90 &&
-        latitude <= 90 &&
-        longitude >= -180 &&
-        longitude <= 180;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  value,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                if (hasCoordinates)
-                  TextButton.icon(
-                    onPressed: () => showMapLocationSheet(
-                      context,
-                      latitude: latitude,
-                      longitude: longitude,
-                      title: label,
-                    ),
-                    icon: const Icon(Icons.map_outlined, size: 16),
-                    label: Text(l10n.flightDetailShowOnMap),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-              ],
-            ),
           ),
         ],
       ),
@@ -2221,86 +1983,57 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     String two(int n) => n.toString().padLeft(2, '0');
     return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
   }
-
-  /// Formats a lat/lon pair the way XCTrack shows launch/landing, e.g.
-  /// `22.8311°N, 114.7010°E`. Returns null when either value is missing.
-  static String? _fmtCoords(double? lat, double? lon) {
-    if (lat == null || lon == null) return null;
-    final ns = lat >= 0 ? 'N' : 'S';
-    final ew = lon >= 0 ? 'E' : 'W';
-    return '${lat.abs().toStringAsFixed(4)}°$ns, '
-        '${lon.abs().toStringAsFixed(4)}°$ew';
-  }
-
-  /// Formats a distance in km with two decimals.
-  static String _km(double m) => '${(m / 1000).toStringAsFixed(2)} km';
-
-  /// Formats a list of leg lengths as `a / b / c` using meters below 1 km and
-  /// km above, keeping the row readable.
-  static String _legsText(List<double> legsM) {
-    String one(double m) =>
-        m >= 1000 ? '${(m / 1000).toStringAsFixed(2)}km' : '${m.round()}m';
-    return legsM.map(one).join(' / ');
-  }
-
-  /// A free-distance route row: total plus its legs.
-  static String _routeText(double totalM, List<double> legsM) {
-    final legs = legsM.isNotEmpty ? ' · ${_legsText(legsM)}' : '';
-    return '${_km(totalM)}$legs';
-  }
-
-  /// A triangle row: scored distance, the three legs, the closing gap and a
-  /// "closed" marker when the circuit closes tightly.
-  static String _triangleText(
-    AppLocalizations l10n,
-    double totalM,
-    List<double> legsM,
-    double closingM,
-    bool closed,
-  ) {
-    final legs = legsM.isNotEmpty ? ' · ${_legsText(legsM)}' : '';
-    final closing = closingM > 0
-        ? ' · ${l10n.flightDetailClosing} ${closingM.round()} m'
-        : '';
-    final mark = closed ? ' (${l10n.flightDetailFaiClosed})' : '';
-    return '${_km(totalM)}$legs$closing$mark';
-  }
-
-  /// Combines an optional site name with its coordinates for a launch/landing
-  /// detail row. Returns null when neither is known.
-  static String? _endpointText(String? site, double? lat, double? lon) {
-    final hasSite = site != null && site.isNotEmpty;
-    final coords = _fmtCoords(lat, lon);
-    final detail = coords ?? '';
-    if (hasSite && detail.isNotEmpty) return '$site ($detail)';
-    if (hasSite) return site;
-    return detail.isNotEmpty ? detail : null;
-  }
 }
 
-Future<FlightDerivedStats> _computeFlightDetails(FlightTrack track) async {
-  final settings = FlightDetailsSettings.instance;
-  final request = FlightDetailsStatsRequest(
-    track: track,
-    filterVarioOutliers: settings.filterVarioOutliers,
-    madMultiplier: settings.madMultiplier,
-    windowSeconds: settings.windowSeconds,
-    maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
-  );
-  if (kIsWeb) {
-    await Future<void>.delayed(Duration.zero);
-    return _flightDerivedStatsWorker(request);
-  }
-  return compute(_flightDerivedStatsWorker, request);
-}
+/// Inline progress for an XContest upload: a thin strip under the list header
+/// that names the step currently running. Deliberately not a dialog, so the
+/// sheet stays usable while the gate answers.
+class _XContestUploadProgressStrip extends StatelessWidget {
+  const _XContestUploadProgressStrip();
 
-@pragma('vm:entry-point')
-FlightDerivedStats _flightDerivedStatsWorker(
-  FlightDetailsStatsRequest request,
-) => FlightDerivedStats.compute(
-  request.track,
-  filterVarioOutliers: request.filterVarioOutliers,
-  madMultiplier: request.madMultiplier,
-  windowSeconds: request.windowSeconds,
-  maximumVerticalSpeedMs: request.maximumVerticalSpeedMs,
-);
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return ValueListenableBuilder<XContestUploadProgress?>(
+      valueListenable: XContestFlightUploadService.instance.progress,
+      builder: (context, progress, _) {
+        if (progress == null) return const SizedBox.shrink();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _stageLabel(l10n, progress.stage),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const LinearProgressIndicator(minHeight: 2),
+          ],
+        );
+      },
+    );
+  }
+
+  String _stageLabel(AppLocalizations l10n, XContestUploadStage? stage) =>
+      switch (stage) {
+        XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
+        XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
+        XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
+        XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
+        null => l10n.xcontestUploadStageFinishing,
+      };
+}

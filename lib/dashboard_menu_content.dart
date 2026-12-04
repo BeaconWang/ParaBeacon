@@ -18,12 +18,25 @@ class DashboardMenuContent extends StatelessWidget {
   final ValueChanged<double> onGridSizeChanged;
   final VoidCallback onToggleEditMode;
   final VoidCallback onAddControl;
-  final ValueChanged<DashboardPageTemplate> onApplyPageTemplate;
+  final ValueChanged<PageLayoutTemplate> onApplyPageTemplate;
+
+  /// Templates offered by the "Page layout template" chooser: the pages of the
+  /// dashboard layout selected on the ParaBeacon Server, or the built-ins when
+  /// no server layout is selected.
+  final List<PageLayoutTemplate> pageTemplates;
+
+  /// True while the selected server layout is being downloaded.
+  final bool pageTemplatesLoading;
+
+  /// Name of the server dashboard the templates come from, if any.
+  final String? pageTemplateSourceName;
+
   final VoidCallback onAddPage;
   final VoidCallback onDeletePage;
   final VoidCallback onClearAll;
   final VoidCallback onLockInterface;
   final VoidCallback onOpenPreferences;
+  final VoidCallback onOpenLayoutManager;
 
   const DashboardMenuContent({
     super.key,
@@ -37,11 +50,15 @@ class DashboardMenuContent extends StatelessWidget {
     required this.onToggleEditMode,
     required this.onAddControl,
     required this.onApplyPageTemplate,
+    required this.pageTemplates,
+    this.pageTemplatesLoading = false,
+    this.pageTemplateSourceName,
     required this.onAddPage,
     required this.onDeletePage,
     required this.onClearAll,
     required this.onLockInterface,
     required this.onOpenPreferences,
+    required this.onOpenLayoutManager,
   });
 
   @override
@@ -99,7 +116,13 @@ class DashboardMenuContent extends StatelessWidget {
                             style: theme.textTheme.titleSmall,
                           ),
                           Text(
-                            l10n.pageTemplateSubtitle,
+                            pageTemplateSourceName == null
+                                ? l10n.pageTemplateSubtitle
+                                : l10n.pageTemplateFromLayout(
+                                    pageTemplateSourceName!,
+                                  ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -117,56 +140,73 @@ class DashboardMenuContent extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     color: theme.colorScheme.surfaceContainerHighest,
                   ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<DashboardPageTemplate>(
-                      value: null,
-                      hint: Text(l10n.pageTemplateChoose),
-                      isExpanded: true,
-                      menuMaxHeight: 360,
-                      borderRadius: BorderRadius.circular(12),
-                      items: DashboardPageTemplates.all
-                          .map(
-                            (template) => DropdownMenuItem(
-                              value: template,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    template.icon,
-                                    size: 20,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                  child: pageTemplatesLoading
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: LinearProgressIndicator(minHeight: 2),
+                        )
+                      : DropdownButtonHideUnderline(
+                          child: DropdownButton<PageLayoutTemplate>(
+                            value: null,
+                            hint: Text(l10n.pageTemplateChoose),
+                            isExpanded: true,
+                            menuMaxHeight: 360,
+                            borderRadius: BorderRadius.circular(12),
+                            items: pageTemplates
+                                .map(
+                                  (template) => DropdownMenuItem(
+                                    value: template,
+                                    child: Row(
                                       children: [
-                                        Text(template.titleOf(l10n)),
-                                        Text(
-                                          template.descriptionOf(l10n),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
+                                        Icon(
+                                          template.icon,
+                                          size: 20,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                template.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
+                                              if (template
+                                                  .description
+                                                  .isNotEmpty)
+                                                Text(
+                                                  template.description,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                ),
+                                            ],
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (template) {
-                        if (template != null) onApplyPageTemplate(template);
-                      },
-                    ),
-                  ),
+                                )
+                                .toList(),
+                            onChanged: (template) {
+                              if (template != null) {
+                                onApplyPageTemplate(template);
+                              }
+                            },
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -298,6 +338,16 @@ class DashboardMenuContent extends StatelessWidget {
           ),
           const Divider(height: 1),
         ],
+        const Divider(height: 1),
+        ListTile(
+          leading: Icon(
+            Icons.dashboard_customize_outlined,
+            color: theme.colorScheme.primary,
+          ),
+          title: Text(l10n.dashboardLayoutManagerTitle),
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: onOpenLayoutManager,
+        ),
         ListTile(
           leading: Icon(_menuIcons.settings, color: theme.colorScheme.primary),
           title: Text(l10n.preferences),

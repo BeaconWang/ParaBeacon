@@ -86,11 +86,25 @@ class FlightDataGap {
   int get hashCode => Object.hash(start, end);
 }
 
+enum XContestFlightUploadStatus {
+  notUploaded,
+  uploading,
+  uploadedPrivate,
+  uploadedPublic,
+  failed,
+
+  /// XContest already holds this exact IGC (`igcNotUnique`). The flight is on
+  /// the server, so the upload queue must stop resubmitting it, but the
+  /// visibility chosen for that earlier submission is unknown.
+  alreadyUploaded,
+}
+
 /// A completed or in-progress flight track: the ordered samples plus rolling
 /// statistics that are updated incrementally (O(1) per sample) rather than
 /// recomputed over the whole list.
 class FlightTrack {
-  FlightTrack({required this.startTime});
+  FlightTrack({required this.startTime, String? localId})
+    : localId = localId ?? startTime.toUtc().microsecondsSinceEpoch.toString();
 
   /// Restores a completed track from a persisted summary. Per-sample data
   /// (the [samples] list) is intentionally not persisted — only the summary
@@ -98,6 +112,7 @@ class FlightTrack {
   FlightTrack._fromSummary({
     required this.startTime,
     required this.endTime,
+    String? localId,
     required double distanceM,
     required double maxAltitude,
     required double minAltitude,
@@ -111,7 +126,8 @@ class FlightTrack {
     double? baroMaxClimb,
     double? baroMaxSink,
     bool? hasBaroData,
-  }) {
+  }) : localId =
+           localId ?? startTime.toUtc().microsecondsSinceEpoch.toString() {
     _distanceM = distanceM;
     _maxAltitude = maxAltitude;
     _minAltitude = minAltitude;
@@ -137,6 +153,14 @@ class FlightTrack {
 
   DateTime startTime;
   DateTime? endTime;
+  final String localId;
+
+  XContestFlightUploadStatus xcontestUploadStatus =
+      XContestFlightUploadStatus.notUploaded;
+  bool xcontestAutoUploadPending = false;
+  DateTime? xcontestAutoUploadDueAt;
+  DateTime? xcontestAutoUploadRetryAt;
+  int xcontestAutoUploadAttempts = 0;
 
   /// Whether this flight was started by automatic take-off detection. Null is
   /// used only for synthetic debug tracks with independently randomized markers.
@@ -528,9 +552,23 @@ class FlightTrack {
   /// Serializes the track's summary (no per-sample data) to a JSON map. Used
   /// by the persistent flight store so completed flights survive an app
   /// restart.
-  Map<String, dynamic> toSummaryJson() {
+  Map<String, dynamic> toSummaryJson({bool includeLocalState = true}) {
     return {
+      if (includeLocalState) 'localId': localId,
       'startTime': flightTimestampMilliseconds(startTime),
+      if (includeLocalState) 'xcontestUploadStatus': xcontestUploadStatus.name,
+      if (includeLocalState && xcontestAutoUploadPending)
+        'xcontestAutoUploadPending': xcontestAutoUploadPending,
+      if (includeLocalState && xcontestAutoUploadDueAt != null)
+        'xcontestAutoUploadDueAt': flightTimestampMilliseconds(
+          xcontestAutoUploadDueAt!,
+        ),
+      if (includeLocalState && xcontestAutoUploadRetryAt != null)
+        'xcontestAutoUploadRetryAt': flightTimestampMilliseconds(
+          xcontestAutoUploadRetryAt!,
+        ),
+      if (includeLocalState && xcontestAutoUploadAttempts > 0)
+        'xcontestAutoUploadAttempts': xcontestAutoUploadAttempts,
       'endTime': endTime == null ? null : flightTimestampMilliseconds(endTime!),
       'distanceM': _distanceM,
       'maxAltitude': _maxAltitude == double.negativeInfinity
@@ -581,6 +619,21 @@ class FlightTrack {
 
   /// Copies the optional metadata fields out of a persisted [json] map.
   void _restoreMeta(Map<String, dynamic> json) {
+    final uploadStatusName = json['xcontestUploadStatus'] as String?;
+    xcontestUploadStatus = XContestFlightUploadStatus.values.firstWhere(
+      (status) => status.name == uploadStatusName,
+      orElse: () => XContestFlightUploadStatus.notUploaded,
+    );
+    xcontestAutoUploadPending =
+        json['xcontestAutoUploadPending'] as bool? ?? false;
+    xcontestAutoUploadDueAt = parseFlightTimestamp(
+      json['xcontestAutoUploadDueAt'],
+    );
+    xcontestAutoUploadRetryAt = parseFlightTimestamp(
+      json['xcontestAutoUploadRetryAt'],
+    );
+    xcontestAutoUploadAttempts =
+        (json['xcontestAutoUploadAttempts'] as num?)?.toInt() ?? 0;
     startedAutomatically = json['startedAutomatically'] as bool?;
     endedAutomatically = json['endedAutomatically'] as bool?;
     aircraftFaiClass = json['aircraftFaiClass'] as String?;
@@ -627,6 +680,7 @@ class FlightTrack {
     return FlightTrack._fromSummary(
       startTime: start,
       endTime: end,
+      localId: json['localId'] as String?,
       distanceM: (json['distanceM'] as num?)?.toDouble() ?? 0.0,
       maxAltitude: (json['maxAltitude'] as num?)?.toDouble() ?? 0.0,
       minAltitude: (json['minAltitude'] as num?)?.toDouble() ?? 0.0,
@@ -647,8 +701,8 @@ class FlightTrack {
   /// snapshot — so a completed flight can be replayed after an app restart.
   /// The [samples] array is omitted when empty (e.g. a track whose samples
   /// were deleted), in which case [fromJson] restores a summary-only track.
-  Map<String, dynamic> toJson() {
-    final map = toSummaryJson();
+  Map<String, dynamic> toJson({bool includeLocalState = true}) {
+    final map = toSummaryJson(includeLocalState: includeLocalState);
     if (samples.isNotEmpty) {
       map['samples'] = samples.map((s) => s.toJson()).toList();
     }
@@ -669,8 +723,10 @@ class FlightTrack {
     final start = parseFlightTimestamp(json['startTime']);
     if (start == null) return null;
 
-    final track = FlightTrack(startTime: start)
-      .._setDataGaps(_parseDataGaps(json['dataGaps']));
+    final track = FlightTrack(
+      startTime: start,
+      localId: json['localId'] as String?,
+    ).._setDataGaps(_parseDataGaps(json['dataGaps']));
     for (final s in samplesJson) {
       if (s is Map<String, dynamic>) {
         final sample = FlightSample.fromJson(s);
@@ -869,6 +925,10 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
   /// be replayed afterwards. No-op if the track isn't logged or has no samples.
   void deleteTrackSamples(FlightTrack track) {
     if (!_tracks.contains(track)) return;
+    if (track.xcontestAutoUploadPending ||
+        track.xcontestUploadStatus == XContestFlightUploadStatus.uploading) {
+      return;
+    }
     if (!track.hasSamples) return;
     track.clearSamples();
     // Samples are persisted, so re-save to make the deletion durable.

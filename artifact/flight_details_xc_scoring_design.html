@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flight Details & XC Scoring Redesign — 尖峰山 (2026-11-15)</title>
+  <!-- 尽早应用主题与语言偏好（支持 localStorage 与系统偏好，避免闪烁） -->
+  <script>
+    (function () {
+      try {
+        const savedTheme = localStorage.getItem('xct_flight_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = savedTheme ? savedTheme === 'dark' : prefersDark;
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+
+        const savedLang = localStorage.getItem('xct_flight_lang');
+        const lang = savedLang === 'en' ? 'en' : 'zh';
+        document.documentElement.setAttribute('data-lang', lang);
+        document.documentElement.setAttribute('lang', lang === 'en' ? 'en' : 'zh-CN');
+      } catch (e) {
+        // 忽略存储访问异常
+      }
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cream: {
+              50: '#FDFBF7',
+              100: '#FAF5EC',
+              200: '#F2E8D8',
+              300: '#E5D6BE',
+            },
+            terracotta: {
+              500: '#D16234',
+              600: '#B85227',
+              700: '#9A3F1B',
+              800: '#7C3114',
+            },
+            amberwarm: {
+              100: '#FEF3C7',
+              200: '#FDE68A',
+              700: '#B45309',
+              800: '#92400E',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Light Mode 默认样式 */
+    body {
+      background-color: #F6F1E7;
+      color: #261E17;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    /* Dark Mode 主题样式 */
+    html.dark body {
+      background-color: #0D1117;
+      color: #E6EDF3;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .phone-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .phone-scroll::-webkit-scrollbar-track {
+      background: #F5EFE4;
+    }
+    html.dark .phone-scroll::-webkit-scrollbar-track {
+      background: #161B22;
+    }
+    .phone-scroll::-webkit-scrollbar-thumb {
+      background: #D6C5AE;
+      border-radius: 9999px;
+    }
+    html.dark .phone-scroll::-webkit-scrollbar-thumb {
+      background: #30363D;
+    }
+    .algorithm-comment-focus {
+      box-shadow: 0 0 0 2px #B85227;
+    }
+    html.dark .algorithm-comment-focus {
+      box-shadow: 0 0 0 2px #F59E0B;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-terracotta-600/20 selection:text-terracotta-800 dark:selection:bg-amber-500/25 dark:selection:text-amber-200">
+
+  <!-- 顶部设计规范与飞行日志抬头 -->
+  <header class="sticky top-0 z-40 bg-cream-50/95 dark:bg-[#161B22]/95 backdrop-blur-md border-b border-cream-300 dark:border-slate-800 transition-colors">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-terracotta-700 dark:bg-amber-600 text-cream-50 flex items-center justify-center shadow-sm shrink-0">
+          <!-- 滑翔伞 / 航线图标 -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 10c4-5 16-5 20 0" />
+            <path d="M2 10c2 2 5 2 7 0 2 2 4 2 6 0 2 2 5 2 7 0" />
+            <path d="M5 11l7 8 7-8" />
+            <circle cx="12" cy="20" r="1.5" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="ui-main-title" class="text-base sm:text-lg font-extrabold tracking-tight text-stone-900 dark:text-slate-100">
+              Flight Details & XC Scoring Redesign
+            </h1>
+            <span id="ui-flight-badge" class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-amberwarm-100 dark:bg-amber-500/15 text-amberwarm-800 dark:text-amber-300 border border-amberwarm-200 dark:border-amber-500/30">
+              2026-11-15 · 尖峰山
+            </span>
+            <span id="ui-pilot-badge" class="px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-stone-200/80 dark:bg-slate-800 text-stone-700 dark:text-slate-300">
+              Pilot: Beacon · BGD Base 2 · 4884 Samples
+            </span>
+          </div>
+          <p id="ui-subtitle" class="text-xs text-stone-600 dark:text-slate-400 mt-0.5">
+            支持手机界面中英双语切换与浅色/深色主题 · 完整保留原截图所有字段（仅移除底部重复 Trim speed）· 全量指标来源算法与算分拆解
+          </p>
+        </div>
+      </div>
+
+      <!-- 右侧：主视图切换 Tab + 手机语言 ZH/EN 切换 + Light/Dark 主题切换 -->
+      <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <nav class="flex items-center gap-1 bg-cream-200/80 dark:bg-slate-800/90 p-1 rounded-xl border border-cream-300 dark:border-slate-700" role="tablist" aria-label="设计展示视图">
+          <button type="button" id="main-tab-redesign" onclick="switchMainView('redesign')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-terracotta-700 dark:bg-amber-600 text-cream-50 shadow-sm transition">
+            1. 交互详情页
+          </button>
+          <button type="button" id="main-tab-visuals" onclick="switchMainView('visuals')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition">
+            2. 航线与遥测图形
+          </button>
+          <button type="button" id="main-tab-compare" onclick="switchMainView('compare')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition">
+            3. 改前 vs 改后
+          </button>
+          <button type="button" id="main-tab-comments" onclick="switchMainView('comments')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition">
+            4. COMMENT 算法与来源
+          </button>
+          <button type="button" id="main-tab-schema" onclick="switchMainView('schema')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition">
+            5. JSON 结构
+          </button>
+        </nav>
+
+        <!-- 手机内语言 ZH / EN 切换按钮 -->
+        <button
+          type="button"
+          id="lang-toggle-btn"
+          onclick="togglePhoneLanguage()"
+          aria-label="切换手机界面中文或英文"
+          title="切换手机屏幕内的显示语言 (ZH / EN)"
+          class="px-3 py-2 rounded-xl text-xs font-mono font-bold bg-cream-50 dark:bg-slate-800 text-terracotta-700 dark:text-amber-300 border border-cream-300 dark:border-slate-700 hover:border-terracotta-600 dark:hover:border-amber-400 shadow-xs flex items-center gap-1.5 transition"
+        >
+          <span class="text-sm leading-none">📱</span>
+          <span id="lang-label">手机: ZH / EN</span>
+        </button>
+
+        <!-- Light / Dark Mode 切换按钮 -->
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          onclick="toggleThemeMode()"
+          aria-label="切换浅色或深色主题"
+          class="px-3 py-2 rounded-xl text-xs font-mono font-semibold bg-cream-50 dark:bg-slate-800 text-stone-800 dark:text-amber-300 border border-cream-300 dark:border-slate-700 hover:border-terracotta-600 dark:hover:border-amber-400 shadow-xs flex items-center gap-1.5 transition"
+        >
+          <span id="theme-icon" class="text-sm leading-none">🌙</span>
+          <span id="theme-label">Dark Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== VIEW 1: 交互式新版 Flight Details 移动端设计 ==================== -->
+    <section id="view-redesign" class="space-y-6">
+      <!-- 顶部关键升级摘要条 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-cream-300 dark:border-slate-800 shadow-xs transition-colors">
+          <div class="flex items-center justify-between text-xs font-mono text-stone-500 dark:text-slate-400">
+            <span>BEST XC SCORE</span>
+            <span id="sum-xc-tag" class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold">3-TP Free</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline justify-between">
+            <span class="font-mono text-2xl font-extrabold text-terracotta-700 dark:text-amber-400 tabular-nums">5.70 pts</span>
+            <span class="font-mono text-xs text-stone-600 dark:text-slate-400">5.70 km × 1.0×</span>
+          </div>
+          <p id="sum-xc-desc" class="text-[11px] text-stone-500 dark:text-slate-400 mt-1">对比三角候选后自动选出最高分路线</p>
+        </div>
+
+        <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-cream-300 dark:border-slate-800 shadow-xs transition-colors">
+          <div class="flex items-center justify-between text-xs font-mono text-stone-500 dark:text-slate-400">
+            <span>FAI TRIANGLE (28%)</span>
+            <span id="sum-fai-tag" class="px-1.5 py-0.5 rounded bg-amberwarm-100 dark:bg-amber-500/15 text-amberwarm-800 dark:text-amber-300 font-semibold">Min 25.9% &lt; 28%</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline justify-between">
+            <span class="font-mono text-lg font-bold text-stone-900 dark:text-slate-100 tabular-nums">2.98 km</span>
+            <span class="font-mono text-xs text-amberwarm-800 dark:text-amber-300">Closing 728 m</span>
+          </div>
+          <p id="sum-fai-desc" class="text-[11px] text-stone-500 dark:text-slate-400 mt-1">最短边占比未达 28%，明确标注形状不达标</p>
+        </div>
+
+        <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-cream-300 dark:border-slate-800 shadow-xs transition-colors">
+          <div class="flex items-center justify-between text-xs font-mono text-stone-500 dark:text-slate-400">
+            <span>FLAT TRIANGLE</span>
+            <span id="sum-flat-tag" class="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 font-semibold">Gap &gt; 20%</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline justify-between">
+            <span class="font-mono text-lg font-bold text-stone-900 dark:text-slate-100 tabular-nums">3.36 km</span>
+            <span class="font-mono text-xs text-sky-800 dark:text-sky-300">Closing 728 m (21.7%)</span>
+          </div>
+          <p id="sum-flat-desc" class="text-[11px] text-stone-500 dark:text-slate-400 mt-1">缺口超 20% 阈值，退化为 1.0× 自由计分</p>
+        </div>
+
+        <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-cream-300 dark:border-slate-800 shadow-xs transition-colors">
+          <div class="flex items-center justify-between text-xs font-mono text-stone-500 dark:text-slate-400">
+            <span>ALL FIELDS KEPT</span>
+            <span id="sum-keep-tag" class="px-1.5 py-0.5 rounded bg-stone-200 dark:bg-slate-800 text-stone-800 dark:text-slate-200 font-semibold">1 Removed Dup</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline justify-between">
+            <span class="font-mono text-lg font-bold text-stone-900 dark:text-slate-100 tabular-nums">69.26 km</span>
+            <span class="font-mono text-xs text-terracotta-700 dark:text-amber-400">Eff. 3% (2.5%)</span>
+          </div>
+          <p id="sum-keep-desc" class="text-[11px] text-stone-500 dark:text-slate-400 mt-1">保留原图全部指标，仅去除底部重复 Trim speed</p>
+        </div>
+      </div>
+
+      <!-- 主体：左侧高保真移动端 Flight Details 模拟机 + 右侧指标设计说明 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+        <!-- 左侧：新版移动端界面 (6列) -->
+        <div class="lg:col-span-6 flex flex-col items-center">
+          <div class="w-full max-w-[410px] rounded-[2.6rem] p-3 bg-stone-900 dark:bg-slate-950 shadow-2xl border border-stone-700 dark:border-slate-700">
+            <div class="w-full rounded-[2.1rem] bg-cream-100 dark:bg-[#0F1622] text-stone-800 dark:text-slate-200 overflow-hidden flex flex-col max-h-[860px] transition-colors">
+
+              <!-- 顶部状态栏 -->
+              <div class="bg-cream-200/90 dark:bg-slate-900 px-5 py-2 flex items-center justify-between text-[11px] font-mono text-stone-600 dark:text-slate-400 border-b border-cream-300 dark:border-slate-800">
+                <span>16:38</span>
+                <span id="phone-engine-status" class="font-semibold text-terracotta-700 dark:text-amber-400">BACKGROUND XC ENGINE · READY</span>
+                <span>5G · 92%</span>
+              </div>
+
+              <!-- App 顶部工具栏 -->
+              <div class="bg-cream-50 dark:bg-[#161B22] px-4 py-3 flex items-center justify-between border-b border-cream-300 dark:border-slate-800">
+                <div class="flex items-center gap-3">
+                  <span class="w-7 h-7 rounded-full hover:bg-cream-200 dark:hover:bg-slate-800 flex items-center justify-center text-stone-700 dark:text-slate-300">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                  </span>
+                  <div>
+                    <span id="phone-header-title" class="font-bold text-base text-stone-900 dark:text-slate-100 block leading-tight">Flight details</span>
+                    <span id="phone-header-sub" class="text-[10px] font-mono text-stone-500 dark:text-slate-400">尖峰山 · 2026-11-15 14:27</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 text-terracotta-700 dark:text-amber-400">
+                  <span class="px-1.5 py-0.5 rounded bg-cream-200 dark:bg-slate-800 text-[11px] font-mono font-semibold">[ ]</span>
+                  <span class="px-1.5 py-0.5 rounded bg-cream-200 dark:bg-slate-800 text-[11px] font-mono font-semibold">3D</span>
+                  <span class="w-7 h-7 rounded-full bg-terracotta-700 dark:bg-amber-600 text-cream-50 flex items-center justify-center shadow-xs">
+                    <svg class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5v14l11-7z"/>
+                    </svg>
+                  </span>
+                </div>
+              </div>
+
+              <!-- 手机屏幕内快捷语言条（与顶部 ZH/EN 按钮同步） -->
+              <div class="bg-cream-200/50 dark:bg-slate-900/70 px-4 py-1.5 flex items-center justify-between border-b border-cream-300/80 dark:border-slate-800 text-[10px] font-mono">
+                <span id="phone-lang-indicator" class="text-stone-600 dark:text-slate-400">Screen Locale: English (EN)</span>
+                <button type="button" onclick="togglePhoneLanguage()" class="px-2 py-0.5 rounded bg-cream-50 dark:bg-slate-800 text-terracotta-700 dark:text-amber-400 border border-cream-300 dark:border-slate-700 font-bold hover:opacity-90 transition">
+                  <span id="phone-inline-lang-btn">切换到中文 (ZH)</span>
+                </button>
+              </div>
+
+              <!-- 可滚动详情内容 -->
+              <div class="phone-scroll overflow-y-auto px-4 py-3.5 space-y-4 text-[13px] tabular-nums">
+
+                <!-- 1. Flight 区块 -->
+                <div onclick="openMetricComment('flight-window')" class="cursor-pointer bg-cream-50 dark:bg-[#161B22] rounded-2xl p-3.5 border border-cream-300/90 dark:border-slate-800 hover:border-terracotta-600 dark:hover:border-amber-400 space-y-1.5 transition">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <h2 id="p-sec-flight" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">Flight</h2>
+                    <span class="phone-jump-hint text-[10px] font-mono text-stone-400 dark:text-slate-500">Tap for algo →</span>
+                  </div>
+                  <div class="flex justify-between"><span id="p-lbl-start" class="text-stone-500 dark:text-slate-400">Start</span><span class="font-mono font-medium text-stone-900 dark:text-slate-100">2026-11-15 14:27</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-end" class="text-stone-500 dark:text-slate-400">End</span><span class="font-mono font-medium text-stone-900 dark:text-slate-100">2026-11-15 16:38</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-duration" class="text-stone-500 dark:text-slate-400">Duration</span><span class="font-mono font-semibold text-stone-900 dark:text-slate-100">2:11:01</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-samples" class="text-stone-500 dark:text-slate-400">Samples</span><span class="font-mono font-medium text-stone-900 dark:text-slate-100">4884</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-pilot" class="text-stone-500 dark:text-slate-400">Pilot</span><span class="font-semibold text-stone-900 dark:text-slate-100">Beacon</span></div>
+                </div>
+
+                <!-- 2. Route & XC Scoring 区块 -->
+                <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-3.5 border-2 border-terracotta-600/35 dark:border-amber-500/40 space-y-2 shadow-xs transition-colors">
+                  <div class="flex items-center justify-between mb-1">
+                    <h2 id="p-sec-route" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">Route &amp; XC Scoring</h2>
+                    <span id="p-best-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-terracotta-700 dark:bg-amber-600 text-cream-50">
+                      Best: 5.70 pts
+                    </span>
+                  </div>
+
+                  <!-- 最优算分摘要卡片 -->
+                  <div onclick="openMetricComment('xc-score')" class="cursor-pointer rounded-xl bg-amberwarm-100/80 dark:bg-amber-500/15 border border-amberwarm-200 dark:border-amber-500/30 p-2.5 space-y-1 hover:bg-amberwarm-100 dark:hover:bg-amber-500/20 transition">
+                    <div class="flex items-center justify-between text-xs">
+                      <span id="phone-xc-title" class="font-bold text-amberwarm-800 dark:text-amber-300">XContest Score (Optimal)</span>
+                      <span class="font-mono font-extrabold text-sm text-terracotta-700 dark:text-amber-400">5.70 pts</span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] font-mono text-stone-700 dark:text-slate-300">
+                      <span id="phone-xc-route">Route: 3-Turnpoint Free</span>
+                      <span>5.70 km × 1.0×</span>
+                    </div>
+                  </div>
+
+                  <!-- Distance / Track length (69.26 km) -->
+                  <div onclick="openMetricComment('track-length')" class="cursor-pointer flex justify-between items-baseline pt-1 hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <span class="text-stone-600 dark:text-slate-300"><span id="p-lbl-distance">Distance</span> <span id="phone-dist-sub" class="text-[10px] text-stone-400 dark:text-slate-500">(Track 69.26 km)</span></span>
+                    <span class="font-mono font-bold text-stone-900 dark:text-slate-100">69.26 km</span>
+                  </div>
+
+                  <div onclick="openMetricComment('takeoff-landing')" class="cursor-pointer pt-1 space-y-0.5 hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <div class="flex justify-between items-start gap-2">
+                      <span id="p-lbl-takeoff" class="text-stone-500 dark:text-slate-400 shrink-0">Takeoff</span>
+                      <span class="font-medium text-stone-900 dark:text-slate-100 text-right">尖峰山 (23.5196°N, 114.2603°E)</span>
+                    </div>
+                    <div class="flex justify-end">
+                      <span class="phone-show-map text-[11px] font-medium text-terracotta-700 dark:text-amber-400 inline-flex items-center gap-1">🗺 Show on map</span>
+                    </div>
+                  </div>
+
+                  <div onclick="openMetricComment('takeoff-landing')" class="cursor-pointer flex justify-between hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <span id="p-lbl-takeoff-alt" class="text-stone-500 dark:text-slate-400">Takeoff altitude</span>
+                    <span class="font-mono text-stone-900 dark:text-slate-100">409 m</span>
+                  </div>
+
+                  <div onclick="openMetricComment('takeoff-landing')" class="cursor-pointer pt-0.5 space-y-0.5 hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <div class="flex justify-between items-start gap-2">
+                      <span id="p-lbl-landing" class="text-stone-500 dark:text-slate-400 shrink-0">Landing</span>
+                      <span class="font-mono text-xs text-stone-900 dark:text-slate-100 text-right">23.5293°N, 114.2670°E</span>
+                    </div>
+                    <div class="flex justify-end">
+                      <span class="phone-show-map text-[11px] font-medium text-terracotta-700 dark:text-amber-400 inline-flex items-center gap-1">🗺 Show on map</span>
+                    </div>
+                  </div>
+
+                  <div onclick="openMetricComment('takeoff-landing')" class="cursor-pointer flex justify-between pb-1 border-b border-cream-300/80 dark:border-slate-800 hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <span id="p-lbl-landing-alt" class="text-stone-500 dark:text-slate-400">Landing altitude</span>
+                    <span class="font-mono text-stone-900 dark:text-slate-100">100 m</span>
+                  </div>
+
+                  <div class="flex justify-end">
+                    <span id="phone-edit-names" class="text-[11px] font-medium text-terracotta-700 dark:text-amber-400">✎ Edit names</span>
+                  </div>
+
+                  <!-- Straight distance -->
+                  <div onclick="openMetricComment('straight-distance')" class="cursor-pointer flex justify-between hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <span id="p-lbl-straight" class="text-stone-600 dark:text-slate-300">Straight distance</span>
+                    <span class="font-mono font-semibold text-stone-900 dark:text-slate-100">1.76 km</span>
+                  </div>
+
+                  <!-- 3-turnpoint distance -->
+                  <div onclick="openMetricComment('three-tp')" class="cursor-pointer rounded-xl bg-cream-200/60 dark:bg-slate-800/80 p-2.5 space-y-1.5 hover:bg-cream-200 dark:hover:bg-slate-800 transition">
+                    <div class="flex justify-between items-center">
+                      <span id="p-lbl-3tp" class="font-semibold text-stone-800 dark:text-slate-100">3-turnpoint distance</span>
+                      <span class="font-mono font-bold text-stone-900 dark:text-slate-100">5.70 km</span>
+                    </div>
+                    <!-- 手机内微型分段比例条 (4 Legs) -->
+                    <div class="w-full h-1.5 rounded-full overflow-hidden flex bg-cream-300/80 dark:bg-slate-700" aria-hidden="true">
+                      <span class="h-full bg-terracotta-600 dark:bg-amber-400" style="width: 20.0%"></span>
+                      <span class="h-full bg-emerald-600 dark:bg-emerald-400" style="width: 23.5%"></span>
+                      <span class="h-full bg-sky-600 dark:bg-sky-400" style="width: 25.6%"></span>
+                      <span class="h-full bg-amber-600 dark:bg-orange-400" style="width: 30.9%"></span>
+                    </div>
+                    <div class="font-mono text-[11px] text-stone-600 dark:text-slate-400 leading-relaxed">
+                      <span id="p-lbl-3tp-legs">Legs</span>: 1.14 km (20.0%) · 1.34 km (23.5%)<br/>
+                      1.46 km (25.6%) · 1.76 km (30.9%)
+                    </div>
+                  </div>
+
+                  <!-- FAI triangle -->
+                  <div onclick="openMetricComment('fai-triangle')" class="cursor-pointer rounded-xl bg-cream-200/60 dark:bg-slate-800/80 p-2.5 space-y-1.5 hover:bg-cream-200 dark:hover:bg-slate-800 transition">
+                    <div class="flex justify-between items-center gap-1">
+                      <span id="p-lbl-fai" class="font-semibold text-stone-800 dark:text-slate-100">FAI triangle</span>
+                      <span id="phone-fai-badge" class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amberwarm-200/80 dark:bg-amber-500/20 text-amberwarm-800 dark:text-amber-300 font-semibold">
+                        Min 25.9% &lt; 28%
+                      </span>
+                    </div>
+                    <div class="flex justify-between font-mono text-xs font-bold text-stone-900 dark:text-slate-100">
+                      <span>2.98 km</span>
+                      <span id="p-fai-closing">closing 728 m</span>
+                    </div>
+                    <!-- 手机内微型三边比例条 -->
+                    <div class="w-full h-1.5 rounded-full overflow-hidden flex bg-cream-300/80 dark:bg-slate-700" aria-hidden="true">
+                      <span class="h-full bg-amber-500/85" style="width: 28.6%"></span>
+                      <span class="h-full bg-rose-500/85" style="width: 28.3%"></span>
+                      <span class="h-full bg-amber-600 dark:bg-amber-400" style="width: 43.1%"></span>
+                    </div>
+                    <div class="font-mono text-[11px] text-stone-600 dark:text-slate-400 leading-relaxed">
+                      <span id="p-lbl-fai-legs">Legs</span>: 1.06 km (26.2%) · 1.05 km (25.9%) · 1.60 km (39.5%)
+                    </div>
+                  </div>
+
+                  <!-- Flat triangle -->
+                  <div onclick="openMetricComment('flat-triangle')" class="cursor-pointer rounded-xl bg-cream-200/60 dark:bg-slate-800/80 p-2.5 space-y-1.5 hover:bg-cream-200 dark:hover:bg-slate-800 transition">
+                    <div class="flex justify-between items-center gap-1">
+                      <span id="p-lbl-flat" class="font-semibold text-stone-800 dark:text-slate-100">Flat triangle</span>
+                      <span id="phone-flat-badge" class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-stone-300/80 dark:bg-slate-700 text-stone-700 dark:text-slate-300 font-semibold">
+                        Gap 21.7% &gt; 20%
+                      </span>
+                    </div>
+                    <div class="flex justify-between font-mono text-xs font-bold text-stone-900 dark:text-slate-100">
+                      <span>3.36 km</span>
+                      <span id="p-flat-closing">closing 728 m</span>
+                    </div>
+                    <!-- 手机内微型三边比例条 -->
+                    <div class="w-full h-1.5 rounded-full overflow-hidden flex bg-cream-300/80 dark:bg-slate-700" aria-hidden="true">
+                      <span class="h-full bg-sky-500" style="width: 36.4%"></span>
+                      <span class="h-full bg-sky-300 dark:bg-sky-700" style="width: 20.6%"></span>
+                      <span class="h-full bg-sky-700 dark:bg-sky-300" style="width: 43.0%"></span>
+                    </div>
+                    <div class="font-mono text-[11px] text-stone-600 dark:text-slate-400 leading-relaxed">
+                      <span id="p-lbl-flat-legs">Legs</span>: 1.49 km (36.4%) · 844 m (20.6%) · 1.76 km (43.0%)
+                    </div>
+                  </div>
+
+                  <div onclick="openMetricComment('max-from-start')" class="cursor-pointer flex justify-between pt-1 hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <span id="p-lbl-max-start" class="text-stone-500 dark:text-slate-400">Max from start</span>
+                    <span class="font-mono text-stone-900 dark:text-slate-100">1.28 km</span>
+                  </div>
+                  <div onclick="openMetricComment('track-efficiency')" class="cursor-pointer flex justify-between items-center hover:bg-cream-200/50 dark:hover:bg-slate-800/70 rounded px-1 -mx-1 transition">
+                    <span id="p-lbl-efficiency" class="text-stone-600 dark:text-slate-300">Track efficiency</span>
+                    <span class="font-mono font-semibold text-terracotta-700 dark:text-amber-400">3% (2.5%)</span>
+                  </div>
+                </div>
+
+                <!-- 3. Altitude 区块 -->
+                <div onclick="openMetricComment('altitude-extremes')" class="cursor-pointer bg-cream-50 dark:bg-[#161B22] rounded-2xl p-3.5 border border-cream-300/90 dark:border-slate-800 hover:border-terracotta-600 dark:hover:border-amber-400 space-y-1.5 transition">
+                  <div class="flex items-center justify-between mb-2">
+                    <h2 id="p-sec-altitude" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">Altitude</h2>
+                    <span class="font-mono text-[10px] text-stone-400 dark:text-slate-500">99m–535m</span>
+                  </div>
+                  <!-- 手机内微型高度轮廓 Sparkline -->
+                  <svg class="w-full h-7 rounded bg-cream-100 dark:bg-slate-900/80 px-1 py-0.5 border border-cream-200/80 dark:border-slate-800" viewBox="0 0 280 28" fill="none" aria-hidden="true">
+                    <path d="M4 16 L36 8 L68 20 L102 5 L138 19 L174 7 L212 23 L248 12 L276 22" stroke="#D16234" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="4" cy="16" r="2.2" fill="#10B981"/>
+                    <circle cx="276" cy="22" r="2.2" fill="#EF4444"/>
+                  </svg>
+                  <div class="flex justify-between"><span id="p-lbl-max-alt" class="text-stone-500 dark:text-slate-400">Max altitude</span><span class="font-mono text-stone-900 dark:text-slate-100">535 m</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-min-alt" class="text-stone-500 dark:text-slate-400">Min altitude</span><span class="font-mono text-stone-900 dark:text-slate-100">99 m</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-max-climb" class="text-stone-500 dark:text-slate-400">Max climb</span><span class="font-mono text-stone-900 dark:text-slate-100">0.7 m/s</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-max-sink" class="text-stone-500 dark:text-slate-400">Max sink</span><span class="font-mono text-stone-900 dark:text-slate-100">-1.0 m/s</span></div>
+                </div>
+
+                <!-- 4. Aircraft 区块 -->
+                <div onclick="openMetricComment('aircraft-meta')" class="cursor-pointer bg-cream-50 dark:bg-[#161B22] rounded-2xl p-3.5 border border-cream-300/90 dark:border-slate-800 hover:border-terracotta-600 dark:hover:border-amber-400 space-y-1.5 transition">
+                  <h2 id="p-sec-aircraft" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400 mb-2">Aircraft</h2>
+                  <div class="flex justify-between"><span id="p-lbl-fai-class" class="text-stone-500 dark:text-slate-400">FAI class</span><span id="p-val-fai-class" class="font-medium text-stone-900 dark:text-slate-100">Paraglider (FAI-3)</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-manufacturer" class="text-stone-500 dark:text-slate-400">Manufacturer</span><span class="font-medium text-stone-900 dark:text-slate-100">BGD</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-model" class="text-stone-500 dark:text-slate-400">Model</span><span class="font-medium text-stone-900 dark:text-slate-100">Base 2</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-tandem" class="text-stone-500 dark:text-slate-400">Tandem</span><span id="p-val-tandem" class="font-medium text-stone-900 dark:text-slate-100">No</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-engine" class="text-stone-500 dark:text-slate-400">Engine</span><span class="font-mono text-stone-900 dark:text-slate-100">T</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-trim-speed" class="text-stone-500 dark:text-slate-400">Trim speed</span><span class="font-mono text-stone-900 dark:text-slate-100">38.0 km/h</span></div>
+                  <div class="flex justify-between"><span id="p-lbl-goal-gr" class="text-stone-500 dark:text-slate-400">Goal glide ratio</span><span class="font-mono text-stone-900 dark:text-slate-100">10.00</span></div>
+                  <div class="flex justify-end pt-1">
+                    <span id="phone-edit-aircraft" class="text-[11px] font-medium text-terracotta-700 dark:text-amber-400">✎ Edit Aircraft</span>
+                  </div>
+                </div>
+
+                <!-- 5. Performance: Speed, Climb & Time -->
+                <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-3.5 border border-cream-300/90 dark:border-slate-800 space-y-3 transition-colors">
+                  <div onclick="openMetricComment('speed-glide')" class="cursor-pointer hover:bg-cream-200/40 dark:hover:bg-slate-800/50 rounded-xl p-1.5 -m-1.5 transition">
+                    <h2 id="p-sec-speed" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400 mb-1.5">Speed &amp; glide</h2>
+                    <div class="space-y-1">
+                      <div class="flex justify-between"><span id="p-lbl-avg-gs" class="text-stone-500 dark:text-slate-400">Avg ground speed</span><span class="font-mono text-stone-900 dark:text-slate-100">31.7 km/h</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-avg-cs" class="text-stone-500 dark:text-slate-400">Avg cruise speed</span><span class="font-mono text-stone-900 dark:text-slate-100">30.8 km/h</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-max-spd" class="text-stone-500 dark:text-slate-400">Max speed</span><span class="font-mono text-stone-900 dark:text-slate-100">50.3 km/h</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-avg-gr" class="text-stone-500 dark:text-slate-400">Avg glide ratio</span><span class="font-mono text-stone-900 dark:text-slate-100">12.9</span></div>
+                    </div>
+                  </div>
+
+                  <div onclick="openMetricComment('climb-thermals')" class="cursor-pointer pt-2 border-t border-cream-300/80 dark:border-slate-800 hover:bg-cream-200/40 dark:hover:bg-slate-800/50 rounded-xl p-1.5 -mx-1.5 transition">
+                    <h2 id="p-sec-climb" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400 mb-1.5">Climb &amp; altitude</h2>
+                    <div class="space-y-1">
+                      <div class="flex justify-between"><span id="p-lbl-avg-climb" class="text-stone-500 dark:text-slate-400">Avg climb</span><span class="font-mono text-stone-900 dark:text-slate-100">0.6 m/s</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-avg-sink" class="text-stone-500 dark:text-slate-400">Avg sink</span><span class="font-mono text-stone-900 dark:text-slate-100">-0.7 m/s</span></div>
+                      <div class="flex justify-between">
+                        <span id="p-lbl-thermals" class="text-stone-500 dark:text-slate-400">Thermals</span>
+                        <span class="font-mono text-stone-900 dark:text-slate-100">606 <span id="phone-thermals-note" class="text-[10px] text-terracotta-700 dark:text-amber-400">(14 segments)</span></span>
+                      </div>
+                      <div class="flex justify-between"><span id="p-lbl-alt-gained" class="text-stone-500 dark:text-slate-400">Alt gained</span><span class="font-mono text-stone-900 dark:text-slate-100">1962 m</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-alt-lost" class="text-stone-500 dark:text-slate-400">Alt lost</span><span class="font-mono text-stone-900 dark:text-slate-100">2272 m</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-max-gain" class="text-stone-500 dark:text-slate-400">Max. alt. gain</span><span class="font-mono text-stone-900 dark:text-slate-100">144 m</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-elev-drop" class="text-stone-500 dark:text-slate-400">Elevation drop</span><span class="font-mono text-stone-900 dark:text-slate-100">310 m</span></div>
+                    </div>
+                  </div>
+
+                  <div onclick="openMetricComment('time-breakdown')" class="cursor-pointer pt-2 border-t border-cream-300/80 dark:border-slate-800 hover:bg-cream-200/40 dark:hover:bg-slate-800/50 rounded-xl p-1.5 -mx-1.5 transition">
+                    <h2 id="p-sec-time" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400 mb-1.5">Time breakdown</h2>
+                    <!-- 手机内微型时间占比堆叠条 (32:25 / 1:00:31 / 38:03 of 2:11:01) -->
+                    <div class="w-full h-2 rounded-full overflow-hidden flex bg-cream-200 dark:bg-slate-800 mb-2" aria-hidden="true">
+                      <span class="h-full bg-emerald-500" style="width: 24.75%"></span>
+                      <span class="h-full bg-sky-500" style="width: 46.20%"></span>
+                      <span class="h-full bg-amber-500" style="width: 29.05%"></span>
+                    </div>
+                    <div class="space-y-1">
+                      <div class="flex justify-between"><span id="p-lbl-climb-time" class="text-stone-500 dark:text-slate-400">Climb time</span><span class="font-mono text-stone-900 dark:text-slate-100">32:25</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-glide-time" class="text-stone-500 dark:text-slate-400">Glide time</span><span class="font-mono text-stone-900 dark:text-slate-100">1:00:31</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-sink-time" class="text-stone-500 dark:text-slate-400">Sink time</span><span class="font-mono text-stone-900 dark:text-slate-100">38:03</span></div>
+                      <div class="flex justify-between"><span id="p-lbl-moving-time" class="text-stone-500 dark:text-slate-400">Moving time</span><span class="font-mono text-stone-900 dark:text-slate-100">2:11:01</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 6. Export 区块 -->
+                <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-3.5 border border-cream-300/90 dark:border-slate-800 space-y-2.5 transition-colors">
+                  <div class="flex items-center justify-between">
+                    <h2 id="p-sec-export" class="text-xs font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">Export</h2>
+                    <span id="phone-not-uploaded" class="text-[11px] text-stone-500 dark:text-slate-400">☁ Not uploaded</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
+                    <button type="button" onclick="showActionBanner('gpx')" class="py-2 px-3 rounded-xl bg-cream-200/80 dark:bg-slate-800 hover:bg-cream-300/80 dark:hover:bg-slate-700 text-stone-800 dark:text-slate-200 border border-cream-300 dark:border-slate-700 transition">🗺 GPX</button>
+                    <button type="button" onclick="showActionBanner('igc')" class="py-2 px-3 rounded-xl bg-cream-200/80 dark:bg-slate-800 hover:bg-cream-300/80 dark:hover:bg-slate-700 text-stone-800 dark:text-slate-200 border border-cream-300 dark:border-slate-700 transition">📄 IGC</button>
+                    <button type="button" id="p-btn-xcontest" onclick="showActionBanner('xcontest')" class="py-2 px-3 rounded-xl bg-terracotta-700 dark:bg-amber-600 hover:bg-terracotta-800 dark:hover:bg-amber-500 text-cream-50 shadow-xs transition">☁ Upload to XContest</button>
+                    <button type="button" onclick="showActionBanner('pdf')" class="py-2 px-3 rounded-xl bg-cream-200/80 dark:bg-slate-800 hover:bg-cream-300/80 dark:hover:bg-slate-700 text-stone-800 dark:text-slate-200 border border-cream-300 dark:border-slate-700 transition">📕 PDF</button>
+                  </div>
+                  <button type="button" id="p-btn-share" onclick="showActionBanner('share')" class="w-full py-2 px-3 rounded-xl bg-amberwarm-100 dark:bg-amber-500/15 hover:bg-amberwarm-200 dark:hover:bg-amber-500/25 text-amberwarm-800 dark:text-amber-300 border border-amberwarm-200 dark:border-amber-500/30 text-xs font-bold transition">
+                    🖼 Share card
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          </div>
+          <p id="action-banner" class="mt-3 text-xs font-mono text-terracotta-700 dark:text-amber-400 min-h-[1.25rem] text-center"></p>
+        </div>
+
+        <!-- 右侧：指标设计决策说明面板 (6列) -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 shadow-xs transition-colors">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-mono font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">DESIGN RATIONALE</span>
+              <button type="button" id="btn-jump-all-comments" onclick="switchMainView('comments')" class="text-xs font-mono font-semibold text-terracotta-700 dark:text-amber-400 hover:underline">
+                查看全部 12 组指标来源算法 →
+              </button>
+            </div>
+            <h3 id="rationale-title" class="text-xl font-extrabold text-stone-900 dark:text-slate-100 mt-1">为什么这样重新设计计算结果？</h3>
+            <p id="rationale-desc" class="text-sm text-stone-600 dark:text-slate-400 mt-1.5 leading-relaxed">
+              后台线程已计算出完整的航段、闭合缺口与高度/时间统计。新版完整保留原截图所有字段，仅移除底部重复的 <code class="font-mono text-xs bg-cream-200 dark:bg-slate-800 px-1 rounded">Trim speed (38.0 km/h)</code>，并新增最优选分摘要与各段比例。点击左侧手机任意区块可直接跳入对应 <strong class="text-terracotta-700 dark:text-amber-400">COMMENT 来源算法</strong>，顶部 <code class="font-mono text-xs bg-cream-200 dark:bg-slate-800 px-1 rounded">手机: ZH / EN</code> 可实时切换手机屏幕内语言。
+            </p>
+          </div>
+
+          <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-cream-300 dark:border-slate-800 transition-colors">
+            <div class="flex items-center justify-between mb-1">
+              <h4 id="card1-title" class="font-bold text-stone-900 dark:text-slate-100">1. 新增 XContest Score (Optimal) 算分摘要</h4>
+              <span class="font-mono text-xs px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold">5.70 pts</span>
+            </div>
+            <p id="card1-desc" class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 leading-relaxed">
+              直接汇总直线、3-TP、FAI 三角与扁平三角的得分，选出最高分（<code class="font-mono text-xs bg-cream-200 dark:bg-slate-800 px-1 rounded">5.70 km × 1.0 = 5.70 pts</code>），与底部 <code class="font-mono text-xs">Upload to XContest</code> 联动。
+            </p>
+          </div>
+
+          <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-cream-300 dark:border-slate-800 transition-colors">
+            <div class="flex items-center justify-between mb-1">
+              <h4 id="card2-title" class="font-bold text-stone-900 dark:text-slate-100">2. 补全各段占比与 FAI 28% / 闭合状态校验</h4>
+              <span id="card2-badge" class="font-mono text-xs px-2 py-0.5 rounded bg-amberwarm-100 dark:bg-amber-500/15 text-amberwarm-800 dark:text-amber-300 font-semibold">Min 25.9% &lt; 28%</span>
+            </div>
+            <p id="card2-desc" class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 leading-relaxed">
+              展示 3-TP 四段比例（<code class="font-mono text-xs">20.0% / 23.5% / 25.6% / 30.9%</code>），并标明 FAI 三角最短边 <code class="font-mono text-xs">25.9% &lt; 28%</code> 与扁平三角闭合缺口 <code class="font-mono text-xs">728 m</code>。
+            </p>
+          </div>
+
+          <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-rose-300 dark:border-rose-500/35 transition-colors">
+            <div class="flex items-center justify-between mb-1">
+              <h4 id="card3-title" class="font-bold text-stone-900 dark:text-slate-100">3. 唯一建议去除的字段与原因：底部重复 Trim speed</h4>
+              <span id="card3-badge" class="font-mono text-xs px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300 font-semibold">已建议移除</span>
+            </div>
+            <p id="card3-desc" class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 leading-relaxed">
+              原截图最底部重复出现了 <code class="font-mono text-xs bg-cream-200 dark:bg-slate-800 px-1 rounded">Trim speed 38.0 km/h</code>。因 <code class="font-mono text-xs">Aircraft</code> 区块已完整展示该参数，页尾重复既浪费纵向空间，又会混入 <code class="font-mono text-xs">Export</code> 导出区造成误解；其余全部原始字段均已保留。
+            </p>
+          </div>
+
+          <!-- 快捷跳转图形分析入口卡片 -->
+          <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-4 border border-cream-300 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
+            <div>
+              <h4 class="font-bold text-sm text-stone-900 dark:text-slate-100">新增航线几何、高度升降率剖面与时间/速度图形</h4>
+              <p class="text-xs text-stone-600 dark:text-slate-400 mt-0.5">支持图层开关、悬停遥测读数与滑翔比标尺可视化</p>
+            </div>
+            <button type="button" onclick="switchMainView('visuals')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-terracotta-700 dark:bg-amber-600 hover:bg-terracotta-800 dark:hover:bg-amber-500 text-cream-50 shrink-0 transition">
+              打开图形视图 →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ==================== VIEW 2: 航线几何、高度剖面与性能图形化分析 ==================== -->
+    <section id="view-visuals" class="hidden space-y-6">
+      <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 shadow-xs transition-colors">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">
+              GRAPHICAL TELEMETRY &amp; GEOMETRY SUITE
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-stone-900 dark:text-slate-100 mt-1">
+              2026-11-15 尖峰山飞行图形化解析
+            </h2>
+            <p class="text-sm text-stone-600 dark:text-slate-400 mt-1">
+              结合航线几何关系、高度/升降速率剖面（<code class="font-mono text-xs">14:27–16:38</code>）以及时间占比与速度/滑翔比指标，提供更直观的越野复盘视角。
+            </p>
+          </div>
+          <span class="text-xs font-mono text-stone-500 dark:text-slate-400">Pilot: Beacon · BGD Base 2</span>
+        </div>
+      </div>
+
+      <!-- 图形 1：2D 航线与闭合环几何对比图（全宽） -->
+      <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 shadow-xs space-y-4 transition-colors">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-stone-900 dark:text-slate-100">
+              1. 2D 航线与闭合环几何对比图（Route &amp; Closing Geometry）
+            </h3>
+            <p class="text-xs sm:text-sm text-stone-600 dark:text-slate-400">
+              展示起飞点（尖峰山 <code class="font-mono text-xs">23.5196°N, 114.2603°E</code>）、落地点（<code class="font-mono text-xs">23.5293°N, 114.2670°E</code>）、<code class="font-mono text-xs">Max from start (1.28 km)</code>、<code class="font-mono text-xs">Straight distance (1.76 km)</code>、3-TP 折线与三角航线（<code class="font-mono text-xs">closing 728 m</code>）。
+            </p>
+          </div>
+
+          <!-- 图层开关按钮组 -->
+          <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
+            <button type="button" id="layer-btn-3tp" onclick="toggleGeometryLayer('3tp')" class="px-2.5 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white transition">
+              ● 3-TP (5.70 km)
+            </button>
+            <button type="button" id="layer-btn-fai" onclick="toggleGeometryLayer('fai')" class="px-2.5 py-1.5 rounded-lg font-semibold bg-amber-600 text-white transition">
+              ● FAI (2.98 km)
+            </button>
+            <button type="button" id="layer-btn-flat" onclick="toggleGeometryLayer('flat')" class="px-2.5 py-1.5 rounded-lg font-semibold bg-sky-600 text-white transition">
+              ● Flat (3.36 km)
+            </button>
+            <button type="button" id="layer-btn-span" onclick="toggleGeometryLayer('span')" class="px-2.5 py-1.5 rounded-lg font-semibold bg-rose-600 text-white transition">
+              ● Span &amp; Gap (728m)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <div class="lg:col-span-8 bg-cream-100 dark:bg-[#0B0F17] rounded-2xl p-3 border border-cream-300 dark:border-slate-800 relative">
+            <svg id="route-geometry-svg" class="w-full h-72 sm:h-80 select-none" viewBox="0 0 640 340" fill="none" role="img" aria-label="2D 航线与闭合环几何对比图">
+              <!-- 背景坐标网格 -->
+              <g stroke="currentColor" class="text-stone-300/60 dark:text-slate-800" stroke-width="1">
+                <line x1="60" y1="30" x2="60" y2="295"/>
+                <line x1="175" y1="30" x2="175" y2="295"/>
+                <line x1="290" y1="30" x2="290" y2="295"/>
+                <line x1="405" y1="30" x2="405" y2="295"/>
+                <line x1="520" y1="30" x2="520" y2="295"/>
+                <line x1="60" y1="70" x2="590" y2="70"/>
+                <line x1="60" y1="145" x2="590" y2="145"/>
+                <line x1="60" y1="220" x2="590" y2="220"/>
+                <line x1="60" y1="295" x2="590" y2="295"/>
+              </g>
+
+              <!-- 69.26 km 复杂盘旋航迹背景轮廓 -->
+              <path
+                d="M 150 225 C 125 185, 195 160, 175 115 C 225 75, 285 110, 325 72 C 385 45, 445 95, 485 135 C 520 175, 455 215, 415 245 C 345 275, 255 255, 192 238"
+                stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="4 4" fill="none" opacity="0.65"
+                onmouseenter="showGeoInfo('全航迹累计距离 (Distance: 69.26 km)', '4884 个采样点顺序累加路程，包含本地盘旋与多次爬升下滑。')"
+              />
+
+              <!-- 图层：Max from start (1.28 km) 与 Straight distance (1.76 km) -->
+              <g id="geo-layer-span">
+                <!-- 起点到最远点 1.28 km -->
+                <line
+                  x1="150" y1="225" x2="325" y2="72"
+                  stroke="#F43F5E" stroke-width="2" stroke-dasharray="6 3"
+                  class="cursor-pointer"
+                  onmouseenter="showGeoInfo('Max from start: 1.28 km', '航迹中相对起飞点 p_0 的最大直线距离。')"
+                />
+                <!-- 最远两点直线跨度 1.76 km -->
+                <line
+                  x1="150" y1="225" x2="485" y2="135"
+                  stroke="#E11D48" stroke-width="2.4"
+                  class="cursor-pointer"
+                  onmouseenter="showGeoInfo('Straight distance: 1.76 km', '整段航迹中相距最远的两个航迹点之间的直线距离。')"
+                />
+                <!-- 闭合缺口 closing 728 m -->
+                <line
+                  x1="150" y1="225" x2="192" y2="238"
+                  stroke="#EF4444" stroke-width="3"
+                  class="cursor-pointer"
+                  onmouseenter="showGeoInfo('Closing gap: 728 m', '起飞/起始点与返航闭合点之间的直线缺口（FAI 基准占比约 18.0%，Flat 基准占比 21.7%）。')"
+                />
+              </g>
+
+              <!-- 图层：3-turnpoint distance (5.70 km) -->
+              <g id="geo-layer-3tp">
+                <polyline
+                  points="150,225 185,112 332,74 485,135 192,238"
+                  stroke="#10B981" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" fill="none"
+                  class="cursor-pointer"
+                  onmouseenter="showGeoInfo('3-turnpoint distance: 5.70 km (最优得分 5.70 pts)', '四段折线：1.14 km (20.0%) · 1.34 km (23.5%) · 1.46 km (25.6%) · 1.76 km (30.9%)。')"
+                />
+                <circle cx="185" cy="112" r="4.5" fill="#10B981"/>
+                <text x="185" y="102" fill="#10B981" font-size="10" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">TP1</text>
+                <circle cx="332" cy="74" r="4.5" fill="#10B981"/>
+                <text x="332" y="63" fill="#10B981" font-size="10" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">TP2</text>
+                <circle cx="485" cy="135" r="4.5" fill="#10B981"/>
+                <text x="505" y="132" fill="#10B981" font-size="10" font-family="JetBrains Mono" font-weight="bold">TP3</text>
+              </g>
+
+              <!-- 图层：FAI triangle (2.98 km) -->
+              <g id="geo-layer-fai">
+                <polygon
+                  points="150,225 275,92 435,198"
+                  stroke="#F59E0B" stroke-width="2.4" stroke-dasharray="7 3"
+                  fill="rgba(245, 158, 11, 0.08)"
+                  class="cursor-pointer"
+                  onmouseenter="showGeoInfo('FAI triangle: 2.98 km (Min leg 25.9% < 28%)', '三边：1.06 km (26.2%) · 1.05 km (25.9%) · 1.60 km (39.5%)，closing 728 m。最短边 25.9% 未达 28% FAI 阈值。')"
+                />
+                <text x="275" y="83" fill="#D97706" font-size="10" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">FAI Vertex</text>
+              </g>
+
+              <!-- 图层：Flat triangle (3.36 km) -->
+              <g id="geo-layer-flat">
+                <polygon
+                  points="150,225 468,142 365,252"
+                  stroke="#0284C7" stroke-width="2.4"
+                  fill="rgba(2, 132, 199, 0.07)"
+                  class="cursor-pointer"
+                  onmouseenter="showGeoInfo('Flat triangle: 3.36 km (closing 728 m · Gap 21.7%)', '三边：1.49 km (36.4%) · 844 m (20.6%) · 1.76 km (43.0%)，closing 728 m（超过 20% 闭合上限）。')"
+                />
+                <text x="368" y="268" fill="#0284C7" font-size="10" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">Flat Vertex</text>
+              </g>
+
+              <!-- 起飞点与降落点标注 -->
+              <g>
+                <circle cx="150" cy="225" r="6.5" fill="#D16234" stroke="#FFFBEB" stroke-width="2"/>
+                <text x="142" y="213" fill="#D16234" font-size="11" font-family="JetBrains Mono" font-weight="bold" text-anchor="end">Takeoff (尖峰山)</text>
+
+                <circle cx="192" cy="238" r="5.5" fill="#0F172A" stroke="#F8FAFC" stroke-width="1.8"/>
+                <text x="202" y="252" fill="#64748B" font-size="10" font-family="JetBrains Mono" font-weight="bold">Landing</text>
+              </g>
+
+              <!-- 底部图例条 -->
+              <g font-size="10" font-family="JetBrains Mono" fill="#64748B">
+                <text x="65" y="322">North ↑ · 23.5196°N, 114.2603°E → 23.5293°N, 114.2670°E (示意比例尺，悬停路线查看详情)</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- 右侧几何读数说明框 -->
+          <div class="lg:col-span-4 space-y-3">
+            <div id="geo-info-box" class="bg-cream-100 dark:bg-slate-900 rounded-2xl p-4 border border-cream-300 dark:border-slate-800 space-y-2">
+              <span class="text-[11px] font-mono font-bold uppercase text-terracotta-700 dark:text-amber-400">INSPECTED GEOMETRY</span>
+              <h4 id="geo-info-title" class="text-sm font-bold text-stone-900 dark:text-slate-100">3-turnpoint distance: 5.70 km (最优得分 5.70 pts)</h4>
+              <p id="geo-info-desc" class="text-xs text-stone-600 dark:text-slate-400 leading-relaxed">
+                四段折线：1.14 km (20.0%) · 1.34 km (23.5%) · 1.46 km (25.6%) · 1.76 km (30.9%)。移动鼠标悬停左侧航线可切换查看各几何指标。
+              </p>
+            </div>
+
+            <div class="bg-cream-100 dark:bg-slate-900 rounded-2xl p-4 border border-cream-300 dark:border-slate-800 space-y-1.5 text-xs font-mono">
+              <div class="flex justify-between"><span class="text-stone-500 dark:text-slate-400">Track Distance</span><span class="font-bold text-stone-900 dark:text-slate-100">69.26 km</span></div>
+              <div class="flex justify-between"><span class="text-stone-500 dark:text-slate-400">Straight Distance</span><span class="font-bold text-rose-600 dark:text-rose-400">1.76 km</span></div>
+              <div class="flex justify-between"><span class="text-stone-500 dark:text-slate-400">Max from Start</span><span class="font-bold text-rose-500 dark:text-rose-300">1.28 km</span></div>
+              <div class="flex justify-between"><span class="text-stone-500 dark:text-slate-400">Closing Gap</span><span class="font-bold text-amber-700 dark:text-amber-400">728 m</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 图形 2 与 图形 3：高度/升降速率剖面图 + 时间占比与速度/滑翔比分布 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 图形 2：高度与升降速率剖面图 (7列) -->
+        <div class="lg:col-span-7 bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 shadow-xs space-y-4 transition-colors">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-stone-900 dark:text-slate-100">
+                2. 高度与升降速率剖面图（Altitude &amp; Vario Profile）
+              </h3>
+              <p class="text-xs text-stone-600 dark:text-slate-400">
+                锚定起飞 <code class="font-mono">409 m</code>、最高 <code class="font-mono">535 m</code>、最低 <code class="font-mono">99 m</code>、落地 <code class="font-mono">100 m</code>、最大爬升 <code class="font-mono">0.7 m/s</code>、最大下沉 <code class="font-mono">-1.0 m/s</code>（<code class="font-mono">14:27–16:38</code>）。
+              </p>
+            </div>
+            <span id="profile-readout-pill" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-cream-200 dark:bg-slate-800 text-stone-800 dark:text-slate-200">
+              Peak: 535 m · Min: 99 m
+            </span>
+          </div>
+
+          <div class="bg-cream-100 dark:bg-[#0B0F17] rounded-2xl p-3 border border-cream-300 dark:border-slate-800">
+            <svg id="altitude-profile-svg" class="w-full h-64 cursor-crosshair select-none" viewBox="0 0 600 240" fill="none" role="img" aria-label="高度与升降速率剖面图">
+              <defs>
+                <linearGradient id="altAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#D16234" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#D16234" stop-opacity="0.02"/>
+                </linearGradient>
+              </defs>
+              <!-- 水平高度参考线 (535m / 409m / 250m / 99m) -->
+              <g stroke="currentColor" class="text-stone-300/70 dark:text-slate-800" stroke-width="1" stroke-dasharray="3 3">
+                <line x1="48" y1="24" x2="576" y2="24"/>
+                <line x1="48" y1="76" x2="576" y2="76"/>
+                <line x1="48" y1="142" x2="576" y2="142"/>
+                <line x1="48" y1="204" x2="576" y2="204"/>
+              </g>
+              <g font-size="10" font-family="JetBrains Mono" fill="#64748B">
+                <text x="6" y="28">535m</text>
+                <text x="6" y="80">409m</text>
+                <text x="6" y="146">250m</text>
+                <text x="12" y="208">99m</text>
+                <text x="48" y="226">14:27 (Start 409m)</text>
+                <text x="312" y="226" text-anchor="middle">15:32 (Mid)</text>
+                <text x="576" y="226" text-anchor="end">16:38 (Land 100m)</text>
+              </g>
+              <!-- 高度填充与折线由脚本绘制 -->
+              <path id="alt-area-path" fill="url(#altAreaGrad)" d=""/>
+              <path id="alt-line-path" stroke="#D16234" stroke-width="2.5" stroke-linejoin="round" fill="none" d=""/>
+              <g id="alt-points-group"></g>
+              <!-- 交互游标 -->
+              <line id="alt-cursor-line" x1="48" y1="20" x2="48" y2="208" stroke="#0284C7" stroke-width="1.5" stroke-dasharray="2 2" opacity="0"/>
+              <circle id="alt-cursor-dot" cx="48" cy="76" r="5" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5" opacity="0"/>
+            </svg>
+          </div>
+
+          <div id="profile-hover-detail" class="text-xs font-mono text-stone-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 px-1">
+            <span>悬停或移动指针查看各时段高度与升降率（Max climb +0.7 m/s · Max sink -1.0 m/s）</span>
+            <span class="text-terracotta-700 dark:text-amber-400 font-semibold">Alt gained: 1962 m · Alt lost: 2272 m</span>
+          </div>
+        </div>
+
+        <!-- 图形 3：时间占比环形图 + 速度与滑翔比标尺 (5列) -->
+        <div class="lg:col-span-5 bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 shadow-xs space-y-5 transition-colors">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-stone-900 dark:text-slate-100">
+              3. 时间占比与速度 / 滑翔比可视化
+            </h3>
+            <p class="text-xs text-stone-600 dark:text-slate-400">
+              总移动时长 <code class="font-mono">2:11:01</code>（爬升 <code class="font-mono">32:25</code>、滑翔 <code class="font-mono">1:00:31</code>、下沉 <code class="font-mono">38:03</code>）与速度/滑翔比对比。
+            </p>
+          </div>
+
+          <!-- 时间占比环形图 + 图例 -->
+          <div class="flex items-center gap-4 bg-cream-100 dark:bg-slate-900 rounded-2xl p-3.5 border border-cream-300/80 dark:border-slate-800">
+            <svg class="w-28 h-28 shrink-0" viewBox="0 0 120 120" role="img" aria-label="飞行时间占比环形图">
+              <!-- 周长 2 * pi * 42 ≈ 263.89 -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#E2E8F0" stroke-width="14" class="dark:stroke-slate-800"/>
+              <!-- Glide 1:00:31 (3631s / 7861s = 46.19%) -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#0284C7" stroke-width="14"
+                stroke-dasharray="121.9 263.89" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
+              <!-- Sink 38:03 (2283s / 7861s = 29.04%) -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#F59E0B" stroke-width="14"
+                stroke-dasharray="76.6 263.89" stroke-dashoffset="-121.9" transform="rotate(-90 60 60)"/>
+              <!-- Climb 32:25 (1945s / 7861s = 24.74%) -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#10B981" stroke-width="14"
+                stroke-dasharray="65.3 263.89" stroke-dashoffset="-198.5" transform="rotate(-90 60 60)"/>
+              <text x="60" y="57" text-anchor="middle" font-size="11" font-family="JetBrains Mono" font-weight="bold" fill="#64748B">Moving</text>
+              <text x="60" y="71" text-anchor="middle" font-size="11" font-family="JetBrains Mono" font-weight="bold" class="fill-stone-900 dark:fill-slate-100">2:11:01</text>
+            </svg>
+
+            <div class="space-y-2 text-xs font-mono flex-1 tabular-nums">
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-1.5 text-stone-700 dark:text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Glide time</span>
+                <span class="font-bold">1:00:31 (46.2%)</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-1.5 text-stone-700 dark:text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Sink time</span>
+                <span class="font-bold">38:03 (29.0%)</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-1.5 text-stone-700 dark:text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Climb time</span>
+                <span class="font-bold">32:25 (24.7%)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 速度对比条形标尺 (0 ~ 60 km/h) -->
+          <div class="space-y-2.5 text-xs font-mono tabular-nums">
+            <div class="text-[11px] font-sans font-bold text-stone-700 dark:text-slate-300">速度指标对比 (0 – 60 km/h)</div>
+            <div>
+              <div class="flex justify-between mb-1"><span>Avg cruise speed</span><span class="font-bold">30.8 km/h</span></div>
+              <div class="w-full h-2 rounded-full bg-cream-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-sky-500 rounded-full" style="width: 51.3%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span>Avg ground speed</span><span class="font-bold">31.7 km/h</span></div>
+              <div class="w-full h-2 rounded-full bg-cream-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width: 52.8%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span>Trim speed (BGD Base 2)</span><span class="font-bold">38.0 km/h</span></div>
+              <div class="w-full h-2 rounded-full bg-cream-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width: 63.3%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span>Max speed</span><span class="font-bold text-terracotta-700 dark:text-amber-400">50.3 km/h</span></div>
+              <div class="w-full h-2 rounded-full bg-cream-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-terracotta-600 dark:bg-amber-400 rounded-full" style="width: 83.8%"></div></div>
+            </div>
+          </div>
+
+          <!-- 滑翔比对比 (Avg glide ratio 12.9 vs Goal glide ratio 10.00) -->
+          <div class="pt-3 border-t border-cream-300/80 dark:border-slate-800 text-xs font-mono space-y-1.5 tabular-nums">
+            <div class="flex justify-between items-center">
+              <span class="font-sans font-bold text-stone-700 dark:text-slate-300">滑翔比表现</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold">+29% vs Goal</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-stone-500 dark:text-slate-400">Avg glide ratio (实测)</span>
+              <span class="font-bold text-emerald-700 dark:text-emerald-400">12.9</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-stone-500 dark:text-slate-400">Goal glide ratio (目标/标称)</span>
+              <span class="font-bold text-stone-700 dark:text-slate-300">10.00</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ==================== VIEW 3: 改前 vs 改后 逐项对比 ==================== -->
+    <section id="view-compare" class="hidden space-y-6">
+      <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 transition-colors">
+        <span class="text-xs font-mono font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">BEFORE &amp; AFTER AUDIT</span>
+        <h2 id="compare-heading" class="text-xl font-extrabold text-stone-900 dark:text-slate-100 mt-1">原截图与新版 Flight Details 逐项对比表</h2>
+        <p id="compare-sub" class="text-sm text-stone-600 dark:text-slate-400 mt-1">
+          原图全部指标均已保留；仅对页尾重复的 <code class="font-mono text-xs">Trim speed (38.0 km/h)</code> 给出移除建议与原因。
+        </p>
+      </div>
+
+      <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl border border-cream-300 dark:border-slate-800 overflow-hidden shadow-xs transition-colors">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-cream-200/80 dark:bg-slate-800/90 border-b border-cream-300 dark:border-slate-700 text-xs font-mono text-stone-700 dark:text-slate-300 uppercase">
+                <th id="th-module" class="py-3.5 px-4">模块 / 字段</th>
+                <th id="th-before" class="py-3.5 px-4">原截图内容 (Before)</th>
+                <th id="th-after" class="py-3.5 px-4">新版设计 (After)</th>
+                <th id="th-reason" class="py-3.5 px-4">改进原因</th>
+              </tr>
+            </thead>
+            <tbody id="compare-tbody" class="divide-y divide-cream-300/70 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ==================== VIEW 3: COMMENT — 每个数据的来源算法说明 ==================== -->
+    <section id="view-comments" class="hidden space-y-6">
+      <!-- COMMENT 区块头与分类筛选 / 搜索 -->
+      <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 shadow-xs transition-colors space-y-4">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div>
+            <span class="text-xs font-mono font-bold uppercase tracking-wider text-terracotta-700 dark:text-amber-400">
+              COMMENT · SOURCE ALGORITHMS &amp; METRIC PROVENANCE
+            </span>
+            <h2 id="comments-heading" class="text-xl sm:text-2xl font-extrabold text-stone-900 dark:text-slate-100 mt-1">
+              COMMENT：飞行详情页各项数据的来源算法说明
+            </h2>
+            <p id="comments-sub" class="text-sm text-stone-600 dark:text-slate-400 mt-1">
+              说明后台线程如何从 <code class="font-mono text-xs bg-cream-200 dark:bg-slate-800 px-1.5 py-0.5 rounded">4884</code> 个采样点计算出每项指标，并涵盖原图所有字段与移除建议。
+            </p>
+          </div>
+
+          <!-- 搜索框 -->
+          <div class="w-full md:w-72">
+            <label for="comment-search-input" class="sr-only">搜索指标或算法</label>
+            <input
+              id="comment-search-input"
+              type="text"
+              oninput="filterComments()"
+              placeholder="搜索指标、算法或关键词..."
+              class="w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-cream-100 dark:bg-slate-900 text-stone-900 dark:text-slate-100 placeholder-stone-400 dark:placeholder-slate-500 border border-cream-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-terracotta-600 dark:focus:ring-amber-400"
+            />
+          </div>
+        </div>
+
+        <!-- 分类筛选按钮 -->
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" data-cat="all" onclick="setCommentCategory('all')" class="comment-cat-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-terracotta-700 dark:bg-amber-600 text-cream-50"></button>
+          <button type="button" data-cat="flight-meta" onclick="setCommentCategory('flight-meta')" class="comment-cat-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cream-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-cream-300 dark:hover:bg-slate-700 transition"></button>
+          <button type="button" data-cat="route-xc" onclick="setCommentCategory('route-xc')" class="comment-cat-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cream-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-cream-300 dark:hover:bg-slate-700 transition"></button>
+          <button type="button" data-cat="perf-time" onclick="setCommentCategory('perf-time')" class="comment-cat-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cream-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-cream-300 dark:hover:bg-slate-700 transition"></button>
+        </div>
+      </div>
+
+      <!-- 动态渲染的 12 组 COMMENT 来源算法卡片 -->
+      <div id="comment-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+
+    <!-- ==================== VIEW 4: 数据结构与算法计算口径 ==================== -->
+    <section id="view-schema" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 左侧：后台线程输出 JSON Schema 示例 (7列) -->
+        <div class="lg:col-span-7 bg-stone-900 dark:bg-[#0B0F17] text-cream-50 rounded-2xl p-5 border border-stone-700 dark:border-slate-800 shadow-lg flex flex-col">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-stone-800">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-amberwarm-200">BACKGROUND ISOLATE / WORKER PAYLOAD</span>
+              <h3 id="schema-json-title" class="text-base font-bold text-white mt-0.5">推荐的 Route &amp; XC Scoring 结果数据结构</h3>
+            </div>
+            <button type="button" id="copy-json-btn" onclick="copyJsonSchema()" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-terracotta-700 hover:bg-terracotta-600 text-white transition">
+              复制 JSON
+            </button>
+          </div>
+          <pre id="json-schema-code" class="mt-3 text-xs font-mono leading-relaxed overflow-x-auto text-amberwarm-100/95 tabular-nums"><code>{
+  "flightId": "2026-11-15-jianfengshan-beacon",
+  "sampleCount": 4884,
+  "routeMetrics": {
+    "distanceTrackKm": 69.26,
+    "straightDistanceKm": 1.76,
+    "maxFromStartKm": 1.28,
+    "trackEfficiencyRatio": 0.0254,
+    "trackEfficiencyDisplay": "3% (2.5%)",
+    "threeTurnpoints": {
+      "totalKm": 5.70,
+      "legsKm": [1.14, 1.34, 1.46, 1.76],
+      "legRatios": [0.200, 0.235, 0.256, 0.309]
+    },
+    "faiTriangle": {
+      "referenceBaseKm": 2.98,
+      "legsKm": [1.06, 1.05, 1.60],
+      "legRatios": [0.262, 0.259, 0.395],
+      "minLegRatio": 0.259,
+      "faiMinThreshold": 0.28,
+      "isFaiShapeValid": false,
+      "closingGapMeters": 728,
+      "closingGapRatio": 0.180,
+      "closureStatus": "open"
+    },
+    "flatTriangle": {
+      "referenceBaseKm": 3.36,
+      "legsKm": [1.49, 0.844, 1.76],
+      "legRatios": [0.364, 0.206, 0.430],
+      "closingGapMeters": 728,
+      "closingGapRatio": 0.217,
+      "closureStatus": "exceeded"
+    }
+  },
+  "xcScoring": {
+    "ruleSet": "XContest",
+    "bestRouteType": "three_turnpoint_free",
+    "bestRouteLabel": "3-Turnpoint Free",
+    "effectiveDistanceKm": 5.70,
+    "multiplier": 1.0,
+    "score": 5.70
+  }
+}</code></pre>
+        </div>
+
+        <!-- 右侧：计算公式与边界规则说明 (5列) -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 space-y-3 transition-colors">
+            <h3 id="schema-notes-title" class="text-base font-bold text-stone-900 dark:text-slate-100">核心计算口径说明</h3>
+            <div id="schema-notes-list" class="space-y-2.5 text-xs sm:text-sm text-stone-600 dark:text-slate-400 leading-relaxed"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let currentCommentCategory = 'all';
+    let currentViewName = 'redesign';
+
+    /**
+     * 手机屏幕内双语词典（仅切换手机界面内部文案，外层文档界面保持中文说明）
+     */
+    const PHONE_LOCALE = {
+      en: {
+        indicator: 'Screen Locale: English (EN)',
+        inlineBtn: '切换到中文 (ZH)',
+        headerTitle: 'Flight details',
+        headerSub: '尖峰山 · 2026-11-15 14:27',
+        engineStatus: 'BACKGROUND XC ENGINE · READY',
+        jumpHint: 'Tap for algo →',
+        secFlight: 'Flight',
+        lblStart: 'Start',
+        lblEnd: 'End',
+        lblDuration: 'Duration',
+        lblSamples: 'Samples',
+        lblPilot: 'Pilot',
+        secRoute: 'Route & XC Scoring',
+        bestPill: 'Best: 5.70 pts',
+        xcTitle: 'XContest Score (Optimal)',
+        xcRoute: 'Route: 3-Turnpoint Free',
+        lblDistance: 'Distance',
+        distSub: '(Track 69.26 km)',
+        lblTakeoff: 'Takeoff',
+        lblTakeoffAlt: 'Takeoff altitude',
+        lblLanding: 'Landing',
+        lblLandingAlt: 'Landing altitude',
+        showMap: '🗺 Show on map',
+        editNames: '✎ Edit names',
+        lblStraight: 'Straight distance',
+        lbl3tp: '3-turnpoint distance',
+        lbl3tpLegs: 'Legs',
+        lblFai: 'FAI triangle',
+        faiBadge: 'Min 25.9% < 28%',
+        faiClosing: 'closing 728 m',
+        lblFaiLegs: 'Legs',
+        lblFlat: 'Flat triangle',
+        flatBadge: 'Gap 21.7% > 20%',
+        flatClosing: 'closing 728 m',
+        lblFlatLegs: 'Legs',
+        lblMaxStart: 'Max from start',
+        lblEfficiency: 'Track efficiency',
+        secAltitude: 'Altitude',
+        lblMaxAlt: 'Max altitude',
+        lblMinAlt: 'Min altitude',
+        lblMaxClimb: 'Max climb',
+        lblMaxSink: 'Max sink',
+        secAircraft: 'Aircraft',
+        lblFaiClass: 'FAI class',
+        valFaiClass: 'Paraglider (FAI-3)',
+        lblManufacturer: 'Manufacturer',
+        lblModel: 'Model',
+        lblTandem: 'Tandem',
+        valTandem: 'No',
+        lblEngine: 'Engine',
+        lblTrimSpeed: 'Trim speed',
+        lblGoalGr: 'Goal glide ratio',
+        editAircraft: '✎ Edit Aircraft',
+        secSpeed: 'Speed & glide',
+        lblAvgGs: 'Avg ground speed',
+        lblAvgCs: 'Avg cruise speed',
+        lblMaxSpd: 'Max speed',
+        lblAvgGr: 'Avg glide ratio',
+        secClimb: 'Climb & altitude',
+        lblAvgClimb: 'Avg climb',
+        lblAvgSink: 'Avg sink',
+        lblThermals: 'Thermals',
+        thermalsNote: '(14 segments)',
+        lblAltGained: 'Alt gained',
+        lblAltLost: 'Alt lost',
+        lblMaxGain: 'Max. alt. gain',
+        lblElevDrop: 'Elevation drop',
+        secTime: 'Time breakdown',
+        lblClimbTime: 'Climb time',
+        lblGlideTime: 'Glide time',
+        lblSinkTime: 'Sink time',
+        lblMovingTime: 'Moving time',
+        secExport: 'Export',
+        notUploaded: '☁ Not uploaded',
+        btnXcontest: '☁ Upload to XContest',
+        btnShare: '🖼 Share card',
+        actions: {
+          gpx: 'GPX track export triggered (4884 samples)',
+          igc: 'IGC competition track export triggered',
+          xcontest: 'XContest preview ready: Best route 3-TP Free (5.70 pts)',
+          pdf: 'PDF report generated with leg ratios & scoring breakdown',
+          share: 'Share card generated for 尖峰山 (2026-11-15)'
+        }
+      },
+      zh: {
+        indicator: '手机语言: 中文 (ZH)',
+        inlineBtn: 'Switch to EN',
+        headerTitle: '飞行详情',
+        headerSub: '尖峰山 · 2026-11-15 14:27',
+        engineStatus: '后台算分引擎 · 已就绪',
+        jumpHint: '看算法 →',
+        secFlight: '飞行记录',
+        lblStart: '起飞时间',
+        lblEnd: '降落时间',
+        lblDuration: '飞行时长',
+        lblSamples: '采样点数',
+        lblPilot: '飞行员',
+        secRoute: '航线与 XC 算分',
+        bestPill: '最优: 5.70 分',
+        xcTitle: 'XContest 得分（最优）',
+        xcRoute: '路线：3 转折点自由航线',
+        lblDistance: '航迹距离',
+        distSub: '(全段 69.26 km)',
+        lblTakeoff: '起飞点',
+        lblTakeoffAlt: '起飞海拔',
+        lblLanding: '降落点',
+        lblLandingAlt: '降落海拔',
+        showMap: '🗺 在地图查看',
+        editNames: '✎ 编辑名称',
+        lblStraight: '直线距离',
+        lbl3tp: '3 转折点折线距离',
+        lbl3tpLegs: '航段',
+        lblFai: 'FAI 三角航线',
+        faiBadge: '最短边 25.9% < 28%',
+        faiClosing: '闭合缺口 728 m',
+        lblFaiLegs: '三边',
+        lblFlat: '扁平三角航线',
+        flatBadge: '缺口 21.7% > 20%',
+        flatClosing: '闭合缺口 728 m',
+        lblFlatLegs: '三边',
+        lblMaxStart: '离起点最远',
+        lblEfficiency: '航迹效率',
+        secAltitude: '高度与升降率',
+        lblMaxAlt: '最高海拔',
+        lblMinAlt: '最低海拔',
+        lblMaxClimb: '最大爬升',
+        lblMaxSink: '最大下沉',
+        secAircraft: '飞行器参数',
+        lblFaiClass: 'FAI 组别',
+        valFaiClass: '滑翔伞 (FAI-3)',
+        lblManufacturer: '厂商',
+        lblModel: '型号',
+        lblTandem: '双人伞',
+        valTandem: '否',
+        lblEngine: '动力',
+        lblTrimSpeed: '平飞速度',
+        lblGoalGr: '标称滑翔比',
+        editAircraft: '✎ 编辑飞行器',
+        secSpeed: '速度与滑翔比',
+        lblAvgGs: '平均地速',
+        lblAvgCs: '平均巡航速度',
+        lblMaxSpd: '最大速度',
+        lblAvgGr: '平均滑翔比',
+        secClimb: '爬升与高度统计',
+        lblAvgClimb: '平均爬升',
+        lblAvgSink: '平均下沉',
+        lblThermals: '热气流计数',
+        thermalsNote: '(合并 14 段)',
+        lblAltGained: '累计爬升',
+        lblAltLost: '累计下降',
+        lblMaxGain: '单次最大爬升',
+        lblElevDrop: '起降净高差',
+        secTime: '飞行阶段时长',
+        lblClimbTime: '爬升时长',
+        lblGlideTime: '滑翔时长',
+        lblSinkTime: '下沉时长',
+        lblMovingTime: '移动总时长',
+        secExport: '导出与分享',
+        notUploaded: '☁ 未上传',
+        btnXcontest: '☁ 上传至 XContest',
+        btnShare: '🖼 生成分享卡片',
+        actions: {
+          gpx: '已触发 GPX 航迹导出（含 4884 个采样点）',
+          igc: '已触发 IGC 赛事合规轨迹导出',
+          xcontest: 'XContest 预览就绪：最优路线 3-TP Free (5.70 pts)',
+          pdf: '已生成包含航线占比与算分拆解的 PDF 报告',
+          share: '已生成尖峰山 2026-11-15 飞行成绩分享卡片'
+        }
+      }
+    };
+
+    /**
+     * 外层文档说明内容（保持中文说明，同步主题按钮文案）
+     */
+    const DOC_CONTENT = {
+      themeDark: 'Dark Mode',
+      themeLight: 'Light Mode',
+      copiedToast: '已复制 JSON 数据结构到剪贴板',
+      compareRows: [
+        ['XC 最优得分', '未单独列出最终算分与倍率', '5.70 pts (3-TP Free · 5.70 km × 1.0×)', '直接给出后台多方案对比后的最终得分'],
+        ['Distance (69.26 km)', 'Distance: 69.26 km', 'Distance: 69.26 km (Track 69.26 km)', '保留原值并明确为全 4884 采样点航迹长度'],
+        ['Straight distance', 'Straight distance: 1.76 km', 'Straight distance: 1.76 km', '保留原值，代表轨迹中最远两点直线距离'],
+        ['3-turnpoint distance', '5.70 km · 1.14km / 1.34km / 1.46km / 1.76km', '5.70 km · 20.0% / 23.5% / 25.6% / 30.9%', '保留各段长度并补全占总长百分比'],
+        ['FAI triangle', '2.98 km · 1.06km / 1.05km / 1.60km · closing 728 m', '2.98 km · 各边占比 + closing 728 m + Min 25.9% < 28%', '显式校验 28% 最短边门槛，防止误判'],
+        ['Flat triangle', '3.36 km · 1.49km / 844m / 1.76km · closing 728 m', '3.36 km · 各边占比 + closing 728 m + Gap 21.7% > 20%', '补充闭合缺口占比与退化为 1.0× 的判定状态'],
+        ['Max from start / Eff.', 'Max from start: 1.28 km · Track efficiency: 3 %', 'Max from start: 1.28 km · Track efficiency: 3% (2.5%)', '保留原值，补充 2.54% 精确效率参考'],
+        ['Thermals (606)', 'Thermals: 606', 'Thermals: 606 (14 segments)', '保留原计数 606，补充合并后热气流段参考'],
+        ['页尾 Trim speed (移除)', '底部重复出现 Trim speed 38.0 km/h', '已移除重复行（Aircraft 区保留 Trim speed 38.0 km/h）', '唯一建议去除项：与 Aircraft 区重复且混入 Export 区']
+      ],
+      commentCats: {
+        all: '全部 (12)',
+        'flight-meta': '基础时间与起降 (2)',
+        'route-xc': '航线几何与 XC 算分 (6)',
+        'perf-time': '速度、爬升与时间拆解 (4)'
+      },
+      commentCards: [
+        {
+          id: 'flight-window',
+          cat: 'flight-meta',
+          kw: 'start end duration samples 2026-11-15 14:27 16:38 2:11:01 4884 时间戳 采样点',
+          badge: 'COMMENT #01 · FLIGHT WINDOW',
+          meta: '2:11:01 · 4884 pts',
+          title: 'Start / End / Duration / Samples',
+          formula: [
+            'Start = timestamp(samples.first) → 2026-11-15 14:27',
+            'End = timestamp(samples.last) → 2026-11-15 16:38',
+            'Duration = endTs - startTs → 2:11:01 (7861 s)',
+            'Samples = count(validSamples) → 4884'
+          ],
+          desc: '后台线程校验时间戳单调性与坐标有效性后，取首尾有效点计算起止时间与总时长；Samples 为有效记录总数（平均约 1.61 s/点）。'
+        },
+        {
+          id: 'takeoff-landing',
+          cat: 'flight-meta',
+          kw: 'takeoff landing altitude 尖峰山 409m 100m 23.5196N 114.2603E 23.5293N 114.2670E 起飞 降落',
+          badge: 'COMMENT #02 · TAKEOFF & LANDING',
+          meta: '409 m → 100 m',
+          title: 'Takeoff / Landing 坐标与海拔',
+          formula: [
+            'Takeoff = firstLaunchPoint → 尖峰山 (23.5196°N, 114.2603°E), 409 m',
+            'Landing = finalTouchdownPoint → 23.5293°N, 114.2670°E, 100 m'
+          ],
+          desc: '由起飞离地检测点与降落停稳点分别提取经纬度与滤波海拔（409 m 与 100 m），并通过地理围栏/起飞点库匹配名称“尖峰山”。'
+        },
+        {
+          id: 'track-length',
+          cat: 'route-xc',
+          kw: 'distance track length 69.26km haversine 累加 航迹',
+          badge: 'COMMENT #03 · DISTANCE / TRACK LENGTH',
+          meta: '69.26 km',
+          title: 'Distance (69.26 km) 全航迹累计距离',
+          formula: [
+            'Distance = Σ_{i=1..N-1} haversineDistance(p_{i-1}, p_i) → 69.26 km',
+            '交叉校验：31.7 km/h × (7861 / 3600 h) ≈ 69.21 km'
+          ],
+          desc: '对全部 4884 个连续采样点按球面距离顺序累加（带静止抖动过滤），完整保留原图 Distance: 69.26 km 数值。'
+        },
+        {
+          id: 'straight-distance',
+          cat: 'route-xc',
+          kw: 'straight distance max from start 1.76km 1.28km 最远两点 起点',
+          badge: 'COMMENT #04 · STRAIGHT & MAX START',
+          meta: '1.76 km / 1.28 km',
+          title: 'Straight distance (1.76 km) & Max from start (1.28 km)',
+          formula: [
+            'StraightDistance = max_{0 ≤ i < j < N} dist(p_i, p_j) → 1.76 km',
+            'MaxFromStart = max_{1 ≤ i < N} dist(p_0, p_i) → 1.28 km'
+          ],
+          desc: 'Max from start 计算轨迹各点相对起点 p_0 的最大直线距离（1.28 km）；Straight distance 计算全轨迹任意两点间最大直线跨度（1.76 km）。'
+        },
+        {
+          id: 'three-tp',
+          cat: 'route-xc',
+          kw: '3-turnpoint distance 5.70km 1.14km 1.34km 1.46km 1.76km 20.0% 23.5% 25.6% 30.9%',
+          badge: 'COMMENT #05 · 3-TURNPOINT ROUTE',
+          meta: '5.70 km · 4 Legs',
+          title: '3-turnpoint distance (5.70 km) 与各段占比',
+          formula: [
+            'Legs: 1.14 km (20.0%) · 1.34 km (23.5%) · 1.46 km (25.6%) · 1.76 km (30.9%)',
+            'legRatio_k = exactLegKm_k / exactTotalKm'
+          ],
+          desc: '后台线程在轨迹关键点中搜索最优有序 [Start, TP1, TP2, TP3, End] 折线组合（总长 5.70 km），并计算每段长度与占总长的百分比。'
+        },
+        {
+          id: 'fai-triangle',
+          cat: 'route-xc',
+          kw: 'fai triangle 2.98km 1.06km 1.05km 1.60km 728m 28% 最短边 closing',
+          badge: 'COMMENT #06 · FAI TRIANGLE (28%)',
+          meta: 'Min 25.9% < 28%',
+          title: 'FAI triangle (2.98 km) · 边长占比 · 28% 校验 · closing 728 m',
+          formula: [
+            'Legs: 1.06 km (26.2%) · 1.05 km (25.9%) · 1.60 km (39.5%)',
+            'Min leg ratio = 25.9% < 28.0% → 形状未达 FAI 比例',
+            'closing = dist(closurePoint, startPoint) = 728 m'
+          ],
+          desc: '搜索 FAI 候选三角并计算闭合缺口 closing 728 m；因最短边占比 25.9% 低于 28% 阈值，明确提示形状不满足 FAI 比例。'
+        },
+        {
+          id: 'flat-triangle',
+          cat: 'route-xc',
+          kw: 'flat triangle 3.36km 1.49km 844m 1.76km 728m 21.7% 扁平三角',
+          badge: 'COMMENT #07 · FLAT TRIANGLE',
+          meta: '3.36 km · Gap 728 m',
+          title: 'Flat triangle (3.36 km) · 边长占比与 closing 728 m',
+          formula: [
+            'Legs: 1.49 km (36.4%) · 844 m (20.6%) · 1.76 km (43.0%)',
+            'closing = 728 m (占 3.36 km 基准约 21.7% > 20%，退化为 1.0×)'
+          ],
+          desc: '在不限制最短边 ≥ 28% 的三角候选集中求得 3.36 km 与三边占比，并结合 closing 728 m 判定缺口超过 20% 闭合上限。'
+        },
+        {
+          id: 'xc-score',
+          cat: 'route-xc',
+          kw: 'xc score 5.70 track efficiency 3% 2.5% 倍率 xcontest 效率',
+          badge: 'COMMENT #08 · XC SCORE & EFFICIENCY',
+          meta: '5.70 pts · Eff 3%',
+          title: 'XContest 最优得分 (5.70 pts) & Track efficiency (3%)',
+          formula: [
+            'BestScore = max(route.effectiveKm * route.multiplier) → 5.70 pts',
+            'TrackEfficiency = 1.76 km / 69.26 km = 2.54% → 3% (2.5%)'
+          ],
+          desc: '综合评估各航线候选得分后输出 5.70 pts；Track efficiency 保留原图 3% 并附注 2.5% 精确值，解释直线推进相对全航迹的比例。'
+        },
+        {
+          id: 'altitude-extremes',
+          cat: 'perf-time',
+          kw: 'max altitude min altitude max climb max sink 535m 99m 0.7m/s -1.0m/s',
+          badge: 'COMMENT #09 · ALTITUDE & VARIO',
+          meta: '535 m / 99 m',
+          title: 'Max/Min altitude (535 m / 99 m) & Max climb/sink',
+          formula: [
+            'Max altitude = max(smoothAlt) → 535 m；Min altitude = min(smoothAlt) → 99 m',
+            'Max climb = 0.7 m/s；Max sink = -1.0 m/s'
+          ],
+          desc: '对平滑后的高度序列求最大/最小值，并对升降率 Δh/Δt 做时间窗滤波后求最大爬升与最大下沉速率。'
+        },
+        {
+          id: 'speed-glide',
+          cat: 'perf-time',
+          kw: 'avg ground speed avg cruise speed max speed avg glide ratio 31.7 30.8 50.3 12.9',
+          badge: 'COMMENT #10 · SPEED & GLIDE RATIO',
+          meta: '31.7 km/h · GR 12.9',
+          title: 'Ground / Cruise / Max speed & Avg glide ratio',
+          formula: [
+            'Avg ground speed = 31.7 km/h；Avg cruise speed = 30.8 km/h',
+            'Max speed = 50.3 km/h；Avg glide ratio = 12.9'
+          ],
+          desc: '分别计算全段均速、下滑/巡航段均速、滤波最大地速与下滑段水平位移/高度损失比（12.9）。'
+        },
+        {
+          id: 'climb-thermals',
+          cat: 'perf-time',
+          kw: 'thermals 606 14 alt gained 1962 alt lost 2272 max alt gain 144 elevation drop 310',
+          badge: 'COMMENT #11 · THERMALS & ALTITUDE',
+          meta: '+1962 m / -2272 m',
+          title: 'Thermals (606) & Alt gained/lost / Max. alt. gain / Elevation drop',
+          formula: [
+            'Thermals = 606 (原计数，附注合并热气流段参考 14)',
+            'Alt gained = 1962 m；Alt lost = 2272 m；Max. alt. gain = 144 m；Elevation drop = 310 m'
+          ],
+          desc: '完整保留原图 Thermals: 606（高频采样正爬升计数），同时标注 14 个合并热气流段参考，以及累计爬升/下降、单次最大爬升与起降净高差。'
+        },
+        {
+          id: 'time-breakdown',
+          cat: 'perf-time',
+          kw: 'climb time glide time sink time moving time 32:25 1:00:31 38:03 2:11:01 aircraft trim speed',
+          badge: 'COMMENT #12 · TIME & AIRCRAFT',
+          meta: '32:25 + 1:00:31 + 38:03',
+          title: 'Climb / Glide / Sink / Moving time & Aircraft（含移除重复 Trim speed 说明）',
+          formula: [
+            'Climb time 32:25 + Glide time 1:00:31 + Sink time 38:03 ≈ Moving time 2:11:01',
+            'Aircraft: Paraglider (FAI-3) · BGD · Base 2 · Tandem No · Engine T · Trim speed 38.0 km/h · Goal glide ratio 10.00'
+          ],
+          desc: '按飞行状态累加各阶段时长；Aircraft 区块完整保留全部参数，仅建议移除页尾重复的 Trim speed (38.0 km/h)。'
+        }
+      ],
+      schemaNotes: [
+        {
+          title: '1. 全量字段保留与唯一移除项',
+          body: '原截图所有指标均已保留；仅建议移除页尾重复出现的 Trim speed (38.0 km/h)，避免与 Aircraft 区块重复并干扰 Export 区域。'
+        },
+        {
+          title: '2. Leg 占比与 FAI 28% / 闭合判定',
+          body: '各段占比基于精确浮点长度计算；FAI 三角以最短边占比 ≥ 28% 校验形状，Closing 728 m 结合缺口占比判断闭合/开口/退化状态。'
+        },
+        {
+          title: '3. 最优算分择优逻辑',
+          body: '后台线程计算各候选路线得分（effectiveDistanceKm * multiplier）后选出最高分（5.70 pts），供详情页首屏与 Upload to XContest 直接使用。'
+        }
+      ]
+    };
+
+    function getCurrentPhoneLang() {
+      return document.documentElement.getAttribute('data-lang') === 'zh' ? 'zh' : 'en';
+    }
+
+    /**
+     * 切换手机屏幕内语言（ZH / EN）并持久化
+     */
+    function togglePhoneLanguage() {
+      const nextLang = getCurrentPhoneLang() === 'en' ? 'zh' : 'en';
+      document.documentElement.setAttribute('data-lang', nextLang);
+      try {
+        localStorage.setItem('xct_flight_lang', nextLang);
+      } catch (e) {
+        // 忽略存储异常
+      }
+      applyPhoneLanguage();
+    }
+
+    /**
+     * 仅更新手机模拟屏幕内部的标签、标题、徽章与按钮文案
+     */
+    function applyPhoneLanguage() {
+      const pLang = getCurrentPhoneLang();
+      const p = PHONE_LOCALE[pLang];
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setText('phone-lang-indicator', p.indicator);
+      setText('phone-inline-lang-btn', p.inlineBtn);
+      setText('phone-header-title', p.headerTitle);
+      setText('phone-header-sub', p.headerSub);
+      setText('phone-engine-status', p.engineStatus);
+      document.querySelectorAll('.phone-jump-hint').forEach(el => { el.textContent = p.jumpHint; });
+
+      setText('p-sec-flight', p.secFlight);
+      setText('p-lbl-start', p.lblStart);
+      setText('p-lbl-end', p.lblEnd);
+      setText('p-lbl-duration', p.lblDuration);
+      setText('p-lbl-samples', p.lblSamples);
+      setText('p-lbl-pilot', p.lblPilot);
+
+      setText('p-sec-route', p.secRoute);
+      setText('p-best-pill', p.bestPill);
+      setText('phone-xc-title', p.xcTitle);
+      setText('phone-xc-route', p.xcRoute);
+      setText('p-lbl-distance', p.lblDistance);
+      setText('phone-dist-sub', p.distSub);
+      setText('p-lbl-takeoff', p.lblTakeoff);
+      setText('p-lbl-takeoff-alt', p.lblTakeoffAlt);
+      setText('p-lbl-landing', p.lblLanding);
+      setText('p-lbl-landing-alt', p.lblLandingAlt);
+      document.querySelectorAll('.phone-show-map').forEach(el => { el.textContent = p.showMap; });
+      setText('phone-edit-names', p.editNames);
+
+      setText('p-lbl-straight', p.lblStraight);
+      setText('p-lbl-3tp', p.lbl3tp);
+      setText('p-lbl-3tp-legs', p.lbl3tpLegs);
+      setText('p-lbl-fai', p.lblFai);
+      setText('phone-fai-badge', p.faiBadge);
+      setText('p-fai-closing', p.faiClosing);
+      setText('p-lbl-fai-legs', p.lblFaiLegs);
+      setText('p-lbl-flat', p.lblFlat);
+      setText('phone-flat-badge', p.flatBadge);
+      setText('p-flat-closing', p.flatClosing);
+      setText('p-lbl-flat-legs', p.lblFlatLegs);
+      setText('p-lbl-max-start', p.lblMaxStart);
+      setText('p-lbl-efficiency', p.lblEfficiency);
+
+      setText('p-sec-altitude', p.secAltitude);
+      setText('p-lbl-max-alt', p.lblMaxAlt);
+      setText('p-lbl-min-alt', p.lblMinAlt);
+      setText('p-lbl-max-climb', p.lblMaxClimb);
+      setText('p-lbl-max-sink', p.lblMaxSink);
+
+      setText('p-sec-aircraft', p.secAircraft);
+      setText('p-lbl-fai-class', p.lblFaiClass);
+      setText('p-val-fai-class', p.valFaiClass);
+      setText('p-lbl-manufacturer', p.lblManufacturer);
+      setText('p-lbl-model', p.lblModel);
+      setText('p-lbl-tandem', p.lblTandem);
+      setText('p-val-tandem', p.valTandem);
+      setText('p-lbl-engine', p.lblEngine);
+      setText('p-lbl-trim-speed', p.lblTrimSpeed);
+      setText('p-lbl-goal-gr', p.lblGoalGr);
+      setText('phone-edit-aircraft', p.editAircraft);
+
+      setText('p-sec-speed', p.secSpeed);
+      setText('p-lbl-avg-gs', p.lblAvgGs);
+      setText('p-lbl-avg-cs', p.lblAvgCs);
+      setText('p-lbl-max-spd', p.lblMaxSpd);
+      setText('p-lbl-avg-gr', p.lblAvgGr);
+
+      setText('p-sec-climb', p.secClimb);
+      setText('p-lbl-avg-climb', p.lblAvgClimb);
+      setText('p-lbl-avg-sink', p.lblAvgSink);
+      setText('p-lbl-thermals', p.lblThermals);
+      setText('phone-thermals-note', p.thermalsNote);
+      setText('p-lbl-alt-gained', p.lblAltGained);
+      setText('p-lbl-alt-lost', p.lblAltLost);
+      setText('p-lbl-max-gain', p.lblMaxGain);
+      setText('p-lbl-elev-drop', p.lblElevDrop);
+
+      setText('p-sec-time', p.secTime);
+      setText('p-lbl-climb-time', p.lblClimbTime);
+      setText('p-lbl-glide-time', p.lblGlideTime);
+      setText('p-lbl-sink-time', p.lblSinkTime);
+      setText('p-lbl-moving-time', p.lblMovingTime);
+
+      setText('p-sec-export', p.secExport);
+      setText('phone-not-uploaded', p.notUploaded);
+      setText('p-btn-xcontest', p.btnXcontest);
+      setText('p-btn-share', p.btnShare);
+    }
+
+    /**
+     * 渲染外层文档说明（对比表、COMMENT 算法卡片、Schema 说明）
+     */
+    function renderDocumentationContent() {
+      const tbody = document.getElementById('compare-tbody');
+      if (tbody) {
+        tbody.innerHTML = DOC_CONTENT.compareRows.map(row => `
+          <tr class="hover:bg-cream-100/80 dark:hover:bg-slate-800/40">
+            <td class="py-3.5 px-4 font-semibold text-stone-900 dark:text-slate-100">${row[0]}</td>
+            <td class="py-3.5 px-4 font-mono text-xs text-stone-600 dark:text-slate-400">${row[1]}</td>
+            <td class="py-3.5 px-4 font-mono text-xs font-medium text-stone-900 dark:text-slate-100">${row[2]}</td>
+            <td class="py-3.5 px-4 text-xs text-stone-600 dark:text-slate-400">${row[3]}</td>
+          </tr>
+        `).join('');
+      }
+
+      document.querySelectorAll('.comment-cat-btn').forEach(btn => {
+        const catKey = btn.getAttribute('data-cat');
+        if (catKey && DOC_CONTENT.commentCats[catKey]) {
+          btn.textContent = DOC_CONTENT.commentCats[catKey];
+        }
+      });
+
+      const grid = document.getElementById('comment-cards-grid');
+      if (grid) {
+        grid.innerHTML = DOC_CONTENT.commentCards.map(item => `
+          <article id="comment-${item.id}" data-category="${item.cat}" data-keywords="${item.kw}" class="comment-item bg-cream-50 dark:bg-[#161B22] rounded-2xl p-5 border border-cream-300 dark:border-slate-800 space-y-2.5 transition-colors">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-terracotta-700/10 dark:bg-amber-500/15 text-terracotta-700 dark:text-amber-400">
+                ${item.badge}
+              </span>
+              <span class="font-mono text-xs text-stone-500 dark:text-slate-400">${item.meta}</span>
+            </div>
+            <h3 class="text-base font-bold text-stone-900 dark:text-slate-100">${item.title}</h3>
+            <div class="text-xs font-mono bg-cream-100 dark:bg-slate-900 p-3 rounded-xl border border-cream-300/80 dark:border-slate-800 text-stone-700 dark:text-slate-300 space-y-1">
+              ${item.formula.map(line => `<div>• ${line}</div>`).join('')}
+            </div>
+            <p class="text-xs sm:text-sm text-stone-600 dark:text-slate-400 leading-relaxed">
+              ${item.desc}
+            </p>
+          </article>
+        `).join('');
+      }
+      filterComments();
+
+      const notesContainer = document.getElementById('schema-notes-list');
+      if (notesContainer) {
+        notesContainer.innerHTML = DOC_CONTENT.schemaNotes.map(n => `
+          <div class="p-3 rounded-xl bg-cream-100 dark:bg-slate-900 border border-cream-300/80 dark:border-slate-800">
+            <strong class="text-stone-900 dark:text-slate-100 block mb-0.5">${n.title}</strong>
+            <span>${n.body}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    /**
+     * 同步 Light / Dark 模式按钮文案与图标
+     */
+    function syncThemeButtonUI() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const iconEl = document.getElementById('theme-icon');
+      const labelEl = document.getElementById('theme-label');
+      if (iconEl) iconEl.textContent = isDark ? '☀️' : '🌙';
+      if (labelEl) labelEl.textContent = isDark ? DOC_CONTENT.themeLight : DOC_CONTENT.themeDark;
+    }
+
+    /**
+     * 切换 Light / Dark 模式并写入 localStorage
+     */
+    function toggleThemeMode() {
+      const htmlEl = document.documentElement;
+      const nextDark = !htmlEl.classList.contains('dark');
+      htmlEl.classList.toggle('dark', nextDark);
+      try {
+        localStorage.setItem('xct_flight_theme', nextDark ? 'dark' : 'light');
+      } catch (e) {
+        // 忽略存储异常
+      }
+      syncThemeButtonUI();
+    }
+
+    /**
+     * 切换顶部主视图：redesign / compare / comments / schema
+     */
+    function switchMainView(viewName) {
+      currentViewName = viewName;
+      const views = ['redesign', 'visuals', 'compare', 'comments', 'schema'];
+      views.forEach(v => {
+        const sec = document.getElementById('view-' + v);
+        const btn = document.getElementById('main-tab-' + v);
+        if (!sec || !btn) return;
+        if (v === viewName) {
+          sec.classList.remove('hidden');
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-terracotta-700 dark:bg-amber-600 text-cream-50 shadow-sm transition';
+        } else {
+          sec.classList.add('hidden');
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-700 dark:text-slate-300 hover:text-stone-950 dark:hover:text-white transition';
+        }
+      });
+      if (viewName === 'visuals') {
+        renderAltitudeProfileChart();
+      }
+    }
+
+    /**
+     * 2D 航线几何图图层开关与悬停信息更新
+     */
+    function toggleGeometryLayer(layerKey) {
+      const layerEl = document.getElementById('geo-layer-' + layerKey);
+      const btnEl = document.getElementById('layer-btn-' + layerKey);
+      if (!layerEl || !btnEl) return;
+
+      const isHidden = layerEl.classList.toggle('hidden');
+      btnEl.classList.toggle('opacity-45', isHidden);
+    }
+
+    function showGeoInfo(title, desc) {
+      const titleEl = document.getElementById('geo-info-title');
+      const descEl = document.getElementById('geo-info-desc');
+      if (titleEl) titleEl.textContent = title;
+      if (descEl) descEl.textContent = desc;
+    }
+
+    /**
+     * 绘制交互式高度与升降速率剖面图（基于 14:27–16:38, 99m–535m, +0.7/-1.0 m/s 特征锚点）
+     */
+    function renderAltitudeProfileChart() {
+      const svg = document.getElementById('altitude-profile-svg');
+      const areaPath = document.getElementById('alt-area-path');
+      const linePath = document.getElementById('alt-line-path');
+      const pointsGroup = document.getElementById('alt-points-group');
+      const cursorLine = document.getElementById('alt-cursor-line');
+      const cursorDot = document.getElementById('alt-cursor-dot');
+      const hoverDetail = document.getElementById('profile-hover-detail');
+      if (!svg || !areaPath || !linePath) return;
+
+      // 采样剖面点（起点 409m -> 最高 535m -> 最低 99m -> 终点 100m）
+      const profileNodes = [
+        { time: '14:27', alt: 409, vario: '+0.2 m/s', phase: '起飞离场' },
+        { time: '14:42', alt: 486, vario: '+0.7 m/s', phase: '热气流爬升 (Max climb)' },
+        { time: '14:58', alt: 342, vario: '-0.6 m/s', phase: '巡航下滑' },
+        { time: '15:15', alt: 535, vario: '+0.6 m/s', phase: '当日最高点 (Max altitude)' },
+        { time: '15:32', alt: 288, vario: '-0.8 m/s', phase: '中段平飞/下滑' },
+        { time: '15:49', alt: 445, vario: '+0.5 m/s', phase: '二次爬升' },
+        { time: '16:06', alt: 176, vario: '-1.0 m/s', phase: '强下沉段 (Max sink)' },
+        { time: '16:22', alt: 99,  vario: '-0.3 m/s', phase: '当日最低点 (Min altitude)' },
+        { time: '16:38', alt: 100, vario: '0.0 m/s',  phase: '降落进场' }
+      ];
+
+      const minAlt = 99;
+      const maxAlt = 535;
+      const plotLeft = 48;
+      const plotRight = 576;
+      const plotTop = 24;
+      const plotBottom = 204;
+
+      const coords = profileNodes.map((pt, idx) => {
+        const ratioX = idx / (profileNodes.length - 1);
+        const ratioY = (pt.alt - minAlt) / (maxAlt - minAlt);
+        const x = plotLeft + ratioX * (plotRight - plotLeft);
+        const y = plotBottom - ratioY * (plotBottom - plotTop);
+        return { ...pt, x, y };
+      });
+
+      const lineD = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+      const firstX = coords[0].x.toFixed(1);
+      const lastX = coords[coords.length - 1].x.toFixed(1);
+      const areaD = `${lineD} L ${lastX} ${plotBottom} L ${firstX} ${plotBottom} Z`;
+
+      linePath.setAttribute('d', lineD);
+      areaPath.setAttribute('d', areaD);
+
+      if (pointsGroup) {
+        pointsGroup.innerHTML = coords.map(c => `
+          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3" fill="#D16234" opacity="0.75"/>
+        `).join('');
+      }
+
+      svg.onmousemove = (evt) => {
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width) return;
+        const viewX = ((evt.clientX - rect.left) / rect.width) * 600;
+        const clampedX = Math.max(plotLeft, Math.min(plotRight, viewX));
+        const ratio = (clampedX - plotLeft) / (plotRight - plotLeft);
+        const approxIdx = Math.min(
+          coords.length - 1,
+          Math.max(0, Math.round(ratio * (coords.length - 1)))
+        );
+        const node = coords[approxIdx];
+
+        if (cursorLine && cursorDot) {
+          cursorLine.setAttribute('x1', clampedX.toFixed(1));
+          cursorLine.setAttribute('x2', clampedX.toFixed(1));
+          cursorLine.setAttribute('opacity', '1');
+          cursorDot.setAttribute('cx', clampedX.toFixed(1));
+          cursorDot.setAttribute('cy', node.y.toFixed(1));
+          cursorDot.setAttribute('opacity', '1');
+        }
+        if (hoverDetail) {
+          hoverDetail.innerHTML = `
+            <span class="font-bold text-stone-900 dark:text-slate-100">${node.time} · ${node.alt} m · Vario ${node.vario} (${node.phase})</span>
+            <span class="text-terracotta-700 dark:text-amber-400 font-semibold">Alt gained: 1962 m · Alt lost: 2272 m</span>
+          `;
+        }
+      };
+
+      svg.onmouseleave = () => {
+        if (cursorLine) cursorLine.setAttribute('opacity', '0');
+        if (cursorDot) cursorDot.setAttribute('opacity', '0');
+      };
+    }
+
+    /**
+     * 从移动端界面点击指标后，自动跳转到 COMMENT 页并定位高亮对应来源算法卡片
+     */
+    function openMetricComment(metricKey) {
+      switchMainView('comments');
+      setCommentCategory('all');
+      const searchInput = document.getElementById('comment-search-input');
+      if (searchInput && searchInput.value) {
+        searchInput.value = '';
+        filterComments();
+      }
+
+      document.querySelectorAll('.comment-item').forEach(card => {
+        card.classList.remove('algorithm-comment-focus');
+      });
+
+      const target = document.getElementById('comment-' + metricKey);
+      if (target) {
+        target.classList.add('algorithm-comment-focus');
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    /**
+     * 切换 COMMENT 分类筛选
+     */
+    function setCommentCategory(cat) {
+      currentCommentCategory = cat;
+      document.querySelectorAll('.comment-cat-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-cat') === cat;
+        btn.className = isActive
+          ? 'comment-cat-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-terracotta-700 dark:bg-amber-600 text-cream-50'
+          : 'comment-cat-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cream-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-cream-300 dark:hover:bg-slate-700 transition';
+      });
+      filterComments();
+    }
+
+    /**
+     * 按分类与关键词过滤 COMMENT 来源算法卡片
+     */
+    function filterComments() {
+      const input = document.getElementById('comment-search-input');
+      const q = (input ? input.value : '').trim().toLowerCase();
+
+      document.querySelectorAll('.comment-item').forEach(card => {
+        const cat = card.getAttribute('data-category') || '';
+        const kw = (card.getAttribute('data-keywords') || '').toLowerCase();
+        const text = card.innerText.toLowerCase();
+
+        const catMatch = currentCommentCategory === 'all' || cat === currentCommentCategory;
+        const queryMatch = !q || kw.includes(q) || text.includes(q);
+
+        card.classList.toggle('hidden', !(catMatch && queryMatch));
+      });
+    }
+
+    /**
+     * 手机内操作提示反馈（随手机语言切换）
+     */
+    function showActionBanner(actionKey) {
+      const banner = document.getElementById('action-banner');
+      const p = PHONE_LOCALE[getCurrentPhoneLang()];
+      if (banner && p.actions[actionKey]) {
+        banner.textContent = '✓ ' + p.actions[actionKey];
+      }
+    }
+
+    /**
+     * 复制 JSON 数据结构到剪贴板
+     */
+    function copyJsonSchema() {
+      const codeEl = document.getElementById('json-schema-code');
+      const text = codeEl ? codeEl.innerText : '';
+      const tempTextarea = document.createElement('textarea');
+      tempTextarea.value = text;
+      document.body.appendChild(tempTextarea);
+      tempTextarea.select();
+      try {
+        document.execCommand('copy');
+        const banner = document.getElementById('action-banner');
+        if (banner) banner.textContent = '✓ ' + DOC_CONTENT.copiedToast;
+      } catch (e) {
+        // 忽略剪贴板异常
+      }
+      document.body.removeChild(tempTextarea);
+    }
+
+    // 页面加载后渲染文档内容、同步主题按钮并应用手机内语言
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDocumentationContent();
+      syncThemeButtonUI();
+      applyPhoneLanguage();
+      renderAltitudeProfileChart();
+    });
+  </script>
+</body>
+</html>

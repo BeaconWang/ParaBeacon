@@ -107,7 +107,6 @@ void main() {
       mapKeys,
       containsAll([
         'mapHeadingDecimals',
-        'mapRequiredGlideRatioDecimals',
         'mapGridDistanceDecimals',
         'mapScaleDistanceDecimals',
         'mapVarioSinkDecimals',

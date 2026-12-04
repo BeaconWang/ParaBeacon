@@ -62,7 +62,7 @@ void main() {
     final gauge = tester.widget<SpeedGauge>(find.byType(SpeedGauge));
     expect(gauge.groundSpeed, 42);
     expect(gauge.hasData, isTrue);
-    expect(gauge.label, 'SPD');
+    expect(gauge.unit, 'km/h');
   });
 
   testWidgets('ground speed gauge shows a dash without a GPS fix', (
@@ -87,6 +87,30 @@ void main() {
     final gauge = tester.widget<VarioGauge>(find.byType(VarioGauge));
     expect(gauge.verticalSpeed, 3.5);
     expect(gauge.label, 'VARIO');
+  });
+
+  testWidgets('vertical speed gauge docks to the right of its tile', (
+    tester,
+  ) async {
+    final harness = FlightDataHarness(
+      const FlightData(verticalSpeed: 2, hasFix: true),
+    );
+    addTearDown(harness.dispose);
+    await tester.pumpWidget(
+      harness.wrap(
+        const SizedBox(
+          width: 220,
+          height: 120,
+          child: VerticalSpeedGaugeControl(),
+        ),
+      ),
+    );
+
+    final tile = tester.getRect(find.byType(VerticalSpeedGaugeControl));
+    final gauge = tester.getRect(find.byType(VarioGauge));
+    expect(gauge.right, moreOrLessEquals(tile.right, epsilon: 0.5));
+    // The freed width stays on the left of the instrument.
+    expect(gauge.left, greaterThan(tile.left + 10));
   });
 
   testWidgets('altitude gauge shows the live altitude', (tester) async {

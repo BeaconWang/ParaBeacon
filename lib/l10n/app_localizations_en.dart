@@ -221,20 +221,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paraBeaconServerAddressReset => 'Use default server';
 
   @override
-  String get shareCardFlatDesign => 'Flat share cards';
-
-  @override
-  String get shareCardFlatDesignSubtitle =>
-      'Use a flat design instead of the glass style';
-
-  @override
-  String get shareCardCompactLayout => 'Compact share card layout';
-
-  @override
-  String get shareCardCompactLayoutSubtitle =>
-      'On: current grouped mobile layout. Off: classic layout from the older share card.';
-
-  @override
   String get shareCardMapSource => 'Share card map source';
 
   @override
@@ -938,6 +924,106 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get liveTrackingClaimContestLockedSubtitle =>
       'Contest claiming is locked after live tracking starts. You can change it for the next flight.';
+
+  @override
+  String get liveTrackingXContestAutoUpload =>
+      'Claim to XContest automatically';
+
+  @override
+  String get liveTrackingXContestAutoUploadSubtitle =>
+      'After landing, wait 60 seconds then upload the IGC privately. Pending uploads retry when the app returns online or to the foreground.';
+
+  @override
+  String get liveTrackingXContestUploadNeedsRelogin =>
+      'Sign out and sign in again to enable uploads from this device.';
+
+  @override
+  String get xcontestUploadStatusNotUploaded => 'Not uploaded';
+
+  @override
+  String get xcontestUploadStatusUploading => 'Uploading';
+
+  @override
+  String get xcontestUploadStatusPrivate => 'Uploaded (Private)';
+
+  @override
+  String get xcontestUploadStatusPublic => 'Uploaded (Public)';
+
+  @override
+  String get xcontestUploadStatusFailed => 'Upload failed';
+
+  @override
+  String get xcontestUploadStatusAlreadyUploaded => 'Already on XContest';
+
+  @override
+  String get xcontestUploadButton => 'Upload to XContest';
+
+  @override
+  String get xcontestUploadTitle => 'Upload flight to XContest';
+
+  @override
+  String get xcontestUploadSignInRequired =>
+      'Sign in to XContest before uploading a flight.';
+
+  @override
+  String get xcontestUploadNeedsRelogin =>
+      'Sign out and sign in to XContest again to securely authorize flight uploads.';
+
+  @override
+  String get xcontestUpload14DayWarning =>
+      'Exceeds the XContest 14-day valid claim period and may not count toward points.';
+
+  @override
+  String get xcontestUploadGlider => 'Glider model';
+
+  @override
+  String get xcontestUploadTakeoff => 'Takeoff site';
+
+  @override
+  String get xcontestUploadTakeoffHelper =>
+      'XContest requires the takeoff site name; type one or pick a suggestion';
+
+  @override
+  String get xcontestUploadPublic => 'Make this flight public';
+
+  @override
+  String get xcontestUploadPrivateByDefault =>
+      'Off by default; the flight will be uploaded privately.';
+
+  @override
+  String get xcontestUploadComment => 'Comment (optional)';
+
+  @override
+  String get xcontestUploadSuccessPrivate =>
+      'Flight uploaded to XContest as private.';
+
+  @override
+  String get xcontestUploadSuccessPublic =>
+      'Flight uploaded to XContest as public.';
+
+  @override
+  String get xcontestUploadFailed =>
+      'XContest upload failed. The flight remains saved on this device.';
+
+  @override
+  String get xcontestUploadAlreadySubmitted =>
+      'XContest already has this flight: this IGC was submitted before, so nothing was uploaded again.';
+
+  @override
+  String get xcontestUploadStagePreparing => 'Preparing the IGC file…';
+
+  @override
+  String get xcontestUploadStageAuthorising => 'Requesting an upload ticket…';
+
+  @override
+  String get xcontestUploadStageUploading => 'Sending the tracklog…';
+
+  @override
+  String get xcontestUploadStageClaiming =>
+      'Confirming the claim with XContest…';
+
+  @override
+  String get xcontestUploadStageFinishing => 'Finishing…';
 
   @override
   String get liveTrackingShowPublic => 'Show public tracking';
@@ -1941,6 +2027,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageTemplateReplace => 'Replace layout';
+
+  @override
+  String pageTemplateFromLayout(String name) {
+    return 'Pages from $name';
+  }
+
+  @override
+  String pageTemplateControlCount(int count) {
+    return '$count controls';
+  }
 
   @override
   String get editMode => 'Edit Mode';
@@ -3054,6 +3150,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get controlNoSettings => 'This control has no settings.';
 
   @override
+  String get controlSettingsTabAppearance => 'Appearance';
+
+  @override
+  String get controlSettingsTabMap => 'Map';
+
+  @override
+  String get controlSettingsTabLayers => 'Layers';
+
+  @override
+  String get controlSettingsTabPilots => 'Pilots';
+
+  @override
+  String get controlSettingsTabMarkers => 'Markers';
+
+  @override
+  String get controlSettingsTabPrecision => 'Precision';
+
+  @override
+  String get controlSettingsTabThermal => 'Thermal assistant';
+
+  @override
   String get controlWindDir => 'Wind Dir';
 
   @override
@@ -3346,6 +3463,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingVerticalGraphDotSize => 'Dot size';
+
+  @override
+  String get settingVarioShowReadout => 'Show reading badge';
+
+  @override
+  String get settingVarioShowScale => 'Show scale';
 
   @override
   String get settingTextColor => 'Text color';
@@ -3725,7 +3848,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingShowTrack => 'Show flight track';
 
   @override
-  String get settingShowThermal => 'Show thermal assistant';
+  String get settingThermalAssist => 'Thermal assistant';
+
+  @override
+  String get settingThermalAssistOff => 'Disabled';
+
+  @override
+  String get settingThermalAssistZoom => 'Zoom only';
+
+  @override
+  String get settingThermalAssistBubbles => 'Bubbles';
+
+  @override
+  String get settingThermalDetect => 'Thermal detection';
+
+  @override
+  String get settingThermalActionSound => 'Thermal action sound';
+
+  @override
+  String get mapThermalStrongLift => 'Strong lift';
+
+  @override
+  String get mapThermalTighten => 'Tighten the turn';
+
+  @override
+  String get mapThermalFlatten => 'Flatten the turn';
+
+  @override
+  String mapThermalZoom(String zoom) {
+    return '$zoom× · thermal';
+  }
 
   @override
   String get settingWindAlgorithm => 'Include wind in computation';
@@ -4590,6 +4742,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightDetailSiteNames => 'Site names';
 
   @override
+  String get flightDetailRouteXcScoring => 'Route & XC Scoring';
+
+  @override
+  String get flightDetailXcScoreOptimal => 'XContest Score (Optimal)';
+
+  @override
+  String flightDetailBestScore(String points) {
+    return 'Best: $points pts';
+  }
+
+  @override
+  String flightDetailRouteValue(String route) {
+    return 'Route: $route';
+  }
+
+  @override
+  String get flightDetailRouteThreeTurnpoint => '3-Turnpoint Free';
+
+  @override
+  String get flightDetailRouteFlatTriangle => 'Flat Triangle';
+
+  @override
+  String get flightDetailRouteFaiTriangle => 'FAI Triangle';
+
+  @override
+  String flightDetailScoreEquation(String distance, String multiplier) {
+    return '$distance km × $multiplier×';
+  }
+
+  @override
+  String flightDetailTrackSubtitle(String distance) {
+    return '(Track $distance km)';
+  }
+
+  @override
+  String get flightDetailLegsPrefix => 'Legs';
+
+  @override
+  String get flightDetailTriangleLegsPrefix => 'Legs';
+
+  @override
+  String flightDetailMinLegBelow(String ratio, String threshold) {
+    return 'Min $ratio% < $threshold%';
+  }
+
+  @override
+  String flightDetailMinLegOk(String ratio, String threshold) {
+    return 'Min $ratio% ≥ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOver(String ratio, String threshold) {
+    return 'Gap $ratio% > $threshold%';
+  }
+
+  @override
+  String flightDetailClosingGapOk(String ratio, String threshold) {
+    return 'Gap $ratio% ≤ $threshold%';
+  }
+
+  @override
+  String flightDetailClosingValue(String distance) {
+    return 'closing $distance';
+  }
+
+  @override
+  String flightDetailTrackEfficiencyValue(String percent, String exact) {
+    return '$percent% ($exact%)';
+  }
+
+  @override
+  String get flightDetailRouteMetricsUnavailable =>
+      'Route metrics unavailable for this flight.';
+
+  @override
   String get flightExportShareCard => 'Share card';
 
   @override
@@ -4597,6 +4824,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get flightShareCardNoAltitude => 'No altitude data';
+
+  @override
+  String shareCardPilotLine(String details) {
+    return 'Pilot: $details';
+  }
+
+  @override
+  String shareCardMaxMinAlt(String max, String min) {
+    return 'Max $max · Min $min';
+  }
+
+  @override
+  String get shareCardRouteClosing => 'Route metrics & closing';
+
+  @override
+  String get shareCardThreeTurnpointLegs => '3-turnpoint legs';
+
+  @override
+  String shareCardSegments(int count) {
+    return '$count segments';
+  }
+
+  @override
+  String shareCardMaxFromStartEff(String distance, String percent) {
+    return 'Max from start: $distance · Eff: $percent';
+  }
+
+  @override
+  String get shareCardSpeedGlideClimb => 'Speed, glide & climb';
+
+  @override
+  String get shareCardAvgGround => 'Avg ground';
+
+  @override
+  String get shareCardAvgCruise => 'Avg cruise';
+
+  @override
+  String get shareCardAvgGlide => 'Avg glide';
+
+  @override
+  String get shareCardMaxClimbSink => 'Max climb / sink';
+
+  @override
+  String get shareCardClimb => 'Climb';
+
+  @override
+  String get shareCardGlide => 'Glide';
+
+  @override
+  String get shareCardSink => 'Sink';
+
+  @override
+  String get shareCardFlightSummary => 'Flight summary';
 
   @override
   String flightShareCardFooter(int points) {
@@ -5502,11 +5782,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get altitudeAnnouncementGlideDescription =>
-      'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then repeats at the set interval while it stays there.';
+      'The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then at most once per interval while it stays there.';
 
   @override
   String altitudeAnnouncementGlideRange(String minimum, String maximum) {
     return 'Dead zone: $minimum to $maximum m/s';
+  }
+
+  @override
+  String get altitudeAnnouncementGlideUseVarioThresholds =>
+      'Use vario sound thresholds';
+
+  @override
+  String altitudeAnnouncementGlideVarioThresholds(String sink, String lift) {
+    return 'Vario deadband: sink $sink to lift $lift m/s';
   }
 
   @override
@@ -5516,7 +5805,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String altitudeAnnouncementGlideRepeat(String seconds) {
-    return 'Repeat every $seconds s while in the zone';
+    return 'At most one announcement every $seconds s';
   }
 
   @override
@@ -5804,4 +6093,625 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get varioWaveformLong => 'Long';
+
+  @override
+  String get dashboardLayoutManagerTitle => 'Dashboard layouts';
+
+  @override
+  String get dashboardLayoutCurrent => 'Current dashboard';
+
+  @override
+  String get dashboardLayoutLocalSection => 'Saved on this device';
+
+  @override
+  String get dashboardLayoutRemoteSection => 'ParaBeacon Server';
+
+  @override
+  String get dashboardLayoutLocalEmpty => 'No layouts saved yet.';
+
+  @override
+  String get dashboardLayoutRemoteEmpty => 'No layouts on the server yet.';
+
+  @override
+  String get dashboardLayoutSaveCurrent => 'Save current layout';
+
+  @override
+  String get dashboardLayoutSaveSnapshot => 'Update with current dashboard';
+
+  @override
+  String get dashboardLayoutSaveTitle => 'Save dashboard layout';
+
+  @override
+  String get dashboardLayoutRenameTitle => 'Rename layout';
+
+  @override
+  String get dashboardLayoutNameLabel => 'Layout name';
+
+  @override
+  String get dashboardLayoutInvalidName => 'Enter a name of 1–60 characters.';
+
+  @override
+  String get dashboardLayoutUploadTitle => 'Upload to ParaBeacon Server';
+
+  @override
+  String dashboardLayoutUploadConfirm(String name) {
+    return 'Upload “$name” to the ParaBeacon Server?';
+  }
+
+  @override
+  String dashboardLayoutDeleteRemoteConfirm(String name) {
+    return 'Delete “$name” from the ParaBeacon Server? This cannot be undone.';
+  }
+
+  @override
+  String dashboardLayoutDeleteLocalConfirm(String name) {
+    return 'Delete “$name” from this device?';
+  }
+
+  @override
+  String dashboardLayoutSnapshotConfirm(String name) {
+    return 'Update “$name” with the current dashboard?';
+  }
+
+  @override
+  String get dashboardLayoutApply => 'Apply to dashboard';
+
+  @override
+  String get dashboardLayoutRename => 'Rename';
+
+  @override
+  String get dashboardLayoutUpload => 'Upload';
+
+  @override
+  String get dashboardLayoutDelete => 'Delete';
+
+  @override
+  String dashboardLayoutPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardLayoutUntitledPage(int number) {
+    return 'Page $number';
+  }
+
+  @override
+  String dashboardLayoutUpdatedAt(String date) {
+    return 'Updated $date';
+  }
+
+  @override
+  String get dashboardLayoutSaved => 'Layout saved.';
+
+  @override
+  String get dashboardLayoutSaveFailed => 'Unable to save the layout.';
+
+  @override
+  String get dashboardLayoutRenamed => 'Layout renamed.';
+
+  @override
+  String get dashboardLayoutRenameFailed => 'Unable to rename the layout.';
+
+  @override
+  String get dashboardLayoutDeleted => 'Layout deleted.';
+
+  @override
+  String get dashboardLayoutDeleteFailed => 'Unable to delete the layout.';
+
+  @override
+  String get dashboardLayoutUploaded =>
+      'Layout uploaded to the ParaBeacon Server.';
+
+  @override
+  String get dashboardLayoutUploadFailed => 'Unable to upload the layout.';
+
+  @override
+  String get dashboardLayoutDownloadFailed => 'Unable to download the layout.';
+
+  @override
+  String get dashboardLayoutApplied => 'Layout applied.';
+
+  @override
+  String get dashboardLayoutSignInRequired =>
+      'Sign in to a ParaBeacon account to manage server layouts.';
+
+  @override
+  String get dashboardLayoutLimitReached =>
+      'The layout limit has been reached.';
+
+  @override
+  String get dashboardLayoutTooLarge => 'This layout is too large to upload.';
+
+  @override
+  String get dashboardLayoutRefresh => 'Refresh';
+
+  @override
+  String get dashboardLayoutLoadFailed => 'Unable to load the server layouts.';
+
+  @override
+  String get dashboardLayoutRenamePage => 'Rename page';
+
+  @override
+  String get dashboardLayoutPageNameLabel => 'Page name';
+
+  @override
+  String get dashboardLayoutPageNameHint => 'Leave empty for an untitled page.';
+
+  @override
+  String get dashboardLayoutPageRenamed => 'Page renamed.';
+
+  @override
+  String get dashboardLayoutPageRenameFailed => 'Unable to rename the page.';
+
+  @override
+  String get dashboardLayoutSelectPages => 'Pages to upload';
+
+  @override
+  String get dashboardLayoutSelectAllPages => 'Select all';
+
+  @override
+  String get dashboardLayoutSelectPagesRequired => 'Select at least one page.';
+
+  @override
+  String dashboardLayoutRemotePageConfirm(String name) {
+    return 'Renaming a page also updates “$name” on the ParaBeacon Server.';
+  }
+
+  @override
+  String get dashboardLayoutApplyTitle => 'Apply layout';
+
+  @override
+  String get dashboardLayoutApplyEntire => 'Entire dashboard';
+
+  @override
+  String get dashboardLayoutApplyEntireSubtitle =>
+      'Replace every page of the dashboard.';
+
+  @override
+  String get dashboardLayoutApplyPage => 'This page only';
+
+  @override
+  String get dashboardLayoutApplyPageSubtitle =>
+      'Replace the page you are viewing.';
+
+  @override
+  String get dashboardLayoutApplyChoosePage => 'Page to apply';
+
+  @override
+  String get dashboardLayoutSearchHint => 'Search layouts, pages or pilots';
+
+  @override
+  String get dashboardLayoutYou => 'you';
+
+  @override
+  String get dashboardLayoutNoMatches => 'No layouts match your search.';
+
+  @override
+  String get dashboardLayoutLike => 'Like';
+
+  @override
+  String get dashboardLayoutUnlike => 'Unlike';
+
+  @override
+  String get dashboardLayoutLikeFailed => 'Unable to update the like.';
+
+  @override
+  String get dashboardLayoutUseAsTemplate => 'Use as page template';
+
+  @override
+  String get dashboardLayoutUsingAsTemplate =>
+      'Used as the page layout template';
+
+  @override
+  String get airspaceEditor => 'Airspace editor';
+
+  @override
+  String get airspaceEditorSubtitle =>
+      'Draw, edit, and import or export airspace volumes';
+
+  @override
+  String airspaceEditorSummary(int total, int active) {
+    return '$total volumes · $active enabled';
+  }
+
+  @override
+  String get airspaceEditorEmptySummary => 'No volumes yet';
+
+  @override
+  String get airspaceTabMap => 'Map';
+
+  @override
+  String get airspaceTabLibrary => 'Library';
+
+  @override
+  String get airspaceTabIo => 'Import/export';
+
+  @override
+  String get airspaceMapTitle => 'Airspace drawing and editing map';
+
+  @override
+  String airspaceMapActiveStats(int active, int total) {
+    return '$active of $total enabled';
+  }
+
+  @override
+  String airspaceMapScale(String value) {
+    return 'Scale $value km';
+  }
+
+  @override
+  String get airspaceDrawPolygonTitle => 'Drawing polygon airspace';
+
+  @override
+  String airspaceDrawPolygonMeta(int count, String area) {
+    return '$count points · $area km²';
+  }
+
+  @override
+  String get airspaceDrawCircleTitle => 'Circle airspace mode';
+
+  @override
+  String get airspaceDrawCircleMeta =>
+      'Tap anywhere on the map to place the centre';
+
+  @override
+  String get airspaceUndo => 'Undo';
+
+  @override
+  String get airspaceFinishDrawing => 'Finish drawing';
+
+  @override
+  String get airspaceGeometryEdit => 'Geometry';
+
+  @override
+  String get airspacePropertiesAndVertices => 'Properties / vertices';
+
+  @override
+  String airspacePolygonMetrics(String area, String perimeter) {
+    return '$area km² · perimeter $perimeter km';
+  }
+
+  @override
+  String get airspaceNudgeNorth => 'Move north (lat +0.0005°)';
+
+  @override
+  String get airspaceNudgeSouth => 'Move south (lat −0.0005°)';
+
+  @override
+  String get airspaceNudgeWest => 'Move west (lon −0.0005°)';
+
+  @override
+  String get airspaceNudgeEast => 'Move east (lon +0.0005°)';
+
+  @override
+  String get airspaceDeleteVertex => 'Delete point';
+
+  @override
+  String get airspaceToolSelect => 'Select / edit';
+
+  @override
+  String get airspaceToolPolygon => 'Draw polygon';
+
+  @override
+  String get airspaceToolCircle => 'Draw circle';
+
+  @override
+  String get airspaceZoomIn => 'Zoom in';
+
+  @override
+  String get airspaceZoomOut => 'Zoom out';
+
+  @override
+  String get airspaceZoomReset => 'Reset view';
+
+  @override
+  String get airspaceDrawerTitle => 'Airspace properties and vertices';
+
+  @override
+  String get airspaceDuplicate => 'Duplicate';
+
+  @override
+  String get airspacePropertiesTab => 'Properties';
+
+  @override
+  String airspaceVerticesTab(int count) {
+    return 'Vertices ($count)';
+  }
+
+  @override
+  String get airspaceNameLabel => 'Airspace name (AN)';
+
+  @override
+  String get airspaceEnabled => 'Enabled';
+
+  @override
+  String get airspaceClassLabel => 'Class (AC)';
+
+  @override
+  String get airspaceClassCtr => 'CTR control';
+
+  @override
+  String get airspaceClassTma => 'TMA terminal';
+
+  @override
+  String get airspaceClassRestricted => 'R restricted';
+
+  @override
+  String get airspaceClassProhibited => 'P prohibited';
+
+  @override
+  String get airspaceClassDanger => 'D danger';
+
+  @override
+  String get airspaceClassGunnery => 'Q gunnery';
+
+  @override
+  String get airspaceClassGliding => 'G gliding';
+
+  @override
+  String get airspaceAltitudeBand => 'Altitude band (AL / AH)';
+
+  @override
+  String get airspaceMeters => 'Metres (m)';
+
+  @override
+  String get airspaceFeet => 'Feet (ft)';
+
+  @override
+  String get airspaceLowerLimit => 'Lower (AL)';
+
+  @override
+  String get airspaceUpperLimit => 'Upper (AH)';
+
+  @override
+  String get airspaceCircleRadiusLabel => 'Circle radius (DC)';
+
+  @override
+  String get airspaceFrequency => 'Frequency (MHz)';
+
+  @override
+  String get airspaceNote => 'Remark';
+
+  @override
+  String get airspaceVertexSequence => 'WGS84 vertices (latitude / longitude)';
+
+  @override
+  String get airspaceInsertVertex => 'Insert vertex';
+
+  @override
+  String get airspaceSaveChanges => 'Save changes';
+
+  @override
+  String get airspaceLibraryTitle => 'Airspace library';
+
+  @override
+  String get airspaceLibrarySubtitle =>
+      'Search, filter, duplicate, and batch enable volumes';
+
+  @override
+  String get airspaceBatchOperations => 'Batch';
+
+  @override
+  String get airspaceExitBatch => 'Exit batch';
+
+  @override
+  String get airspaceNew => 'New';
+
+  @override
+  String airspaceSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get airspaceBatchEnable => 'Enable';
+
+  @override
+  String get airspaceBatchDisable => 'Disable';
+
+  @override
+  String get airspaceExportSelected => 'Export selected';
+
+  @override
+  String get airspaceBatchSelectAll => 'Select all';
+
+  @override
+  String get airspaceBatchSelectNone => 'Select none';
+
+  @override
+  String get airspaceBatchDelete => 'Delete selected';
+
+  @override
+  String get airspaceBatchDeleteTitle => 'Delete airspaces';
+
+  @override
+  String airspaceBatchDeleteMessage(int count) {
+    return 'Delete $count selected airspaces from this device? This cannot be undone.';
+  }
+
+  @override
+  String airspaceBatchDeleted(int count) {
+    return 'Deleted $count airspaces.';
+  }
+
+  @override
+  String get airspaceSearchHint => 'Search name, class, or frequency…';
+
+  @override
+  String get airspaceFilterAll => 'All';
+
+  @override
+  String get airspaceFilterCtrTma => 'CTR / TMA';
+
+  @override
+  String get airspaceFilterRpd => 'R / P / D';
+
+  @override
+  String get airspaceFilterGq => 'G / Q';
+
+  @override
+  String get airspaceEmptyLibrary =>
+      'No airspaces yet. Tap New and draw your first volume on the map.';
+
+  @override
+  String get airspaceNoMatches => 'No airspaces match your search.';
+
+  @override
+  String get airspaceLocateVertices => 'Locate';
+
+  @override
+  String get airspaceIoTitle => 'OpenAir / GeoJSON';
+
+  @override
+  String get airspaceIoSubtitle =>
+      'Generate standard airspace text, or parse an OpenAir snippet into the editor';
+
+  @override
+  String get airspaceCopyCode => 'Copy';
+
+  @override
+  String get airspaceImportTitle => 'Parse OpenAir text';
+
+  @override
+  String get airspaceFillSample => 'Insert sample';
+
+  @override
+  String get airspaceParseImport => 'Parse and add to map';
+
+  @override
+  String get airspaceImportHint =>
+      'Paste OpenAir code (AC / AN / AL / AH / DP)…';
+
+  @override
+  String get airspaceSampleOpenAir =>
+      '* Example data only — replace it with your own\nAC D\nAN Example danger area\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E';
+
+  @override
+  String airspaceSaved(String name) {
+    return 'Saved \"$name\".';
+  }
+
+  @override
+  String airspaceCreated(String name) {
+    return 'Created \"$name\".';
+  }
+
+  @override
+  String airspaceDeleted(String name) {
+    return 'Deleted \"$name\".';
+  }
+
+  @override
+  String airspaceDuplicated(String name) {
+    return 'Duplicated \"$name\".';
+  }
+
+  @override
+  String airspaceCopiedCode(String format) {
+    return 'Copied $format code.';
+  }
+
+  @override
+  String airspaceImported(int count) {
+    return 'Imported $count airspaces.';
+  }
+
+  @override
+  String get airspaceImportNone =>
+      'No usable airspaces found in that OpenAir text.';
+
+  @override
+  String airspaceImportSkipped(int count) {
+    return 'Skipped $count invalid record(s).';
+  }
+
+  @override
+  String get airspaceServerTitle => 'ParaBeacon Server';
+
+  @override
+  String get airspaceServerSubtitle =>
+      'Download the airspace file ParaBeacon Server currently publishes and add its volumes to this library';
+
+  @override
+  String get airspaceServerApply => 'Apply from server';
+
+  @override
+  String get airspaceServerApplying =>
+      'Downloading the airspace file from ParaBeacon Server…';
+
+  @override
+  String airspaceServerApplied(int count) {
+    return 'Applied $count airspaces from ParaBeacon Server.';
+  }
+
+  @override
+  String get airspaceServerEmpty =>
+      'The airspace file on ParaBeacon Server has no usable volumes.';
+
+  @override
+  String get airspaceServerNothingNew =>
+      'Your library already has every airspace in the server file.';
+
+  @override
+  String get airspaceServerNoFile =>
+      'ParaBeacon Server has not published an airspace file yet.';
+
+  @override
+  String airspaceServerFailed(String error) {
+    return 'ParaBeacon Server request failed: $error';
+  }
+
+  @override
+  String get airspaceMinimumVertices => 'A polygon needs at least 3 vertices.';
+
+  @override
+  String airspaceVertexInserted(int index) {
+    return 'Inserted vertex V$index.';
+  }
+
+  @override
+  String get airspaceVertexDeleted => 'Deleted the selected vertex.';
+
+  @override
+  String get airspaceCircleCreated =>
+      'Circle airspace created. Drag the edge handle to resize it.';
+
+  @override
+  String get airspaceGeometryDone => 'Geometry editing finished.';
+
+  @override
+  String get airspaceMapReset => 'Map view reset.';
+
+  @override
+  String get airspaceNameRequired => 'Enter an airspace name.';
+
+  @override
+  String airspaceDefaultPolygonName(int index) {
+    return 'New polygon airspace #$index';
+  }
+
+  @override
+  String airspaceDefaultCircleName(int index) {
+    return 'New circle airspace #$index';
+  }
+
+  @override
+  String get airspaceCircleCenter => 'Circle centre (WGS84)';
+
+  @override
+  String get airspaceLatitude => 'Latitude';
+
+  @override
+  String get airspaceLongitude => 'Longitude';
+
+  @override
+  String get airspaceMapSource => 'Map source';
+
+  @override
+  String get airspaceMapSourceGrid => 'Tactical grid (no basemap)';
 }

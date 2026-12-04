@@ -7,6 +7,10 @@ library;
 /// holding. After firing it stays quiet (apart from the repeats) until a
 /// rearm condition has held continuously for [rearmDelay]; a brief excursion
 /// therefore continues the repeat cadence instead of starting over.
+///
+/// A repeat interval is a hard rate limit: at most one announcement per
+/// interval, even when the condition is left and re-entered several times
+/// inside that interval.
 class DwellTrigger {
   DwellTrigger({this.rearmDelay = const Duration(seconds: 3)});
 
@@ -22,7 +26,9 @@ class DwellTrigger {
   /// Feeds one observation. [inside] is the firing condition, [rearming] the
   /// condition that (when sustained) allows a fresh announcement. With
   /// [repeatEvery], announcements repeat at that interval (start to start)
-  /// while [inside] holds. Returns true when an announcement is due now.
+  /// while [inside] holds and, as a hard rate limit, never more than once per
+  /// interval however often the condition is left and re-entered. Returns true
+  /// when an announcement is due now.
   bool update(
     DateTime now, {
     required bool inside,
@@ -33,8 +39,9 @@ class DwellTrigger {
     if (rearming) {
       _rearmSince ??= now;
       if (now.difference(_rearmSince!) >= rearmDelay) {
+        // The last announcement time is kept: with a repeat interval it
+        // rate limits the next announcement across re-entries.
         _armed = true;
-        _lastFiredAt = null;
       }
     } else {
       _rearmSince = null;
@@ -61,18 +68,26 @@ class DwellTrigger {
   Duration? _timeLeft(DateTime now, Duration dwell, Duration? repeatEvery) {
     final since = _insideSince;
     if (since == null) return null;
+    final last = _lastFiredAt;
+    // A repeat interval is a hard rate limit (not only a cadence while the
+    // condition holds): after firing, nothing is due again before the
+    // interval has elapsed, however often the zone is left and re-entered.
+    final rateLimited = repeatEvery != null && last != null;
+    if (!_armed && !rateLimited) return null;
     var left = dwell - now.difference(since);
-    if (!_armed) {
-      final last = _lastFiredAt;
-      if (repeatEvery == null || last == null) return null;
+    if (rateLimited) {
       final repeatLeft = repeatEvery - now.difference(last);
       if (repeatLeft > left) left = repeatLeft;
     }
     return left.isNegative ? Duration.zero : left;
   }
 
-  /// Allows the next announcement right away (e.g. after a failed attempt).
-  void rearm() => _armed = true;
+  /// Allows the next announcement right away (e.g. after a failed attempt):
+  /// the rate limit is dropped for the retry, since nothing was spoken.
+  void rearm() {
+    _armed = true;
+    _lastFiredAt = null;
+  }
 
   void reset() {
     _armed = true;

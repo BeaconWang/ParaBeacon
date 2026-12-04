@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kDebugMode, kIsWeb, TargetPlatform;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -14,6 +12,7 @@ import 'controls/app_notice.dart';
 import 'controls/accounts_sheet.dart';
 import 'controls/about_sheet.dart';
 import 'controls/aircraft_settings_sheet.dart';
+import 'controls/airspace_editor_sheet.dart';
 import 'controls/auto_flight_settings_sheet.dart';
 import 'controls/live_tracking_settings_sheet.dart';
 import 'controls/add_control_sheet.dart';
@@ -24,6 +23,7 @@ import 'controls/control_catalog.dart';
 import 'controls/control_context_menu.dart';
 import 'controls/control_settings_sheet.dart';
 import 'controls/control_widget.dart';
+import 'controls/dashboard_layout_manager_sheet.dart';
 import 'controls/competition_task_sheet.dart';
 import 'controls/display_settings_sheet.dart';
 import 'controls/desktop_scrolling.dart';
@@ -37,6 +37,9 @@ import 'controls/other_settings_sheet.dart';
 import 'controls/landing_points_sheet.dart';
 import 'controls/map_picker_sheet.dart' show showMapPickerSheet;
 import 'data/aircraft_settings.dart';
+import 'data/airspace_editor_store.dart';
+import 'data/dashboard_layout_remote_service.dart';
+import 'data/dashboard_layout_template_source.dart';
 import 'data/dashboard_page_templates.dart';
 import 'data/live_tracking_settings.dart';
 import 'data/parabeacon_account_service.dart';
@@ -47,7 +50,6 @@ import 'data/sensors/internal_sensor_service.dart';
 import 'data/sensors/barometer_source.dart';
 import 'data/landing_point_store.dart';
 import 'data/competition/competition_task_store.dart';
-import 'data/layout_config_io.dart';
 import 'data/layout_store.dart';
 import 'data/recording_settings.dart';
 import 'data/xcontest_auth_service.dart';
@@ -72,6 +74,12 @@ class _DashGridPageState extends State<DashGridPage> {
   // after "Clear all controls"), _loadLayout flips this to true so the user
   // lands directly in edit mode and can add their first control.
   bool _isEditMode = false;
+
+  // "Page layout template" chooser data: the pages of the dashboard layout
+  // selected on the ParaBeacon Server (or the built-ins when none is selected).
+  List<PageLayoutTemplate>? _pageTemplates;
+  String? _pageTemplateSourceName;
+  bool _loadingPageTemplates = false;
 
   // Dashboard pages (tabs). The user swipes horizontally to switch pages in
   // view mode and can add pages in edit mode.
@@ -278,131 +286,86 @@ class _DashGridPageState extends State<DashGridPage> {
     );
   }
 
-  Future<bool?> _chooseDashboardExportDestination(AppLocalizations l10n) {
-    final isAndroid =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    if (!isAndroid) return Future.value(false);
-    return showModalBottomSheet<bool>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.flightsExportDestinationTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.download_outlined),
-              title: Text(l10n.flightsExportDestinationDownloads),
-              onTap: () => Navigator.of(context).pop(true),
-            ),
-            ListTile(
-              leading: const Icon(Icons.share_outlined),
-              title: Text(l10n.flightsExportDestinationShare),
-              onTap: () => Navigator.of(context).pop(false),
-            ),
-          ],
-        ),
+  /// Opens the layout manager: layouts saved on this device plus the layouts
+  /// stored on the ParaBeacon Server for the signed-in account.
+  Future<void> _openDashboardLayoutManager() async {
+    await showDashboardLayoutManagerSheet(
+      context,
+      currentLayout: () => SavedLayout(
+        pages: List<DashPage>.from(_pages),
+        gridSize: _gridSize,
+        currentPage: _currentPage,
       ),
+      onApplyLayout: (layout) async {
+        if (!mounted) return;
+        _applyLayout(layout);
+        await LayoutStore.instance.flush(
+          pages: _pages,
+          gridSize: _gridSize,
+          currentPage: _currentPage,
+        );
+      },
+      onApplyPage: _applyPageToCurrent,
+      onRenameCurrentPage: _renamePage,
+    );
+    // The selected template source may have changed inside the sheet.
+    if (mounted) unawaited(_ensurePageTemplates(refresh: true));
+  }
+
+  /// Renames a page of the live dashboard; a null [title] clears it.
+  Future<void> _renamePage(int pageIndex, String? title) async {
+    if (!mounted || pageIndex < 0 || pageIndex >= _pages.length) return;
+    setState(() => _pages[pageIndex].title = title);
+    // Titles are part of the layout, so persist them like any other edit.
+    await LayoutStore.instance.flush(
+      pages: _pages,
+      gridSize: _gridSize,
+      currentPage: _currentPage,
     );
   }
 
-  Future<void> _exportDashboardConfiguration(BuildContext sheetContext) async {
-    final l10n = AppLocalizations.of(sheetContext);
-    try {
-      final saveToDownloads = await _chooseDashboardExportDestination(l10n);
-      if (!mounted || saveToDownloads == null) return;
-      final exported = await LayoutConfigIO.instance.exportAndShare(
-        SavedLayout(
-          pages: List<DashPage>.from(_pages),
-          gridSize: _gridSize,
-          currentPage: _currentPage,
-        ),
-        saveToDownloads: saveToDownloads,
-      );
-      if (!mounted || !sheetContext.mounted || !exported) return;
-      AppNotice.show(
-        saveToDownloads
-            ? l10n.flightsExportSavedToDownloads
-            : l10n.interfaceConfigurationExported,
-      );
-    } catch (_) {
-      if (!mounted || !sheetContext.mounted) return;
-      AppNotice.show(l10n.interfaceConfigurationExportFailed);
+  /// Replaces the page being viewed with [pageIndex] from [layout], keeping the
+  /// other pages (and the page's own id) untouched.
+  Future<void> _applyPageToCurrent(SavedLayout layout, int pageIndex) async {
+    if (!mounted ||
+        pageIndex < 0 ||
+        pageIndex >= layout.pages.length ||
+        _pages.isEmpty) {
+      return;
     }
-  }
-
-  Future<void> _importDashboardConfiguration(BuildContext sheetContext) async {
-    final l10n = AppLocalizations.of(sheetContext);
-    try {
-      final isAndroid =
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-      final result = await FilePicker.platform.pickFiles(
-        dialogTitle: l10n.interfaceConfigurationImport,
-        type: isAndroid ? FileType.any : FileType.custom,
-        allowedExtensions: isAndroid ? null : [LayoutConfigIO.extension],
-        withData: true,
-      );
-      if (!mounted || result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      final path = file.path;
-      if (bytes == null && path == null) throw const FormatException();
-      final imported = bytes != null
-          ? LayoutConfigIO.instance.parseBundle(bytes)
-          : await LayoutConfigIO.instance.importFile(path!);
-      if (!mounted) return;
-
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.interfaceConfigurationImportTitle),
-          content: Text(l10n.interfaceConfigurationImportConfirmation),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.interfaceConfigurationImport),
-            ),
-          ],
+    final source = layout.pages[pageIndex];
+    // Controls get fresh instance ids: the applied page usually comes from
+    // another dashboard, so its ids may already exist on the remaining pages.
+    final controls = <PlacedControl>[
+      for (final control in source.controls)
+        PlacedControl(
+          instanceId: 'ctrl_${_controlSeq++}',
+          type: control.type,
+          col: control.col,
+          row: control.row,
+          cols: control.cols,
+          rows: control.rows,
+          settings: Map<String, dynamic>.from(control.settings),
         ),
-      );
-      if (!mounted || confirmed != true) return;
-
-      _applyLayout(imported);
-      await LayoutStore.instance.flush(
-        pages: _pages,
-        gridSize: _gridSize,
-        currentPage: _currentPage,
-      );
-      if (!mounted || !sheetContext.mounted) return;
-      AppNotice.show(l10n.interfaceConfigurationImported);
-    } catch (_) {
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.interfaceConfigurationImport),
-          content: Text(l10n.interfaceConfigurationImportFailed),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.cancel),
-            ),
-          ],
-        ),
-      );
-    }
+    ];
+    setState(() {
+      final target = _pages[_currentPage];
+      target
+        ..title = source.title
+        ..icon = source.icon
+        ..controls.clear();
+      target.controls.addAll(controls);
+      _selectedControlId = null;
+      _activeControlId = null;
+      _controlKeys.clear();
+      _verticalGraphPointers.clear();
+      _verticalGraphGestureControlId = null;
+    });
+    await LayoutStore.instance.flush(
+      pages: _pages,
+      gridSize: _gridSize,
+      currentPage: _currentPage,
+    );
   }
 
   @override
@@ -654,6 +617,10 @@ class _DashGridPageState extends State<DashGridPage> {
         _closeMenu();
         await _openPreferences();
         break;
+      case 'layout_manager':
+        _closeMenu();
+        await _openDashboardLayoutManager();
+        break;
       case 'lock_interface':
         _closeMenu();
         _lockInterface();
@@ -724,536 +691,496 @@ class _DashGridPageState extends State<DashGridPage> {
                 child: Text(title, style: theme.textTheme.titleMedium),
               );
               return SafeArea(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Pinned header with a close button.
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.settings_outlined,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Pinned header with a close button.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.settings_outlined,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              l10n.preferences,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close),
+                            tooltip: l10n.close,
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    // Scrollable settings content fills the rest of the screen.
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        children: [
+                          sectionHeading(l10n.preferencesSectionAccountFlight),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.account_circle_outlined,
                               color: theme.colorScheme.primary,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                l10n.preferences,
-                                style: theme.textTheme.titleLarge,
-                              ),
+                            title: Text(l10n.accounts),
+                            subtitle: Text(l10n.accountsSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await showAccountsSheet(context);
+                              setSheetState(() {});
+                            },
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.flight,
+                              color: theme.colorScheme.primary,
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.close),
-                              tooltip: l10n.close,
-                              onPressed: () => Navigator.of(context).pop(),
+                            title: Text(l10n.aircraft),
+                            subtitle: Text(
+                              AircraftSettings.instance.manufacturer
+                                          .trim()
+                                          .isEmpty &&
+                                      AircraftSettings.instance.model
+                                          .trim()
+                                          .isEmpty
+                                  ? l10n.aircraftSubtitle
+                                  : AircraftSettings.instance.displayName,
                             ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      // Scrollable settings content fills the rest of the screen.
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                          children: [
-                            sectionHeading(
-                              l10n.preferencesSectionAccountFlight,
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await showAircraftSettingsSheet(context);
+                              setSheetState(() {});
+                            },
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.flight_takeoff,
+                              color: theme.colorScheme.primary,
                             ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.account_circle_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.accounts),
-                              subtitle: Text(l10n.accountsSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () async {
-                                await showAccountsSheet(context);
-                                setSheetState(() {});
-                              },
-                            ),
-                            const Divider(height: 1),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.flight,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.aircraft),
-                              subtitle: Text(
-                                AircraftSettings.instance.manufacturer
-                                            .trim()
-                                            .isEmpty &&
-                                        AircraftSettings.instance.model
-                                            .trim()
-                                            .isEmpty
-                                    ? l10n.aircraftSubtitle
-                                    : AircraftSettings.instance.displayName,
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () async {
-                                await showAircraftSettingsSheet(context);
-                                setSheetState(() {});
-                              },
-                            ),
-                            const Divider(height: 1),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.flight_takeoff,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.flightAutoSettingsTitle),
-                              subtitle: Text(l10n.flightAutoSettingsSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () async {
-                                await showAutoFlightSettingsSheet(context);
-                                setSheetState(() {});
-                              },
-                            ),
-                            AnimatedBuilder(
-                              animation: Listenable.merge([
-                                XContestAuthService.instance,
-                                ParaBeaconAccountService.instance,
-                                LiveTrackingSettings.instance,
-                              ]),
-                              builder: (context, _) {
-                                final auth = XContestAuthService.instance;
-                                final paraBeacon =
-                                    ParaBeaconAccountService.instance;
-                                final trackingSettings =
-                                    LiveTrackingSettings.instance;
-                                final hasSelectedDestination =
-                                    (auth.isSignedIn &&
-                                        trackingSettings.xcontestEnabled) ||
-                                    (paraBeacon.isSignedIn &&
-                                        trackingSettings.parabeaconEnabled);
-                                if (!auth.isSignedIn && !paraBeacon.isSignedIn) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Column(
-                                  children: [
-                                    const Divider(height: 1),
-                                    ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: Icon(
-                                        Icons.track_changes,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                      title: Text(l10n.liveTracking),
-                                      subtitle: Text(
-                                        trackingSettings.temporaryDontShare
-                                            ? l10n.liveTrackingTemporarilyDisabled
-                                            : hasSelectedDestination
-                                            ? l10n.liveTrackingReady
-                                            : l10n.liveTrackingSubtitle,
-                                      ),
-                                      trailing: const Icon(
-                                        Icons.chevron_right,
-                                        size: 20,
-                                      ),
-                                      onTap: () async {
-                                        await showLiveTrackingSettingsSheet(
-                                          context,
-                                        );
-                                        setSheetState(() {});
-                                      },
+                            title: Text(l10n.flightAutoSettingsTitle),
+                            subtitle: Text(l10n.flightAutoSettingsSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await showAutoFlightSettingsSheet(context);
+                              setSheetState(() {});
+                            },
+                          ),
+                          AnimatedBuilder(
+                            animation: Listenable.merge([
+                              XContestAuthService.instance,
+                              ParaBeaconAccountService.instance,
+                              LiveTrackingSettings.instance,
+                            ]),
+                            builder: (context, _) {
+                              final auth = XContestAuthService.instance;
+                              final paraBeacon =
+                                  ParaBeaconAccountService.instance;
+                              final trackingSettings =
+                                  LiveTrackingSettings.instance;
+                              final hasSelectedDestination =
+                                  (auth.isSignedIn &&
+                                      trackingSettings.xcontestEnabled) ||
+                                  (paraBeacon.isSignedIn &&
+                                      trackingSettings.parabeaconEnabled);
+                              if (!auth.isSignedIn && !paraBeacon.isSignedIn) {
+                                return const SizedBox.shrink();
+                              }
+                              return Column(
+                                children: [
+                                  const Divider(height: 1),
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      Icons.track_changes,
+                                      color: theme.colorScheme.primary,
                                     ),
-                                    const Divider(height: 1),
-                                  ],
-                                );
-                              },
+                                    title: Text(l10n.liveTracking),
+                                    subtitle: Text(
+                                      trackingSettings.temporaryDontShare
+                                          ? l10n.liveTrackingTemporarilyDisabled
+                                          : hasSelectedDestination
+                                          ? l10n.liveTrackingReady
+                                          : l10n.liveTrackingSubtitle,
+                                    ),
+                                    trailing: const Icon(
+                                      Icons.chevron_right,
+                                      size: 20,
+                                    ),
+                                    onTap: () async {
+                                      await showLiveTrackingSettingsSheet(
+                                        context,
+                                      );
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                  const Divider(height: 1),
+                                ],
+                              );
+                            },
+                          ),
+                          sectionHeading(l10n.preferencesSectionMapDisplay),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.place_outlined,
+                              color: theme.colorScheme.primary,
                             ),
-                            sectionHeading(l10n.preferencesSectionMapDisplay),
-                            ListTile(
+                            title: Text(l10n.landingPointsTitle),
+                            subtitle: Text(
+                              LandingPointStore.instance.defaultPoint?.name ??
+                                  l10n.landingPointsSubtitle,
+                            ),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await showLandingPointsSheet(context);
+                              setSheetState(() {});
+                            },
+                          ),
+                          const Divider(height: 1),
+                          AnimatedBuilder(
+                            animation: CompetitionTaskStore.instance,
+                            builder: (context, _) => ListTile(
                               contentPadding: EdgeInsets.zero,
                               leading: Icon(
-                                Icons.place_outlined,
+                                Icons.flag,
                                 color: theme.colorScheme.primary,
                               ),
-                              title: Text(l10n.landingPointsTitle),
+                              title: Text(l10n.competitionTaskTitle),
                               subtitle: Text(
-                                LandingPointStore.instance.defaultPoint?.name ??
-                                    l10n.landingPointsSubtitle,
+                                CompetitionTaskStore.instance.hasTask
+                                    ? l10n.competitionTaskSummarySubtitle(
+                                        CompetitionTaskStore
+                                            .instance
+                                            .task!
+                                            .turnpoints
+                                            .length,
+                                      )
+                                    : l10n.competitionTaskSubtitle,
                               ),
                               trailing: const Icon(
                                 Icons.chevron_right,
                                 size: 20,
                               ),
                               onTap: () async {
-                                await showLandingPointsSheet(context);
+                                await showCompetitionTaskSheet(context);
                                 setSheetState(() {});
                               },
                             ),
-                            const Divider(height: 1),
-                            AnimatedBuilder(
-                              animation: CompetitionTaskStore.instance,
-                              builder: (context, _) => ListTile(
+                          ),
+                          const Divider(height: 1),
+                          AnimatedBuilder(
+                            animation: AirspaceEditorStore.instance,
+                            builder: (context, _) {
+                              final airspaceStore =
+                                  AirspaceEditorStore.instance;
+                              return ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 leading: Icon(
-                                  Icons.flag,
+                                  Icons.gpp_maybe_outlined,
                                   color: theme.colorScheme.primary,
                                 ),
-                                title: Text(l10n.competitionTaskTitle),
+                                title: Text(l10n.airspaceEditor),
                                 subtitle: Text(
-                                  CompetitionTaskStore.instance.hasTask
-                                      ? l10n.competitionTaskSummarySubtitle(
-                                          CompetitionTaskStore
-                                              .instance
-                                              .task!
-                                              .turnpoints
-                                              .length,
-                                        )
-                                      : l10n.competitionTaskSubtitle,
+                                  airspaceStore.entries.isEmpty
+                                      ? l10n.airspaceEditorSubtitle
+                                      : l10n.airspaceEditorSummary(
+                                          airspaceStore.entries.length,
+                                          airspaceStore.activeCount,
+                                        ),
                                 ),
                                 trailing: const Icon(
                                   Icons.chevron_right,
                                   size: 20,
                                 ),
                                 onTap: () async {
-                                  await showCompetitionTaskSheet(context);
+                                  await showAirspaceEditorSheet(context);
                                   setSheetState(() {});
                                 },
-                              ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.straighten,
+                              color: theme.colorScheme.primary,
                             ),
-                            const Divider(height: 1),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.straighten,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.units),
-                              subtitle: Text(l10n.unitsSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () => showUnitSettingsSheet(context),
+                            title: Text(l10n.units),
+                            subtitle: Text(l10n.unitsSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () => showUnitSettingsSheet(context),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.display_settings_outlined,
+                              color: theme.colorScheme.primary,
                             ),
-                            const Divider(height: 1),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.display_settings_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.displaySettings),
-                              subtitle: Text(l10n.displaySettingsSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () => showDisplaySettingsSheet(context),
+                            title: Text(l10n.displaySettings),
+                            subtitle: Text(l10n.displaySettingsSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () => showDisplaySettingsSheet(context),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.palette_outlined,
+                              color: theme.colorScheme.primary,
                             ),
-                            const Divider(height: 1),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.palette_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.theme),
-                              subtitle: Text(
-                                ThemeController.instance.current.labelOf(l10n),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () async {
-                                await showThemeSettingsSheet(context);
-                                // Refresh the subtitle in the still-open Preferences
-                                // sheet so it reflects the newly-selected theme.
-                                setSheetState(() {});
-                              },
+                            title: Text(l10n.theme),
+                            subtitle: Text(
+                              ThemeController.instance.current.labelOf(l10n),
                             ),
-                            const Divider(height: 1),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.language,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.language),
-                              subtitle: Text(
-                                LocaleController.instance.current.labelOf(l10n),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () async {
-                                await showLanguageSettingsSheet(context);
-                                // Refresh the subtitle in the still-open Preferences
-                                // sheet so it reflects the newly-selected language.
-                                setSheetState(() {});
-                              },
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await showThemeSettingsSheet(context);
+                              // Refresh the subtitle in the still-open Preferences
+                              // sheet so it reflects the newly-selected theme.
+                              setSheetState(() {});
+                            },
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.language,
+                              color: theme.colorScheme.primary,
                             ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.more_horiz,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.otherSettings),
-                              subtitle: Text(l10n.otherSettingsSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () async {
-                                await showOtherSettingsSheet(context);
-                                setSheetState(() {});
-                              },
+                            title: Text(l10n.language),
+                            subtitle: Text(
+                              LocaleController.instance.current.labelOf(l10n),
                             ),
-                            const Divider(height: 1),
-                            sectionHeading(l10n.interfaceConfiguration),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.file_download_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.interfaceConfigurationImport),
-                              onTap: () =>
-                                  _importDashboardConfiguration(context),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await showLanguageSettingsSheet(context);
+                              // Refresh the subtitle in the still-open Preferences
+                              // sheet so it reflects the newly-selected language.
+                              setSheetState(() {});
+                            },
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.more_horiz,
+                              color: theme.colorScheme.primary,
                             ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.file_upload_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.interfaceConfigurationExport),
-                              onTap: () =>
-                                  _exportDashboardConfiguration(context),
+                            title: Text(l10n.otherSettings),
+                            subtitle: Text(l10n.otherSettingsSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await showOtherSettingsSheet(context);
+                              setSheetState(() {});
+                            },
+                          ),
+                          const Divider(height: 1),
+                          sectionHeading(
+                            l10n.preferencesSectionSensorsRecording,
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.bluetooth,
+                              color: theme.colorScheme.primary,
                             ),
-                            const Divider(height: 1),
-                            sectionHeading(
-                              l10n.preferencesSectionSensorsRecording,
-                            ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.bluetooth,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.bluetoothSensor),
-                              subtitle: Text(l10n.bluetoothSensorSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () => showBluetoothSensorSheet(context),
-                            ),
-                            const Divider(height: 1),
-                            AnimatedBuilder(
-                              animation: BarometerSource.listenable,
-                              builder: (context, _) {
-                                if (!BarometerSource.isAvailable) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Column(
-                                  children: [
-                                    ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: Icon(
-                                        Icons.speed,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                      title: Text(l10n.altimeterQnhSettings),
-                                      subtitle: Text(
-                                        l10n.altimeterQnhSettingsSubtitle(
-                                          InternalSensorService
-                                              .instance
-                                              .referencePressureHpa
-                                              .toStringAsFixed(2),
-                                        ),
-                                      ),
-                                      trailing: const Icon(
-                                        Icons.chevron_right,
-                                        size: 20,
-                                      ),
-                                      onTap: () async {
-                                        await showAltimeterQnhSettingsSheet(
-                                          context,
-                                        );
-                                        setSheetState(() {});
-                                      },
-                                    ),
-                                    const Divider(height: 1),
-                                  ],
-                                );
-                              },
-                            ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.timeline,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.trackRecording),
-                              subtitle: Text(
-                                l10n.trackRecordingSubtitle(
-                                  RecordingSettings.instance.intervalMode ==
-                                          RecordingIntervalMode.fixed1s
-                                      ? l10n.recordingIntervalEvery1s
-                                      : l10n.recordingIntervalSmart,
-                                  RecordingSettings.instance.detail ==
-                                          RecordingDetail.full
-                                      ? l10n.recordingDetailFull
-                                      : l10n.recordingDetailXcTrack,
-                                ),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () async {
-                                await _showRecordingSettingsSheet(context);
-                                setSheetState(() {});
-                              },
-                            ),
-                            const Divider(height: 1),
-                            sectionHeading(l10n.preferencesSectionAudio),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.graphic_eq,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.varioSoundSettings),
-                              subtitle: Text(l10n.varioSoundSettingsSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () => showVarioSoundSettingsSheet(context),
-                            ),
-                            const Divider(height: 1),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.record_voice_over,
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(l10n.altitudeAnnouncementTitle),
-                              subtitle: Text(l10n.altitudeAnnouncementSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () =>
-                                  showAltitudeAnnouncementSettingsSheet(
-                                    context,
-                                  ),
-                            ),
-                            // Debug tools are only compiled/shown in debug builds.
-                            if (kDebugMode) ...[
-                              const Divider(height: 1),
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 12,
-                                  bottom: 4,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.bug_report_outlined,
+                            title: Text(l10n.bluetoothSensor),
+                            subtitle: Text(l10n.bluetoothSensorSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () => showBluetoothSensorSheet(context),
+                          ),
+                          const Divider(height: 1),
+                          AnimatedBuilder(
+                            animation: BarometerSource.listenable,
+                            builder: (context, _) {
+                              if (!BarometerSource.isAvailable) {
+                                return const SizedBox.shrink();
+                              }
+                              return Column(
+                                children: [
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      Icons.speed,
                                       color: theme.colorScheme.primary,
+                                    ),
+                                    title: Text(l10n.altimeterQnhSettings),
+                                    subtitle: Text(
+                                      l10n.altimeterQnhSettingsSubtitle(
+                                        InternalSensorService
+                                            .instance
+                                            .referencePressureHpa
+                                            .toStringAsFixed(2),
+                                      ),
+                                    ),
+                                    trailing: const Icon(
+                                      Icons.chevron_right,
                                       size: 20,
                                     ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      l10n.debug,
-                                      style: theme.textTheme.titleMedium,
-                                    ),
-                                  ],
-                                ),
+                                    onTap: () async {
+                                      await showAltimeterQnhSettingsSheet(
+                                        context,
+                                      );
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                  const Divider(height: 1),
+                                ],
+                              );
+                            },
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.timeline,
+                              color: theme.colorScheme.primary,
+                            ),
+                            title: Text(l10n.trackRecording),
+                            subtitle: Text(
+                              l10n.trackRecordingSubtitle(
+                                RecordingSettings.instance.intervalMode ==
+                                        RecordingIntervalMode.fixed1s
+                                    ? l10n.recordingIntervalEvery1s
+                                    : l10n.recordingIntervalSmart,
+                                RecordingSettings.instance.detail ==
+                                        RecordingDetail.full
+                                    ? l10n.recordingDetailFull
+                                    : l10n.recordingDetailXcTrack,
                               ),
-                              SwitchListTile(
-                                contentPadding: EdgeInsets.zero,
-                                secondary: Icon(
-                                  Icons.sensors,
-                                  color: theme.colorScheme.primary,
-                                ),
-                                title: Text(l10n.simulatedFlightData),
-                                subtitle: Text(
-                                  l10n.simulatedFlightDataSubtitle,
-                                ),
-                                value: DebugSettings.instance.simulatorEnabled,
-                                onChanged: (on) {
-                                  DebugSettings.instance.setSimulatorEnabled(
-                                    on,
-                                  );
-                                  setSheetState(() {});
-                                },
-                              ),
-                              if (DebugSettings.instance.simulatorEnabled)
-                                const _SimStartLocationFields(),
-                              if (DebugSettings.instance.simulatorEnabled)
-                                Builder(
-                                  builder: (context) {
-                                    final hasTask =
-                                        CompetitionTaskStore.instance.hasTask;
-                                    return SwitchListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      secondary: Icon(
-                                        Icons.route_outlined,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                      title: Text(l10n.simFollowTaskRoute),
-                                      subtitle: Text(
-                                        hasTask
-                                            ? l10n.simFollowTaskRouteSubtitle
-                                            : l10n.simFollowTaskRouteNoTask,
-                                      ),
-                                      value: DebugSettings
-                                          .instance
-                                          .simulateTaskRoute,
-                                      onChanged: hasTask
-                                          ? (on) {
-                                              DebugSettings.instance
-                                                  .setSimulateTaskRoute(on);
-                                              setSheetState(() {});
-                                            }
-                                          : null,
-                                    );
-                                  },
-                                ),
-                            ],
+                            ),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () async {
+                              await _showRecordingSettingsSheet(context);
+                              setSheetState(() {});
+                            },
+                          ),
+                          const Divider(height: 1),
+                          sectionHeading(l10n.preferencesSectionAudio),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.graphic_eq,
+                              color: theme.colorScheme.primary,
+                            ),
+                            title: Text(l10n.varioSoundSettings),
+                            subtitle: Text(l10n.varioSoundSettingsSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () => showVarioSoundSettingsSheet(context),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.record_voice_over,
+                              color: theme.colorScheme.primary,
+                            ),
+                            title: Text(l10n.altitudeAnnouncementTitle),
+                            subtitle: Text(l10n.altitudeAnnouncementSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () =>
+                                showAltitudeAnnouncementSettingsSheet(context),
+                          ),
+                          // Debug tools are only compiled/shown in debug builds.
+                          if (kDebugMode) ...[
                             const Divider(height: 1),
-                            ListTile(
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 12,
+                                bottom: 4,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.bug_report_outlined,
+                                    color: theme.colorScheme.primary,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    l10n.debug,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.info_outline,
+                              secondary: Icon(
+                                Icons.sensors,
                                 color: theme.colorScheme.primary,
                               ),
-                              title: Text(l10n.about),
-                              subtitle: Text(l10n.aboutSubtitle),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                size: 20,
-                              ),
-                              onTap: () => showAboutSheet(context),
+                              title: Text(l10n.simulatedFlightData),
+                              subtitle: Text(l10n.simulatedFlightDataSubtitle),
+                              value: DebugSettings.instance.simulatorEnabled,
+                              onChanged: (on) {
+                                DebugSettings.instance.setSimulatorEnabled(on);
+                                setSheetState(() {});
+                              },
                             ),
+                            if (DebugSettings.instance.simulatorEnabled)
+                              const _SimStartLocationFields(),
+                            if (DebugSettings.instance.simulatorEnabled)
+                              Builder(
+                                builder: (context) {
+                                  final hasTask =
+                                      CompetitionTaskStore.instance.hasTask;
+                                  return SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    secondary: Icon(
+                                      Icons.route_outlined,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    title: Text(l10n.simFollowTaskRoute),
+                                    subtitle: Text(
+                                      hasTask
+                                          ? l10n.simFollowTaskRouteSubtitle
+                                          : l10n.simFollowTaskRouteNoTask,
+                                    ),
+                                    value: DebugSettings
+                                        .instance
+                                        .simulateTaskRoute,
+                                    onChanged: hasTask
+                                        ? (on) {
+                                            DebugSettings.instance
+                                                .setSimulateTaskRoute(on);
+                                            setSheetState(() {});
+                                          }
+                                        : null,
+                                  );
+                                },
+                              ),
                           ],
-                        ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.info_outline,
+                              color: theme.colorScheme.primary,
+                            ),
+                            title: Text(l10n.about),
+                            subtitle: Text(l10n.aboutSubtitle),
+                            trailing: const Icon(Icons.chevron_right, size: 20),
+                            onTap: () => showAboutSheet(context),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
               );
             },
           ),
@@ -1538,7 +1465,68 @@ class _DashGridPageState extends State<DashGridPage> {
     );
   }
 
-  Future<void> _applyPageTemplate(DashboardPageTemplate template) async {
+  /// Loads the templates offered under "Page layout template": the pages of
+  /// the dashboard layout selected on the ParaBeacon Server, or the built-ins
+  /// when nothing is selected or the download fails.
+  Future<void> _ensurePageTemplates({bool refresh = false}) async {
+    if (_loadingPageTemplates) return;
+    if (!refresh && _pageTemplates != null) return;
+    final l10n = AppLocalizations.of(context);
+    final source = DashboardLayoutTemplateSource.instance;
+    await source.ensureLoaded();
+    if (!mounted) return;
+    var selection = source.selection;
+    if (selection == null) {
+      // No layout picked yet: default to the most liked one published on the
+      // server, mirroring the default in "Dashboard layouts".
+      setState(() => _loadingPageTemplates = true);
+      try {
+        final layouts = await DashboardLayoutRemoteService.instance.list(
+          allUsers: true,
+        );
+        if (!mounted) return;
+        await source.selectMostLiked(layouts);
+        selection = source.selection;
+      } on Exception {
+        // Offline: fall back to the built-in templates below.
+      }
+    }
+    if (!mounted) return;
+    if (selection == null) {
+      setState(() {
+        _pageTemplates = DashboardPageTemplates.builtIn(l10n);
+        _pageTemplateSourceName = null;
+        _loadingPageTemplates = false;
+      });
+      return;
+    }
+    setState(() => _loadingPageTemplates = true);
+    try {
+      final layout = await source.loadSelectedLayout(refresh: refresh);
+      if (!mounted) return;
+      setState(() {
+        _pageTemplates = layout == null
+            ? DashboardPageTemplates.builtIn(l10n)
+            : DashboardPageTemplates.fromLayout(
+                layout: layout,
+                layoutName: selection!.name,
+                l10n: l10n,
+              );
+        _pageTemplateSourceName = layout == null ? null : selection!.name;
+      });
+    } on Exception {
+      if (!mounted) return;
+      // Offline or the layout was removed: keep the chooser usable.
+      setState(() {
+        _pageTemplates = DashboardPageTemplates.builtIn(l10n);
+        _pageTemplateSourceName = null;
+      });
+    } finally {
+      if (mounted) setState(() => _loadingPageTemplates = false);
+    }
+  }
+
+  Future<void> _applyPageTemplate(PageLayoutTemplate template) async {
     final targetPage = _pages[_currentPage];
     if (targetPage.controls.isNotEmpty) {
       final confirmed = await showDialog<bool>(
@@ -1547,9 +1535,7 @@ class _DashGridPageState extends State<DashGridPage> {
           final l10n = AppLocalizations.of(dialogContext);
           return AlertDialog(
             title: Text(l10n.pageTemplateReplaceTitle),
-            content: Text(
-              l10n.pageTemplateReplaceMessage(template.titleOf(l10n)),
-            ),
+            content: Text(l10n.pageTemplateReplaceMessage(template.title)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1570,7 +1556,7 @@ class _DashGridPageState extends State<DashGridPage> {
     }
     if (!_pages.contains(targetPage)) return;
 
-    final controls = DashboardPageTemplates.createControls(
+    final controls = DashboardPageTemplates.createControlsFor(
       template: template,
       viewport: MediaQuery.of(context).size,
       gridSize: _gridSize,
@@ -1971,6 +1957,13 @@ class _DashGridPageState extends State<DashGridPage> {
     // Measure the real menu height after this frame so the pull-down offset
     // matches the content exactly (avoids blank space below the last item).
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureMenu());
+    // The template chooser lists the pages of the server layout selected in
+    // "Dashboard layouts"; load them the first time edit mode needs them.
+    if (_isEditMode && _pageTemplates == null && !_loadingPageTemplates) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_ensurePageTemplates());
+      });
+    }
 
     return PopScope(
       // Only intercept the back gesture when there is something on screen
@@ -2698,8 +2691,15 @@ class _DashGridPageState extends State<DashGridPage> {
                 onAddControl: () => _onMenuAction('add_control'),
                 onApplyPageTemplate: (template) {
                   _closeMenu();
-                  _applyPageTemplate(template);
+                  unawaited(_applyPageTemplate(template));
                 },
+                pageTemplates:
+                    _pageTemplates ??
+                    DashboardPageTemplates.builtIn(
+                      AppLocalizations.of(context),
+                    ),
+                pageTemplatesLoading: _loadingPageTemplates,
+                pageTemplateSourceName: _pageTemplateSourceName,
                 onAddPage: () => _onMenuAction('add_page'),
                 onDeletePage: () {
                   _closeMenu();
@@ -2711,6 +2711,7 @@ class _DashGridPageState extends State<DashGridPage> {
                 },
                 onLockInterface: () => _onMenuAction('lock_interface'),
                 onOpenPreferences: () => _onMenuAction('preferences'),
+                onOpenLayoutManager: () => _onMenuAction('layout_manager'),
               ),
             ),
           ],

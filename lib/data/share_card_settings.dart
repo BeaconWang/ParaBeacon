@@ -10,20 +10,14 @@ class ShareCardSettings extends ChangeNotifier {
   }
 
   static final ShareCardSettings instance = ShareCardSettings._();
-  static const _flatDesignKey = 'pb.shareCardFlatDesign';
   static const _mapSourceKey = 'pb.shareCardMapSource';
   static const _mapSourceExplicitKey = 'pb.shareCardMapSourceExplicit';
   static const _legacyAmapSatelliteKey = 'pb.shareCardAmapSatellite';
-  static const _compactLayoutKey = 'pb.shareCardCompactLayout';
 
-  bool _flatDesign = false;
-  bool _compactLayout = true;
   String _mapSourceId = defaultMapSourceIdForLocale();
   bool _mapSourceExplicit = false;
   bool _loaded = false;
 
-  bool get flatDesign => _flatDesign;
-  bool get compactLayout => _compactLayout;
   String get mapSourceId => _mapSourceId;
 
   Future<void> load() async {
@@ -33,8 +27,6 @@ class ShareCardSettings extends ChangeNotifier {
     _mapSourceId = _languageDefaultMapSourceId;
     try {
       final preferences = await SharedPreferences.getInstance();
-      _flatDesign = preferences.getBool(_flatDesignKey) ?? false;
-      _compactLayout = preferences.getBool(_compactLayoutKey) ?? true;
       final savedMapSource = preferences.getString(_mapSourceKey);
       final legacyEnabled = preferences.getBool(_legacyAmapSatelliteKey);
       final wasExplicitlySelected =
@@ -76,18 +68,6 @@ class ShareCardSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setFlatDesign(bool enabled) async {
-    if (_flatDesign == enabled) return;
-    _flatDesign = enabled;
-    notifyListeners();
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setBool(_flatDesignKey, enabled);
-    } catch (_) {
-      // The in-memory choice still applies for this session.
-    }
-  }
-
   String _normalizeMapSourceId(String id) {
     if (id == 'none' ||
         MapSourceCatalog.secureRasterSources.any((source) => source.id == id)) {
@@ -108,18 +88,6 @@ class ShareCardSettings extends ChangeNotifier {
       await preferences.setString(_mapSourceKey, normalized);
       await preferences.setBool(_mapSourceExplicitKey, true);
       await preferences.remove(_legacyAmapSatelliteKey);
-    } catch (_) {
-      // The in-memory choice still applies for this session.
-    }
-  }
-
-  Future<void> setCompactLayout(bool enabled) async {
-    if (_compactLayout == enabled) return;
-    _compactLayout = enabled;
-    notifyListeners();
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setBool(_compactLayoutKey, enabled);
     } catch (_) {
       // The in-memory choice still applies for this session.
     }

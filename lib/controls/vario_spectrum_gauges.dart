@@ -24,6 +24,11 @@ const Color _red = Color(0xFFEF4444);
 const Color _yellow = Color(0xFFEAB308);
 const Color _indigo = Color(0xFF6366F1);
 
+const Color _rose = Color(0xFFE11D48);
+const Color _pink = Color(0xFFEC4899);
+const Color _violetDeep = Color(0xFF7C3AED);
+const Color _fuchsia = Color(0xFFC026D3);
+
 const Color _labelSlate = Color(0xFF64748B);
 const Color _ink = Color(0xFF0F172A);
 const Color _inkOnDark = Color(0xFFF8FAFC);
@@ -33,18 +38,24 @@ const Color _capLight = Color(0xFFE2E8F0);
 const Color _capDark = Color(0xFF1E293B);
 
 /// Status colour of a reading: neutral green around the zero point, warm tones
-/// for lift (green → amber → red) and cool tones for sink (cyan → blue → violet).
+/// for lift (green → amber → red → rose → magenta) and cool tones for sink
+/// (cyan → blue → violet → royal violet → fuchsia), matching the reference
+/// instrument ladder over its full ±7 m/s range.
 Color varioSpectrumStateColor(double value) {
   if (value.abs() < _zeroBand) return _green;
   if (value > 0) {
     if (value < 1.5) return _green;
     if (value < 2.8) return _amber;
-    return _red;
+    if (value < 4.5) return _red;
+    if (value < 6.0) return _rose;
+    return _pink;
   }
   final sink = value.abs();
   if (sink < 1.5) return _cyan;
   if (sink < 2.8) return _blue;
-  return _violet;
+  if (sink < 4.5) return _violet;
+  if (sink < 6.0) return _violetDeep;
+  return _fuchsia;
 }
 
 /// The reading rounded for display, with a signed zero collapsed to `0.0`.
@@ -700,8 +711,11 @@ class _VarioLinearPainter extends CustomPainter {
   }
 
   void _paintReadout(Canvas canvas, Color color, bool isZero) {
+    // The window rides along with the caliper so its centre line always points
+    // at the reading; it stops short of the scale ends to stay on the canvas.
+    final centerY = _yFor(value).clamp(56.0, 284.0);
     final box = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(18, 126, 126, 88),
+      Rect.fromLTWH(18, centerY - 44, 126, 88),
       const Radius.circular(20),
     );
 
@@ -723,7 +737,7 @@ class _VarioLinearPainter extends CustomPainter {
     // Status LED strip above the digits.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(56, 134, 50, 4),
+        Rect.fromLTWH(56, centerY - 36, 50, 4),
         const Radius.circular(2),
       ),
       Paint()..color = color,
@@ -738,7 +752,14 @@ class _VarioLinearPainter extends CustomPainter {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    _paintMiddle(canvas, reading, 128, 172, rightAligned: true, maxWidth: 104);
+    _paintMiddle(
+      canvas,
+      reading,
+      128,
+      centerY + 2,
+      rightAligned: true,
+      maxWidth: 104,
+    );
     reading.dispose();
 
     final unit = _text(
@@ -749,7 +770,14 @@ class _VarioLinearPainter extends CustomPainter {
         color: _labelSlate,
       ),
     );
-    _paintMiddle(canvas, unit, 128, 202, rightAligned: true, maxWidth: 104);
+    _paintMiddle(
+      canvas,
+      unit,
+      128,
+      centerY + 32,
+      rightAligned: true,
+      maxWidth: 104,
+    );
     unit.dispose();
   }
 

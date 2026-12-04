@@ -17,6 +17,7 @@ import 'controls/map_picker_sheet.dart' show MapPickerDefaults;
 import 'controls/position_sharing_dialog.dart';
 import 'dash_grid_page.dart';
 import 'data/aircraft_settings.dart';
+import 'data/airspace_editor_store.dart';
 import 'data/airspace_store.dart';
 import 'data/app_update_service.dart';
 import 'data/asfc_auth_service.dart';
@@ -44,6 +45,7 @@ import 'data/gps_flight_data_bridge.dart';
 import 'data/landing_point_store.dart';
 import 'data/competition/competition_task_store.dart';
 import 'data/xcontest_live_tracking_service.dart';
+import 'data/xcontest_flight_upload_service.dart';
 import 'data/live_tracking_settings.dart';
 import 'data/offline_tiles_service.dart';
 import 'data/raw_flight_data_source.dart';
@@ -330,6 +332,10 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // Load airspace data if the pilot has dropped an OpenAir file; failure is
     // best-effort and leaves the map without airspace overlays.
     AirspaceStore.instance.warmup();
+
+    // Restore the pilot's own airspaces drawn in the Preferences editor so the
+    // library list and counts are correct before the sheet is opened.
+    AirspaceEditorStore.instance.load();
 
     // Load the user's persisted Vario sound profile and apply it to the audio
     // engine (no-op beyond defaults on first launch).
@@ -951,6 +957,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     SessionMetricsService.instance.onLifecycleStateChanged(state);
     _gpsBridge.onAppLifecycleStateChanged(state);
     if (state == AppLifecycleState.resumed) {
+      XContestFlightUploadService.instance.onAppResumed();
       _maintainChatPresence();
       if (_androidPermissionRationaleVisible) {
         // Battery use is not auto-detected on resume; only location refreshes.

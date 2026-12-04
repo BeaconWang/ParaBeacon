@@ -70,10 +70,6 @@
   "paraBeaconServerAddressSaved": "Server address saved. It will take effect the next time you start the app.",
   "paraBeaconServerAddressInvalid": "Enter a reachable public HTTP or HTTPS address, such as https://www.parabeacon.icu, with no path, username, or query.",
   "paraBeaconServerAddressReset": "Use default server",
-  "shareCardFlatDesign": "Flat share cards",
-  "shareCardFlatDesignSubtitle": "Use a flat design instead of the glass style",
-  "shareCardCompactLayout": "Compact share card layout",
-  "shareCardCompactLayoutSubtitle": "On: current grouped mobile layout. Off: classic layout from the older share card.",
   "shareCardMapSource": "Share card map source",
   "shareCardMapSourceSubtitle": "Choose the basemap behind the flight track. None disables map tiles; selected tiles may be downloaded when sharing.",
   "verticalSpeedAverageWindow": "Vertical speed averaging window",
@@ -301,6 +297,35 @@
   "liveTrackingClaimContest": "Claim contest flight",
   "liveTrackingClaimContestSubtitle": "Claim the flight for an XContest competition",
   "liveTrackingClaimContestLockedSubtitle": "Contest claiming is locked after live tracking starts. You can change it for the next flight.",
+  "liveTrackingXContestAutoUpload": "Claim to XContest automatically",
+  "liveTrackingXContestAutoUploadSubtitle": "After landing, wait 60 seconds then upload the IGC privately. Pending uploads retry when the app returns online or to the foreground.",
+  "liveTrackingXContestUploadNeedsRelogin": "Sign out and sign in again to enable uploads from this device.",
+  "xcontestUploadStatusNotUploaded": "Not uploaded",
+  "xcontestUploadStatusUploading": "Uploading",
+  "xcontestUploadStatusPrivate": "Uploaded (Private)",
+  "xcontestUploadStatusPublic": "Uploaded (Public)",
+  "xcontestUploadStatusFailed": "Upload failed",
+  "xcontestUploadStatusAlreadyUploaded": "Already on XContest",
+  "xcontestUploadButton": "Upload to XContest",
+  "xcontestUploadTitle": "Upload flight to XContest",
+  "xcontestUploadSignInRequired": "Sign in to XContest before uploading a flight.",
+  "xcontestUploadNeedsRelogin": "Sign out and sign in to XContest again to securely authorize flight uploads.",
+  "xcontestUpload14DayWarning": "Exceeds the XContest 14-day valid claim period and may not count toward points.",
+  "xcontestUploadGlider": "Glider model",
+  "xcontestUploadTakeoff": "Takeoff site",
+  "xcontestUploadTakeoffHelper": "XContest requires the takeoff site name; type one or pick a suggestion",
+  "xcontestUploadPublic": "Make this flight public",
+  "xcontestUploadPrivateByDefault": "Off by default; the flight will be uploaded privately.",
+  "xcontestUploadComment": "Comment (optional)",
+  "xcontestUploadSuccessPrivate": "Flight uploaded to XContest as private.",
+  "xcontestUploadSuccessPublic": "Flight uploaded to XContest as public.",
+  "xcontestUploadFailed": "XContest upload failed. The flight remains saved on this device.",
+  "xcontestUploadAlreadySubmitted": "XContest already has this flight: this IGC was submitted before, so nothing was uploaded again.",
+  "xcontestUploadStagePreparing": "Preparing the IGC file…",
+  "xcontestUploadStageAuthorising": "Requesting an upload ticket…",
+  "xcontestUploadStageUploading": "Sending the tracklog…",
+  "xcontestUploadStageClaiming": "Confirming the claim with XContest…",
+  "xcontestUploadStageFinishing": "Finishing…",
   "liveTrackingShowPublic": "Show public tracking",
   "liveTrackingShowPublicSubtitle": "Show other public pilots on the map",
   "liveTrackingFlightPublic": "Make flight public",
@@ -639,6 +664,18 @@
     }
   },
   "pageTemplateReplace": "Replace layout",
+  "pageTemplateFromLayout": "Pages from {name}",
+  "@pageTemplateFromLayout": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pageTemplateControlCount": "{count} controls",
+  "@pageTemplateControlCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
 
   "editMode": "Edit Mode",
   "interfaceLock": "Lock interface",
@@ -1095,6 +1132,13 @@
   "bringToFront": "Bring to Front",
   "sendToBack": "Send to Back",
   "controlNoSettings": "This control has no settings.",
+  "controlSettingsTabAppearance": "Appearance",
+  "controlSettingsTabMap": "Map",
+  "controlSettingsTabLayers": "Layers",
+  "controlSettingsTabPilots": "Pilots",
+  "controlSettingsTabMarkers": "Markers",
+  "controlSettingsTabPrecision": "Precision",
+  "controlSettingsTabThermal": "Thermal assistant",
 
   "controlGpsAltitude": "GPS Altitude",
   "controlBaroAltitude": "Baro Altitude",
@@ -1212,6 +1256,8 @@
   "settingVerticalGraphInterval": "Shown interval",
   "settingVerticalGraphStep": "Vertical step",
   "settingVerticalGraphDotSize": "Dot size",
+  "settingVarioShowReadout": "Show reading badge",
+  "settingVarioShowScale": "Show scale",
   "settingTextColor": "Text color",
   "settingTextOpacity": "Text opacity",
   "settingReceiveTouch": "Receive touch events",
@@ -1363,7 +1409,21 @@
   "settingTracklogLength": "Tracklog length (0 = all)",
   "settingLatestThermals": "Show N latest thermals",
   "settingShowTrack": "Show flight track",
-  "settingShowThermal": "Show thermal assistant",
+  "settingThermalAssist": "Thermal assistant",
+  "settingThermalAssistOff": "Disabled",
+  "settingThermalAssistZoom": "Zoom only",
+  "settingThermalAssistBubbles": "Bubbles",
+  "settingThermalDetect": "Thermal detection",
+  "settingThermalActionSound": "Thermal action sound",
+  "mapThermalStrongLift": "Strong lift",
+  "mapThermalTighten": "Tighten the turn",
+  "mapThermalFlatten": "Flatten the turn",
+  "mapThermalZoom": "{zoom}× · thermal",
+  "@mapThermalZoom": {
+    "placeholders": {
+      "zoom": { "type": "String" }
+    }
+  },
   "settingWindAlgorithm": "Include wind in computation",
   "settingWindAlgorithmNone": "None",
   "settingWindAlgorithmClassic": "Classic",
@@ -1695,9 +1755,108 @@
   "flightDetailMovingTime": "Moving time",
   "flightDetailExport": "Export",
   "flightDetailSiteNames": "Site names",
+  "flightDetailRouteXcScoring": "Route & XC Scoring",
+  "flightDetailXcScoreOptimal": "XContest Score (Optimal)",
+  "flightDetailBestScore": "Best: {points} pts",
+  "@flightDetailBestScore": {
+    "placeholders": { "points": { "type": "String" } }
+  },
+  "flightDetailRouteValue": "Route: {route}",
+  "@flightDetailRouteValue": {
+    "placeholders": { "route": { "type": "String" } }
+  },
+  "flightDetailRouteThreeTurnpoint": "3-Turnpoint Free",
+  "flightDetailRouteFlatTriangle": "Flat Triangle",
+  "flightDetailRouteFaiTriangle": "FAI Triangle",
+  "flightDetailScoreEquation": "{distance} km × {multiplier}×",
+  "@flightDetailScoreEquation": {
+    "placeholders": {
+      "distance": { "type": "String" },
+      "multiplier": { "type": "String" }
+    }
+  },
+  "flightDetailTrackSubtitle": "(Track {distance} km)",
+  "@flightDetailTrackSubtitle": {
+    "placeholders": { "distance": { "type": "String" } }
+  },
+  "flightDetailLegsPrefix": "Legs",
+  "flightDetailTriangleLegsPrefix": "Legs",
+  "flightDetailMinLegBelow": "Min {ratio}% < {threshold}%",
+  "@flightDetailMinLegBelow": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailMinLegOk": "Min {ratio}% ≥ {threshold}%",
+  "@flightDetailMinLegOk": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailClosingGapOver": "Gap {ratio}% > {threshold}%",
+  "@flightDetailClosingGapOver": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailClosingGapOk": "Gap {ratio}% ≤ {threshold}%",
+  "@flightDetailClosingGapOk": {
+    "placeholders": {
+      "ratio": { "type": "String" },
+      "threshold": { "type": "String" }
+    }
+  },
+  "flightDetailClosingValue": "closing {distance}",
+  "@flightDetailClosingValue": {
+    "placeholders": { "distance": { "type": "String" } }
+  },
+  "flightDetailTrackEfficiencyValue": "{percent}% ({exact}%)",
+  "@flightDetailTrackEfficiencyValue": {
+    "placeholders": {
+      "percent": { "type": "String" },
+      "exact": { "type": "String" }
+    }
+  },
+  "flightDetailRouteMetricsUnavailable": "Route metrics unavailable for this flight.",
   "flightExportShareCard": "Share card",
   "flightShareCardNoTrack": "No track",
   "flightShareCardNoAltitude": "No altitude data",
+  "shareCardPilotLine": "Pilot: {details}",
+  "@shareCardPilotLine": {
+    "placeholders": { "details": { "type": "String" } }
+  },
+  "shareCardMaxMinAlt": "Max {max} · Min {min}",
+  "@shareCardMaxMinAlt": {
+    "placeholders": {
+      "max": { "type": "String" },
+      "min": { "type": "String" }
+    }
+  },
+  "shareCardRouteClosing": "Route metrics & closing",
+  "shareCardThreeTurnpointLegs": "3-turnpoint legs",
+  "shareCardSegments": "{count} segments",
+  "@shareCardSegments": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "shareCardMaxFromStartEff": "Max from start: {distance} · Eff: {percent}",
+  "@shareCardMaxFromStartEff": {
+    "placeholders": {
+      "distance": { "type": "String" },
+      "percent": { "type": "String" }
+    }
+  },
+  "shareCardSpeedGlideClimb": "Speed, glide & climb",
+  "shareCardAvgGround": "Avg ground",
+  "shareCardAvgCruise": "Avg cruise",
+  "shareCardAvgGlide": "Avg glide",
+  "shareCardMaxClimbSink": "Max climb / sink",
+  "shareCardClimb": "Climb",
+  "shareCardGlide": "Glide",
+  "shareCardSink": "Sink",
+  "shareCardFlightSummary": "Flight summary",
   "flightShareCardFooter": "Recorded with ParaBeacon · {points} points",
   "@flightShareCardFooter": {
     "placeholders": { "points": { "type": "int" } }
@@ -2105,7 +2264,7 @@
   "altitudeAnnouncementEventGlide": "Dead zone",
   "altitudeAnnouncementEventAltitudeRecord": "New altitude record",
   "altitudeAnnouncementGlideEnabled": "Dead-zone announcement",
-  "altitudeAnnouncementGlideDescription": "The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then repeats at the set interval while it stays there.",
+  "altitudeAnnouncementGlideDescription": "The vario stays silent while the vertical speed is in the dead zone. During a flight this speaks after the vertical speed has stayed in the zone for the set delay, then at most once per interval while it stays there.",
   "altitudeAnnouncementGlideRange": "Dead zone: {minimum} to {maximum} m/s",
   "@altitudeAnnouncementGlideRange": {
     "placeholders": {
@@ -2113,8 +2272,16 @@
       "maximum": { "type": "String" }
     }
   },
+  "altitudeAnnouncementGlideUseVarioThresholds": "Use vario sound thresholds",
+  "altitudeAnnouncementGlideVarioThresholds": "Vario deadband: sink {sink} to lift {lift} m/s",
+  "@altitudeAnnouncementGlideVarioThresholds": {
+    "placeholders": {
+      "sink": { "type": "String" },
+      "lift": { "type": "String" }
+    }
+  },
   "altitudeAnnouncementGlideDelay": "Announce after {seconds} s in the zone",
-  "altitudeAnnouncementGlideRepeat": "Repeat every {seconds} s while in the zone",
+  "altitudeAnnouncementGlideRepeat": "At most one announcement every {seconds} s",
   "@altitudeAnnouncementGlideRepeat": {
     "placeholders": {
       "seconds": { "type": "String" }
@@ -2245,5 +2412,334 @@
   "varioWaveformTick": "Tick",
   "varioWaveformTack": "Tack",
   "varioWaveformSquare": "Square",
-  "varioWaveformLong": "Long"
+  "varioWaveformLong": "Long",
+
+  "dashboardLayoutManagerTitle": "Dashboard layouts",
+  "dashboardLayoutCurrent": "Current dashboard",
+  "dashboardLayoutLocalSection": "Saved on this device",
+  "dashboardLayoutRemoteSection": "ParaBeacon Server",
+  "dashboardLayoutLocalEmpty": "No layouts saved yet.",
+  "dashboardLayoutRemoteEmpty": "No layouts on the server yet.",
+  "dashboardLayoutSaveCurrent": "Save current layout",
+  "dashboardLayoutSaveSnapshot": "Update with current dashboard",
+  "dashboardLayoutSaveTitle": "Save dashboard layout",
+  "dashboardLayoutRenameTitle": "Rename layout",
+  "dashboardLayoutNameLabel": "Layout name",
+  "dashboardLayoutInvalidName": "Enter a name of 1–60 characters.",
+  "dashboardLayoutUploadTitle": "Upload to ParaBeacon Server",
+  "dashboardLayoutUploadConfirm": "Upload “{name}” to the ParaBeacon Server?",
+  "@dashboardLayoutUploadConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutDeleteRemoteConfirm": "Delete “{name}” from the ParaBeacon Server? This cannot be undone.",
+  "@dashboardLayoutDeleteRemoteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutDeleteLocalConfirm": "Delete “{name}” from this device?",
+  "@dashboardLayoutDeleteLocalConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutSnapshotConfirm": "Update “{name}” with the current dashboard?",
+  "@dashboardLayoutSnapshotConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutApply": "Apply to dashboard",
+  "dashboardLayoutRename": "Rename",
+  "dashboardLayoutUpload": "Upload",
+  "dashboardLayoutDelete": "Delete",
+  "dashboardLayoutPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@dashboardLayoutPageCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardLayoutUntitledPage": "Page {number}",
+  "@dashboardLayoutUntitledPage": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "dashboardLayoutUpdatedAt": "Updated {date}",
+  "@dashboardLayoutUpdatedAt": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "dashboardLayoutSaved": "Layout saved.",
+  "dashboardLayoutSaveFailed": "Unable to save the layout.",
+  "dashboardLayoutRenamed": "Layout renamed.",
+  "dashboardLayoutRenameFailed": "Unable to rename the layout.",
+  "dashboardLayoutDeleted": "Layout deleted.",
+  "dashboardLayoutDeleteFailed": "Unable to delete the layout.",
+  "dashboardLayoutUploaded": "Layout uploaded to the ParaBeacon Server.",
+  "dashboardLayoutUploadFailed": "Unable to upload the layout.",
+  "dashboardLayoutDownloadFailed": "Unable to download the layout.",
+  "dashboardLayoutApplied": "Layout applied.",
+  "dashboardLayoutSignInRequired": "Sign in to a ParaBeacon account to manage server layouts.",
+  "dashboardLayoutLimitReached": "The layout limit has been reached.",
+  "dashboardLayoutTooLarge": "This layout is too large to upload.",
+  "dashboardLayoutRefresh": "Refresh",
+  "dashboardLayoutLoadFailed": "Unable to load the server layouts.",
+  "dashboardLayoutRenamePage": "Rename page",
+  "dashboardLayoutPageNameLabel": "Page name",
+  "dashboardLayoutPageNameHint": "Leave empty for an untitled page.",
+  "dashboardLayoutPageRenamed": "Page renamed.",
+  "dashboardLayoutPageRenameFailed": "Unable to rename the page.",
+  "dashboardLayoutSelectPages": "Pages to upload",
+  "dashboardLayoutSelectAllPages": "Select all",
+  "dashboardLayoutSelectPagesRequired": "Select at least one page.",
+  "dashboardLayoutRemotePageConfirm": "Renaming a page also updates “{name}” on the ParaBeacon Server.",
+  "@dashboardLayoutRemotePageConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutApplyTitle": "Apply layout",
+  "dashboardLayoutApplyEntire": "Entire dashboard",
+  "dashboardLayoutApplyEntireSubtitle": "Replace every page of the dashboard.",
+  "dashboardLayoutApplyPage": "This page only",
+  "dashboardLayoutApplyPageSubtitle": "Replace the page you are viewing.",
+  "dashboardLayoutApplyChoosePage": "Page to apply",
+  "dashboardLayoutSearchHint": "Search layouts, pages or pilots",
+  "dashboardLayoutYou": "you",
+  "dashboardLayoutNoMatches": "No layouts match your search.",
+  "dashboardLayoutLike": "Like",
+  "dashboardLayoutUnlike": "Unlike",
+  "dashboardLayoutLikeFailed": "Unable to update the like.",
+  "dashboardLayoutUseAsTemplate": "Use as page template",
+  "dashboardLayoutUsingAsTemplate": "Used as the page layout template",
+  "airspaceEditor": "Airspace editor",
+  "airspaceEditorSubtitle": "Draw, edit, and import or export airspace volumes",
+  "airspaceEditorSummary": "{total} volumes · {active} enabled",
+  "@airspaceEditorSummary": {
+    "placeholders": {
+      "total": { "type": "int" },
+      "active": { "type": "int" }
+    }
+  },
+  "airspaceEditorEmptySummary": "No volumes yet",
+  "airspaceTabMap": "Map",
+  "airspaceTabLibrary": "Library",
+  "airspaceTabIo": "Import/export",
+  "airspaceMapTitle": "Airspace drawing and editing map",
+  "airspaceMapActiveStats": "{active} of {total} enabled",
+  "@airspaceMapActiveStats": {
+    "placeholders": {
+      "active": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "airspaceMapScale": "Scale {value} km",
+  "@airspaceMapScale": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "airspaceDrawPolygonTitle": "Drawing polygon airspace",
+  "airspaceDrawPolygonMeta": "{count} points · {area} km²",
+  "@airspaceDrawPolygonMeta": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "area": { "type": "String" }
+    }
+  },
+  "airspaceDrawCircleTitle": "Circle airspace mode",
+  "airspaceDrawCircleMeta": "Tap anywhere on the map to place the centre",
+  "airspaceUndo": "Undo",
+  "airspaceFinishDrawing": "Finish drawing",
+  "airspaceGeometryEdit": "Geometry",
+  "airspacePropertiesAndVertices": "Properties / vertices",
+  "airspacePolygonMetrics": "{area} km² · perimeter {perimeter} km",
+  "@airspacePolygonMetrics": {
+    "placeholders": {
+      "area": { "type": "String" },
+      "perimeter": { "type": "String" }
+    }
+  },
+  "airspaceNudgeNorth": "Move north (lat +0.0005°)",
+  "airspaceNudgeSouth": "Move south (lat −0.0005°)",
+  "airspaceNudgeWest": "Move west (lon −0.0005°)",
+  "airspaceNudgeEast": "Move east (lon +0.0005°)",
+  "airspaceDeleteVertex": "Delete point",
+  "airspaceToolSelect": "Select / edit",
+  "airspaceToolPolygon": "Draw polygon",
+  "airspaceToolCircle": "Draw circle",
+  "airspaceZoomIn": "Zoom in",
+  "airspaceZoomOut": "Zoom out",
+  "airspaceZoomReset": "Reset view",
+  "airspaceDrawerTitle": "Airspace properties and vertices",
+  "airspaceDuplicate": "Duplicate",
+  "airspacePropertiesTab": "Properties",
+  "airspaceVerticesTab": "Vertices ({count})",
+  "@airspaceVerticesTab": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceNameLabel": "Airspace name (AN)",
+  "airspaceEnabled": "Enabled",
+  "airspaceClassLabel": "Class (AC)",
+  "airspaceClassCtr": "CTR control",
+  "airspaceClassTma": "TMA terminal",
+  "airspaceClassRestricted": "R restricted",
+  "airspaceClassProhibited": "P prohibited",
+  "airspaceClassDanger": "D danger",
+  "airspaceClassGunnery": "Q gunnery",
+  "airspaceClassGliding": "G gliding",
+  "airspaceAltitudeBand": "Altitude band (AL / AH)",
+  "airspaceMeters": "Metres (m)",
+  "airspaceFeet": "Feet (ft)",
+  "airspaceLowerLimit": "Lower (AL)",
+  "airspaceUpperLimit": "Upper (AH)",
+  "airspaceCircleRadiusLabel": "Circle radius (DC)",
+  "airspaceFrequency": "Frequency (MHz)",
+  "airspaceNote": "Remark",
+  "airspaceVertexSequence": "WGS84 vertices (latitude / longitude)",
+  "airspaceInsertVertex": "Insert vertex",
+  "airspaceSaveChanges": "Save changes",
+  "airspaceLibraryTitle": "Airspace library",
+  "airspaceLibrarySubtitle": "Search, filter, duplicate, and batch enable volumes",
+  "airspaceBatchOperations": "Batch",
+  "airspaceExitBatch": "Exit batch",
+  "airspaceNew": "New",
+  "airspaceSelectedCount": "{count} selected",
+  "@airspaceSelectedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceBatchEnable": "Enable",
+  "airspaceBatchDisable": "Disable",
+  "airspaceExportSelected": "Export selected",
+  "airspaceBatchSelectAll": "Select all",
+  "airspaceBatchSelectNone": "Select none",
+  "airspaceBatchDelete": "Delete selected",
+  "airspaceBatchDeleteTitle": "Delete airspaces",
+  "airspaceBatchDeleteMessage": "Delete {count} selected airspaces from this device? This cannot be undone.",
+  "@airspaceBatchDeleteMessage": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceBatchDeleted": "Deleted {count} airspaces.",
+  "@airspaceBatchDeleted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceSearchHint": "Search name, class, or frequency…",
+  "airspaceFilterAll": "All",
+  "airspaceFilterCtrTma": "CTR / TMA",
+  "airspaceFilterRpd": "R / P / D",
+  "airspaceFilterGq": "G / Q",
+  "airspaceEmptyLibrary": "No airspaces yet. Tap New and draw your first volume on the map.",
+  "airspaceNoMatches": "No airspaces match your search.",
+  "airspaceLocateVertices": "Locate",
+  "airspaceIoTitle": "OpenAir / GeoJSON",
+  "airspaceIoSubtitle": "Generate standard airspace text, or parse an OpenAir snippet into the editor",
+  "airspaceCopyCode": "Copy",
+  "airspaceImportTitle": "Parse OpenAir text",
+  "airspaceFillSample": "Insert sample",
+  "airspaceParseImport": "Parse and add to map",
+  "airspaceImportHint": "Paste OpenAir code (AC / AN / AL / AH / DP)…",
+  "airspaceSampleOpenAir": "* Example data only — replace it with your own\nAC D\nAN Example danger area\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E",
+  "airspaceSaved": "Saved \"{name}\".",
+  "@airspaceSaved": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceCreated": "Created \"{name}\".",
+  "@airspaceCreated": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceDeleted": "Deleted \"{name}\".",
+  "@airspaceDeleted": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceDuplicated": "Duplicated \"{name}\".",
+  "@airspaceDuplicated": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceCopiedCode": "Copied {format} code.",
+  "@airspaceCopiedCode": {
+    "placeholders": {
+      "format": { "type": "String" }
+    }
+  },
+  "airspaceImported": "Imported {count} airspaces.",
+  "@airspaceImported": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceImportNone": "No usable airspaces found in that OpenAir text.",
+  "airspaceImportSkipped": "Skipped {count} invalid record(s).",
+  "@airspaceImportSkipped": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceServerTitle": "ParaBeacon Server",
+  "airspaceServerSubtitle": "Download the airspace file ParaBeacon Server currently publishes and add its volumes to this library",
+  "airspaceServerApply": "Apply from server",
+  "airspaceServerApplying": "Downloading the airspace file from ParaBeacon Server…",
+  "airspaceServerApplied": "Applied {count} airspaces from ParaBeacon Server.",
+  "@airspaceServerApplied": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceServerEmpty": "The airspace file on ParaBeacon Server has no usable volumes.",
+  "airspaceServerNothingNew": "Your library already has every airspace in the server file.",
+  "airspaceServerNoFile": "ParaBeacon Server has not published an airspace file yet.",
+  "airspaceServerFailed": "ParaBeacon Server request failed: {error}",
+  "@airspaceServerFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "airspaceMinimumVertices": "A polygon needs at least 3 vertices.",
+  "airspaceVertexInserted": "Inserted vertex V{index}.",
+  "@airspaceVertexInserted": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "airspaceVertexDeleted": "Deleted the selected vertex.",
+  "airspaceCircleCreated": "Circle airspace created. Drag the edge handle to resize it.",
+  "airspaceGeometryDone": "Geometry editing finished.",
+  "airspaceMapReset": "Map view reset.",
+  "airspaceNameRequired": "Enter an airspace name.",
+  "airspaceDefaultPolygonName": "New polygon airspace #{index}",
+  "@airspaceDefaultPolygonName": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "airspaceDefaultCircleName": "New circle airspace #{index}",
+  "@airspaceDefaultCircleName": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "airspaceCircleCenter": "Circle centre (WGS84)",
+  "airspaceLatitude": "Latitude",
+  "airspaceLongitude": "Longitude",
+  "airspaceMapSource": "Map source",
+  "airspaceMapSourceGrid": "Tactical grid (no basemap)"
 }

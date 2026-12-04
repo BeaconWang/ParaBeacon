@@ -2029,6 +2029,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageTemplateReplace => 'Replace layout';
 
   @override
+  String pageTemplateFromLayout(String name) {
+    return 'Pages from $name';
+  }
+
+  @override
+  String pageTemplateControlCount(int count) {
+    return '$count controls';
+  }
+
+  @override
   String get editMode => 'Edit Mode';
 
   @override
@@ -6290,4 +6300,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardLayoutLikeFailed => 'Unable to update the like.';
+
+  @override
+  String get dashboardLayoutUseAsTemplate => 'Use as page template';
+
+  @override
+  String get dashboardLayoutUsingAsTemplate =>
+      'Used as the page layout template';
 }

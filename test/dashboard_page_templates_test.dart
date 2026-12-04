@@ -6,6 +6,7 @@ import 'package:parabeacon/data/map_source.dart'
     show defaultMapSourceIdForLocale;
 import 'package:parabeacon/controls/dash_page.dart';
 import 'package:parabeacon/controls/placed_control.dart';
+import 'package:parabeacon/data/layout_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:parabeacon/l10n/app_localizations_en.dart';
 
@@ -209,7 +210,7 @@ void main() {
   testWidgets('edit menu offers and applies each imported page template', (
     tester,
   ) async {
-    DashboardPageTemplate? selectedTemplate;
+    PageLayoutTemplate? selectedTemplate;
     final l10n = AppLocalizationsEn();
 
     await tester.pumpWidget(
@@ -228,17 +229,19 @@ void main() {
             onToggleEditMode: () {},
             onAddControl: () {},
             onApplyPageTemplate: (template) => selectedTemplate = template,
+            pageTemplates: DashboardPageTemplates.builtIn(l10n),
             onAddPage: () {},
             onDeletePage: () {},
             onClearAll: () {},
             onLockInterface: () {},
             onOpenPreferences: () {},
+            onOpenLayoutManager: () {},
           ),
         ),
       ),
     );
 
-    await tester.tap(find.byType(DropdownButton<DashboardPageTemplate>));
+    await tester.tap(find.byType(DropdownButton<PageLayoutTemplate>));
     await tester.pumpAndSettle();
     expect(find.text('Default'), findsOneWidget);
     expect(find.text('Land'), findsOneWidget);
@@ -247,7 +250,68 @@ void main() {
     await tester.tap(find.text('Competition spectator'));
     await tester.pumpAndSettle();
 
-    expect(selectedTemplate, DashboardPageTemplate.competitionSpectator);
+    expect(selectedTemplate?.title, 'Competition spectator');
+    expect(selectedTemplate?.sourceControls, isNotEmpty);
+  });
+
+  testWidgets('edit menu lists the pages of the selected server layout', (
+    tester,
+  ) async {
+    PageLayoutTemplate? selectedTemplate;
+    final l10n = AppLocalizationsEn();
+    final layout = SavedLayout(
+      pages: [
+        DashPage(id: 'page_0', title: 'Climb'),
+        DashPage(id: 'page_1'),
+      ],
+      gridSize: 32,
+      currentPage: 0,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: DashboardMenuContent(
+            isEditMode: true,
+            canLockInterface: false,
+            pageIndex: 0,
+            pageCount: 1,
+            gridSize: 32,
+            controlCount: 0,
+            onGridSizeChanged: (_) {},
+            onToggleEditMode: () {},
+            onAddControl: () {},
+            onApplyPageTemplate: (template) => selectedTemplate = template,
+            pageTemplates: DashboardPageTemplates.fromLayout(
+              layout: layout,
+              layoutName: 'Shared',
+              l10n: l10n,
+            ),
+            pageTemplateSourceName: 'Shared',
+            onAddPage: () {},
+            onDeletePage: () {},
+            onClearAll: () {},
+            onLockInterface: () {},
+            onOpenPreferences: () {},
+            onOpenLayoutManager: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Pages from Shared'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<PageLayoutTemplate>));
+    await tester.pumpAndSettle();
+    expect(find.text('Climb'), findsOneWidget);
+    expect(find.text('Page 2'), findsOneWidget);
+    // The built-in templates are not offered while a server layout is selected.
+    expect(find.text('Competition spectator'), findsNothing);
+
+    await tester.tap(find.text('Page 2'));
+    await tester.pumpAndSettle();
+    expect(selectedTemplate?.title, 'Page 2');
   });
 }
 

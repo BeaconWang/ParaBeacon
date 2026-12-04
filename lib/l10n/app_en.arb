@@ -664,6 +664,18 @@
     }
   },
   "pageTemplateReplace": "Replace layout",
+  "pageTemplateFromLayout": "Pages from {name}",
+  "@pageTemplateFromLayout": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pageTemplateControlCount": "{count} controls",
+  "@pageTemplateControlCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
 
   "editMode": "Edit Mode",
   "interfaceLock": "Lock interface",
@@ -2501,5 +2513,7 @@
   "dashboardLayoutNoMatches": "No layouts match your search.",
   "dashboardLayoutLike": "Like",
   "dashboardLayoutUnlike": "Unlike",
-  "dashboardLayoutLikeFailed": "Unable to update the like."
+  "dashboardLayoutLikeFailed": "Unable to update the like.",
+  "dashboardLayoutUseAsTemplate": "Use as page template",
+  "dashboardLayoutUsingAsTemplate": "Used as the page layout template"
 }

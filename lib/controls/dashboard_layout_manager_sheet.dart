@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../data/dashboard_layout_library.dart';
 import '../data/dashboard_layout_remote_service.dart';
+import '../data/dashboard_layout_template_source.dart';
 import '../data/layout_config_io.dart';
 import '../data/layout_store.dart';
 import '../data/parabeacon_account_service.dart';
@@ -29,6 +30,7 @@ Future<void> showDashboardLayoutManagerSheet(
   required Future<void> Function(int pageIndex, String? title)
   onRenameCurrentPage,
   DashboardLayoutRemoteService? remoteService,
+  DashboardLayoutTemplateSource? templateSource,
 }) async {
   await DashboardLayoutLibrary.instance.ensureLoaded();
   if (!context.mounted) return;
@@ -44,6 +46,7 @@ Future<void> showDashboardLayoutManagerSheet(
         onApplyPage: onApplyPage,
         onRenameCurrentPage: onRenameCurrentPage,
         remoteService: remoteService,
+        templateSource: templateSource,
       ),
     ),
   );
@@ -56,14 +59,15 @@ class _DashboardLayoutManagerSheet extends StatefulWidget {
     required this.onApplyPage,
     required this.onRenameCurrentPage,
     this.remoteService,
+    this.templateSource,
   });
 
   final SavedLayout Function() currentLayout;
   final Future<void> Function(SavedLayout layout) onApplyLayout;
   final Future<void> Function(SavedLayout layout, int pageIndex) onApplyPage;
-  final Future<void> Function(int pageIndex, String? title)
-  onRenameCurrentPage;
+  final Future<void> Function(int pageIndex, String? title) onRenameCurrentPage;
   final DashboardLayoutRemoteService? remoteService;
+  final DashboardLayoutTemplateSource? templateSource;
 
   @override
   State<_DashboardLayoutManagerSheet> createState() =>
@@ -79,6 +83,7 @@ class _DashboardLayoutManagerSheetState
   final DashboardLayoutLibrary _library = DashboardLayoutLibrary.instance;
   late final DashboardLayoutRemoteService _remote;
   final ParaBeaconAccountService _account = ParaBeaconAccountService.instance;
+  late final DashboardLayoutTemplateSource _templateSource;
 
   List<RemoteDashboardLayout>? _remoteLayouts;
   bool _loadingRemote = false;
@@ -94,7 +99,11 @@ class _DashboardLayoutManagerSheetState
   void initState() {
     super.initState();
     _remote = widget.remoteService ?? DashboardLayoutRemoteService.instance;
+    _templateSource =
+        widget.templateSource ?? DashboardLayoutTemplateSource.instance;
     _library.addListener(_onLibraryChanged);
+    _templateSource.addListener(_onTemplateSourceChanged);
+    unawaited(_templateSource.ensureLoaded());
     unawaited(_refreshRemote());
   }
 
@@ -103,7 +112,12 @@ class _DashboardLayoutManagerSheetState
     _searchDebounce?.cancel();
     _searchController.dispose();
     _library.removeListener(_onLibraryChanged);
+    _templateSource.removeListener(_onTemplateSourceChanged);
     super.dispose();
+  }
+
+  void _onTemplateSourceChanged() {
+    if (mounted) setState(() {});
   }
 
   /// Debounces the server-side search so typing does not spam the API.
@@ -142,6 +156,7 @@ class _DashboardLayoutManagerSheetState
       final layouts = await _remote.list(allUsers: true, query: query);
       if (!mounted || requestId != _remoteRequestId) return;
       setState(() => _remoteLayouts = layouts);
+      unawaited(_syncTemplateSelection(layouts, query));
     } on DashboardLayoutRemoteException catch (error) {
       if (!mounted || requestId != _remoteRequestId) return;
       setState(() {
@@ -159,6 +174,36 @@ class _DashboardLayoutManagerSheetState
         setState(() => _loadingRemote = false);
       }
     }
+  }
+
+  // ---------------------------------------------------------------------
+  // Page layout template source
+  // ---------------------------------------------------------------------
+  /// Keeps the template source valid: a first-time (or deleted) selection
+  /// falls back to the most liked server layout. Filtered listings do not
+  /// invalidate the selection because they are only a subset.
+  Future<void> _syncTemplateSelection(
+    List<RemoteDashboardLayout> layouts,
+    String query,
+  ) async {
+    await _templateSource.ensureLoaded();
+    if (!mounted) return;
+    final current = _templateSource.selection;
+    if (current != null && _templateSource.isOfferedBy(current, layouts)) {
+      return;
+    }
+    if (query.isNotEmpty) return;
+    if (layouts.isEmpty) {
+      if (current != null) await _templateSource.select(null);
+      return;
+    }
+    await _templateSource.selectMostLiked(layouts);
+  }
+
+  Future<void> _selectTemplateSource(RemoteDashboardLayout layout) async {
+    await _templateSource.select(
+      TemplateLayoutRef(id: layout.id, owner: layout.owner, name: layout.name),
+    );
   }
 
   // ---------------------------------------------------------------------
@@ -183,9 +228,7 @@ class _DashboardLayoutManagerSheetState
   }
 
   /// Returns the new page title (`''` clears it), or null when cancelled.
-  Future<String?> _promptPageTitle({
-    required String initialTitle,
-  }) {
+  Future<String?> _promptPageTitle({required String initialTitle}) {
     return showDialog<String>(
       context: context,
       builder: (dialogContext) {
@@ -208,10 +251,8 @@ class _DashboardLayoutManagerSheetState
   }) {
     return showDialog<_UploadRequest>(
       context: context,
-      builder: (dialogContext) => _UploadPagesDialog(
-        initialName: initialName,
-        pageTitles: pageTitles,
-      ),
+      builder: (dialogContext) =>
+          _UploadPagesDialog(initialName: initialName, pageTitles: pageTitles),
     );
   }
 
@@ -631,7 +672,9 @@ class _DashboardLayoutManagerSheetState
     int pageIndex,
   ) async {
     final l10n = AppLocalizations.of(context);
-    if (!remote.isMine || pageIndex < 0 || pageIndex >= remote.pageTitles.length) {
+    if (!remote.isMine ||
+        pageIndex < 0 ||
+        pageIndex >= remote.pageTitles.length) {
       return;
     }
     final title = await _promptPageTitle(
@@ -997,6 +1040,8 @@ class _DashboardLayoutManagerSheetState
     int? likeCount,
     bool likedByMe = false,
     VoidCallback? onToggleLike,
+    bool selectedAsTemplate = false,
+    VoidCallback? onSelectAsTemplate,
   }) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
@@ -1029,6 +1074,32 @@ class _DashboardLayoutManagerSheetState
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (onSelectAsTemplate != null) ...[
+              const SizedBox(width: 4),
+              // Marks the layout whose pages feed the "Page layout template"
+              // chooser in edit mode.
+              IconButton(
+                onPressed: _busy ? null : onSelectAsTemplate,
+                tooltip: selectedAsTemplate
+                    ? l10n.dashboardLayoutUsingAsTemplate
+                    : l10n.dashboardLayoutUseAsTemplate,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
+                ),
+                icon: Icon(
+                  selectedAsTemplate
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
+                  size: 20,
+                  color: selectedAsTemplate
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             if (likeCount != null) ...[
               const SizedBox(width: 8),
               // Signed-out readers see the count but cannot like.
@@ -1060,9 +1131,7 @@ class _DashboardLayoutManagerSheetState
                         : theme.colorScheme.surfaceContainerHighest,
                   ),
                   child: Text(
-                    isMine
-                        ? '@$owner · ${l10n.dashboardLayoutYou}'
-                        : '@$owner',
+                    isMine ? '@$owner · ${l10n.dashboardLayoutYou}' : '@$owner',
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
@@ -1201,9 +1270,7 @@ class _DashboardLayoutManagerSheetState
                     unawaited(_refreshRemote());
                   },
                 ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
     );
@@ -1252,6 +1319,7 @@ class _DashboardLayoutManagerSheetState
         ),
       ];
     }
+    final templateSelection = _templateSource.selection;
     return [
       search,
       for (final layout in layouts)
@@ -1261,6 +1329,10 @@ class _DashboardLayoutManagerSheetState
           pageTitles: layout.pageTitles,
           owner: layout.owner,
           isMine: layout.isMine,
+          selectedAsTemplate:
+              templateSelection != null &&
+              templateSelection.matches(id: layout.id, owner: layout.owner),
+          onSelectAsTemplate: () => unawaited(_selectTemplateSource(layout)),
           footer: layout.updatedAt == null
               ? ''
               : l10n.dashboardLayoutUpdatedAt(

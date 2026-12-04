@@ -1905,6 +1905,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageTemplateReplace => '替换页面布局';
 
   @override
+  String pageTemplateFromLayout(String name) {
+    return '来自“$name”的页面';
+  }
+
+  @override
+  String pageTemplateControlCount(int count) {
+    return '$count 个控件';
+  }
+
+  @override
   String get editMode => '编辑模式';
 
   @override
@@ -6029,4 +6039,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dashboardLayoutLikeFailed => '无法更新点赞。';
+
+  @override
+  String get dashboardLayoutUseAsTemplate => '用作页面模板';
+
+  @override
+  String get dashboardLayoutUsingAsTemplate => '已用作页面模板';
 }

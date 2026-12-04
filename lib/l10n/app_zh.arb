@@ -648,6 +648,18 @@
     }
   },
   "pageTemplateReplace": "替换页面布局",
+  "pageTemplateFromLayout": "来自“{name}”的页面",
+  "@pageTemplateFromLayout": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pageTemplateControlCount": "{count} 个控件",
+  "@pageTemplateControlCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
 
   "editMode": "编辑模式",
   "interfaceLock": "锁定界面",
@@ -2216,5 +2228,7 @@
   "dashboardLayoutNoMatches": "没有匹配的布局。",
   "dashboardLayoutLike": "点赞",
   "dashboardLayoutUnlike": "取消点赞",
-  "dashboardLayoutLikeFailed": "无法更新点赞。"
+  "dashboardLayoutLikeFailed": "无法更新点赞。",
+  "dashboardLayoutUseAsTemplate": "用作页面模板",
+  "dashboardLayoutUsingAsTemplate": "已用作页面模板"
 }

@@ -3788,6 +3788,18 @@ abstract class AppLocalizations {
   /// **'Replace layout'**
   String get pageTemplateReplace;
 
+  /// No description provided for @pageTemplateFromLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages from {name}'**
+  String pageTemplateFromLayout(String name);
+
+  /// No description provided for @pageTemplateControlCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} controls'**
+  String pageTemplateControlCount(int count);
+
   /// No description provided for @editMode.
   ///
   /// In en, this message translates to:
@@ -11479,6 +11491,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to update the like.'**
   String get dashboardLayoutLikeFailed;
+
+  /// No description provided for @dashboardLayoutUseAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use as page template'**
+  String get dashboardLayoutUseAsTemplate;
+
+  /// No description provided for @dashboardLayoutUsingAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Used as the page layout template'**
+  String get dashboardLayoutUsingAsTemplate;
 }
 
 class _AppLocalizationsDelegate

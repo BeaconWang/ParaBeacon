@@ -11,6 +11,7 @@ import 'package:parabeacon/controls/dashboard_layout_manager_sheet.dart';
 import 'package:parabeacon/controls/placed_control.dart';
 import 'package:parabeacon/data/dashboard_layout_library.dart';
 import 'package:parabeacon/data/dashboard_layout_remote_service.dart';
+import 'package:parabeacon/data/dashboard_layout_template_source.dart';
 import 'package:parabeacon/data/layout_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +70,7 @@ Widget _host({
   Future<void> Function(int pageIndex, String? title)? onRenameCurrentPage,
   SavedLayout Function()? currentLayout,
   DashboardLayoutRemoteService? remoteService,
+  DashboardLayoutTemplateSource? templateSource,
 }) {
   return MaterialApp(
     supportedLocales: AppLocalizations.supportedLocales,
@@ -83,6 +85,7 @@ Widget _host({
             onApplyPage: onApplyPage ?? (_, _) async {},
             onRenameCurrentPage: onRenameCurrentPage ?? (_, _) async {},
             remoteService: remoteService,
+            templateSource: templateSource,
           ),
           child: const Text('open'),
         ),
@@ -161,7 +164,10 @@ void main() {
     await _advance(tester);
 
     expect(DashboardLayoutLibrary.instance.layouts, hasLength(1));
-    expect(DashboardLayoutLibrary.instance.layouts.single.name, 'Widget layout');
+    expect(
+      DashboardLayoutLibrary.instance.layouts.single.name,
+      'Widget layout',
+    );
     expect(find.text('Widget layout'), findsOneWidget);
 
     // Expand the stored layout, then apply it.
@@ -181,9 +187,7 @@ void main() {
     AppNotice.clear();
   });
 
-  testWidgets('applies a single page to the page being viewed', (
-    tester,
-  ) async {
+  testWidgets('applies a single page to the page being viewed', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await DashboardLayoutLibrary.instance.add(
@@ -326,12 +330,8 @@ void main() {
           201,
         );
       }),
-      endpoint: Uri.parse(
-        'https://example.com/api/v1/dashboard-layouts',
-      ),
-      authorizationHeadersOverride: () async => {
-        'Authorization': 'Bearer t',
-      },
+      endpoint: Uri.parse('https://example.com/api/v1/dashboard-layouts'),
+      authorizationHeadersOverride: () async => {'Authorization': 'Bearer t'},
     );
 
     await tester.pumpWidget(
@@ -362,6 +362,66 @@ void main() {
     final pages = bundle['pages'] as List;
     expect(pages, hasLength(1));
     expect((pages.single as Map<String, dynamic>)['title'], 'Flight');
+    AppNotice.clear();
+  });
+
+  testWidgets('selects the most liked server layout as the template source', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final remote = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'layouts': [
+              {
+                ..._summary('layout_1', name: 'Few likes'),
+                'owner': 'cloud_nine',
+                'like_count': 2,
+              },
+              {
+                ..._summary('layout_2', name: 'Most liked'),
+                'owner': 'sky_rider',
+                'like_count': 9,
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+      endpoint: Uri.parse('https://example.com/api/v1/dashboard-layouts'),
+      authorizationHeadersOverride: () async => {'Authorization': 'Bearer t'},
+    );
+    final templateSource = DashboardLayoutTemplateSource.createForTest();
+
+    await tester.pumpWidget(
+      _host(
+        onApplyLayout: (_) async {},
+        remoteService: remote,
+        templateSource: templateSource,
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await _advance(tester);
+    await tester.dragUntilVisible(
+      find.text('Most liked'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await _advance(tester);
+
+    // The most liked layout is preselected.
+    expect(templateSource.selection?.id, 'layout_2');
+    expect(templateSource.selection?.owner, 'sky_rider');
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+
+    // Picking another layout makes it the template source.
+    await tester.tap(find.byIcon(Icons.radio_button_unchecked).first);
+    await _advance(tester);
+    expect(templateSource.selection?.id, 'layout_1');
+    expect(templateSource.selection?.owner, 'cloud_nine');
     AppNotice.clear();
   });
 }

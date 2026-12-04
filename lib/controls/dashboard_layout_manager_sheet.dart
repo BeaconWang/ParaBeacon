@@ -18,12 +18,14 @@ import 'sheet_notice_host.dart';
 /// server, and portable layout files (import/export).
 ///
 /// [currentLayout] returns the live dashboard (used to save/upload/export it),
-/// [onApplyLayout] installs a chosen layout as the live dashboard, and
-/// [onRenameCurrentPage] renames a page of the live dashboard.
+/// [onApplyLayout] installs a whole layout as the live dashboard,
+/// [onApplyPage] replaces only the page being viewed with one page of a layout,
+/// and [onRenameCurrentPage] renames a page of the live dashboard.
 Future<void> showDashboardLayoutManagerSheet(
   BuildContext context, {
   required SavedLayout Function() currentLayout,
   required Future<void> Function(SavedLayout layout) onApplyLayout,
+  required Future<void> Function(SavedLayout layout, int pageIndex) onApplyPage,
   required Future<void> Function(int pageIndex, String? title)
   onRenameCurrentPage,
   DashboardLayoutRemoteService? remoteService,
@@ -39,6 +41,7 @@ Future<void> showDashboardLayoutManagerSheet(
       child: _DashboardLayoutManagerSheet(
         currentLayout: currentLayout,
         onApplyLayout: onApplyLayout,
+        onApplyPage: onApplyPage,
         onRenameCurrentPage: onRenameCurrentPage,
         remoteService: remoteService,
       ),
@@ -50,12 +53,14 @@ class _DashboardLayoutManagerSheet extends StatefulWidget {
   const _DashboardLayoutManagerSheet({
     required this.currentLayout,
     required this.onApplyLayout,
+    required this.onApplyPage,
     required this.onRenameCurrentPage,
     this.remoteService,
   });
 
   final SavedLayout Function() currentLayout;
   final Future<void> Function(SavedLayout layout) onApplyLayout;
+  final Future<void> Function(SavedLayout layout, int pageIndex) onApplyPage;
   final Future<void> Function(int pageIndex, String? title)
   onRenameCurrentPage;
   final DashboardLayoutRemoteService? remoteService;
@@ -191,6 +196,23 @@ class _DashboardLayoutManagerSheetState
     );
   }
 
+  /// Asks whether to apply the whole layout or a single page to the current one.
+  Future<_ApplyChoice?> _promptApply({
+    required String layoutName,
+    required List<String?> pageTitles,
+  }) {
+    final current = widget.currentLayout();
+    return showDialog<_ApplyChoice>(
+      context: context,
+      builder: (dialogContext) => _ApplyLayoutDialog(
+        layoutName: layoutName,
+        pageTitles: pageTitles,
+        currentPageIndex: current.currentPage,
+        currentPageCount: current.pages.length,
+      ),
+    );
+  }
+
   Future<bool?> _confirm({
     required String message,
     required String confirmLabel,
@@ -252,12 +274,21 @@ class _DashboardLayoutManagerSheetState
 
   Future<void> _applyLocal(SavedDashboardLayout entry) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await _confirm(
-      message: l10n.dashboardLayoutApplyConfirm(entry.name),
-      confirmLabel: l10n.dashboardLayoutApply,
+    final layout = DashboardLayoutLibrary.copyLayout(entry.layout);
+    final choice = await _promptApply(
+      layoutName: entry.name,
+      pageTitles: layout.pages
+          .map((page) => page.title)
+          .toList(growable: false),
     );
-    if (confirmed != true || !mounted) return;
-    await widget.onApplyLayout(DashboardLayoutLibrary.copyLayout(entry.layout));
+    if (choice == null || !mounted) return;
+
+    final pageIndex = choice.pageIndex;
+    if (pageIndex == null) {
+      await widget.onApplyLayout(layout);
+    } else {
+      await widget.onApplyPage(layout, pageIndex);
+    }
     if (!mounted) return;
     Navigator.of(context).maybePop();
     AppNotice.show(l10n.dashboardLayoutApplied);
@@ -323,7 +354,7 @@ class _DashboardLayoutManagerSheetState
   Future<void> _updateSnapshot(SavedDashboardLayout entry) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
-      message: l10n.dashboardLayoutApplyConfirm(entry.name),
+      message: l10n.dashboardLayoutSnapshotConfirm(entry.name),
       confirmLabel: l10n.dashboardLayoutSaveSnapshot,
     );
     if (confirmed != true || !mounted) return;
@@ -533,16 +564,26 @@ class _DashboardLayoutManagerSheetState
   // ---------------------------------------------------------------------
   Future<void> _applyRemote(RemoteDashboardLayout layout) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await _confirm(
-      message: l10n.dashboardLayoutApplyConfirm(layout.name),
-      confirmLabel: l10n.dashboardLayoutApply,
+    final choice = await _promptApply(
+      layoutName: layout.name,
+      pageTitles: layout.pageTitles,
     );
-    if (confirmed != true || !mounted) return;
+    if (choice == null || !mounted) return;
 
+    final pageIndex = choice.pageIndex;
     setState(() => _busy = true);
     try {
       final downloaded = await _remote.download(layout.id);
-      await widget.onApplyLayout(downloaded);
+      if (pageIndex == null) {
+        await widget.onApplyLayout(downloaded);
+      } else {
+        if (pageIndex >= downloaded.pages.length) {
+          throw const DashboardLayoutRemoteException(
+            DashboardLayoutRemoteFailure.server,
+          );
+        }
+        await widget.onApplyPage(downloaded, pageIndex);
+      }
       if (!mounted) return;
       Navigator.of(context).maybePop();
       AppNotice.show(l10n.dashboardLayoutApplied);
@@ -1138,6 +1179,155 @@ class _DashboardLayoutManagerSheetState
       alwaysUse24HourFormat: true,
     );
     return '${localizations.formatShortDate(date)} $time';
+  }
+}
+
+/// Choice made in [_ApplyLayoutDialog]: a whole layout or one of its pages.
+class _ApplyChoice {
+  const _ApplyChoice.entire() : pageIndex = null;
+
+  const _ApplyChoice.page(this.pageIndex);
+
+  /// Index of the page to apply, or null to apply the whole layout.
+  final int? pageIndex;
+}
+
+/// Asks whether the whole layout or a single page replaces the dashboard.
+class _ApplyLayoutDialog extends StatefulWidget {
+  const _ApplyLayoutDialog({
+    required this.layoutName,
+    required this.pageTitles,
+    required this.currentPageIndex,
+    required this.currentPageCount,
+  });
+
+  final String layoutName;
+  final List<String?> pageTitles;
+  final int currentPageIndex;
+  final int currentPageCount;
+
+  @override
+  State<_ApplyLayoutDialog> createState() => _ApplyLayoutDialogState();
+}
+
+class _ApplyLayoutDialogState extends State<_ApplyLayoutDialog> {
+  bool _entire = true;
+  late int _pageIndex = widget.currentPageIndex < widget.pageTitles.length
+      ? widget.currentPageIndex
+      : 0;
+
+  String _pageName(AppLocalizations l10n, int index) {
+    final title = widget.pageTitles[index]?.trim();
+    return title == null || title.isEmpty
+        ? l10n.dashboardLayoutUntitledPage(index + 1)
+        : title;
+  }
+
+  void _submit() {
+    Navigator.of(context).pop(
+      _entire ? const _ApplyChoice.entire() : _ApplyChoice.page(_pageIndex),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(l10n.dashboardLayoutApplyTitle),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.layoutName, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              _modeTile(
+                theme: theme,
+                selected: _entire,
+                icon: Icons.dashboard_outlined,
+                title: l10n.dashboardLayoutApplyEntire,
+                subtitle: l10n.dashboardLayoutApplyEntireSubtitle,
+                onTap: () => setState(() => _entire = true),
+              ),
+              _modeTile(
+                theme: theme,
+                selected: !_entire,
+                icon: Icons.crop_square,
+                title: l10n.dashboardLayoutApplyPage,
+                subtitle: l10n.dashboardLayoutApplyPageSubtitle,
+                onTap: () => setState(() => _entire = false),
+              ),
+              if (!_entire) ...[
+                const Divider(),
+                Text(
+                  l10n.dashboardLayoutApplyChoosePage,
+                  style: theme.textTheme.labelLarge,
+                ),
+                for (var index = 0; index < widget.pageTitles.length; index++)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      index == _pageIndex
+                          ? Icons.check_circle
+                          : Icons.circle_outlined,
+                      color: index == _pageIndex
+                          ? theme.colorScheme.primary
+                          : null,
+                    ),
+                    title: Text(
+                      _pageName(l10n, index),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => setState(() => _pageIndex = index),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(l10n.dashboardLayoutApply),
+        ),
+      ],
+    );
+  }
+
+  Widget _modeTile({
+    required ThemeData theme,
+    required bool selected,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        color: selected ? theme.colorScheme.primary : null,
+      ),
+      title: Row(
+        children: [
+          Icon(icon, size: 18, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(title)),
+        ],
+      ),
+      subtitle: Text(subtitle),
+      onTap: onTap,
+    );
   }
 }
 

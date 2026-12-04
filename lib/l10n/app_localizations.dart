@@ -11216,11 +11216,11 @@ abstract class AppLocalizations {
   /// **'Delete “{name}” from this device?'**
   String dashboardLayoutDeleteLocalConfirm(String name);
 
-  /// No description provided for @dashboardLayoutApplyConfirm.
+  /// No description provided for @dashboardLayoutSnapshotConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Replace the current dashboard with “{name}”?'**
-  String dashboardLayoutApplyConfirm(String name);
+  /// **'Update “{name}” with the current dashboard?'**
+  String dashboardLayoutSnapshotConfirm(String name);
 
   /// No description provided for @dashboardLayoutApply.
   ///
@@ -11407,6 +11407,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Renaming a page also updates “{name}” on the ParaBeacon Server.'**
   String dashboardLayoutRemotePageConfirm(String name);
+
+  /// No description provided for @dashboardLayoutApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply layout'**
+  String get dashboardLayoutApplyTitle;
+
+  /// No description provided for @dashboardLayoutApplyEntire.
+  ///
+  /// In en, this message translates to:
+  /// **'Entire dashboard'**
+  String get dashboardLayoutApplyEntire;
+
+  /// No description provided for @dashboardLayoutApplyEntireSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace every page of the dashboard.'**
+  String get dashboardLayoutApplyEntireSubtitle;
+
+  /// No description provided for @dashboardLayoutApplyPage.
+  ///
+  /// In en, this message translates to:
+  /// **'This page only'**
+  String get dashboardLayoutApplyPage;
+
+  /// No description provided for @dashboardLayoutApplyPageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the page you are viewing.'**
+  String get dashboardLayoutApplyPageSubtitle;
+
+  /// No description provided for @dashboardLayoutApplyChoosePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page to apply'**
+  String get dashboardLayoutApplyChoosePage;
 }
 
 class _AppLocalizationsDelegate

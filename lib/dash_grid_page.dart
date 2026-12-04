@@ -295,6 +295,7 @@ class _DashGridPageState extends State<DashGridPage> {
           currentPage: _currentPage,
         );
       },
+      onApplyPage: _applyPageToCurrent,
       onRenameCurrentPage: _renamePage,
     );
   }
@@ -304,6 +305,50 @@ class _DashGridPageState extends State<DashGridPage> {
     if (!mounted || pageIndex < 0 || pageIndex >= _pages.length) return;
     setState(() => _pages[pageIndex].title = title);
     // Titles are part of the layout, so persist them like any other edit.
+    await LayoutStore.instance.flush(
+      pages: _pages,
+      gridSize: _gridSize,
+      currentPage: _currentPage,
+    );
+  }
+
+  /// Replaces the page being viewed with [pageIndex] from [layout], keeping the
+  /// other pages (and the page's own id) untouched.
+  Future<void> _applyPageToCurrent(SavedLayout layout, int pageIndex) async {
+    if (!mounted ||
+        pageIndex < 0 ||
+        pageIndex >= layout.pages.length ||
+        _pages.isEmpty) {
+      return;
+    }
+    final source = layout.pages[pageIndex];
+    // Controls get fresh instance ids: the applied page usually comes from
+    // another dashboard, so its ids may already exist on the remaining pages.
+    final controls = <PlacedControl>[
+      for (final control in source.controls)
+        PlacedControl(
+          instanceId: 'ctrl_${_controlSeq++}',
+          type: control.type,
+          col: control.col,
+          row: control.row,
+          cols: control.cols,
+          rows: control.rows,
+          settings: Map<String, dynamic>.from(control.settings),
+        ),
+    ];
+    setState(() {
+      final target = _pages[_currentPage];
+      target
+        ..title = source.title
+        ..icon = source.icon
+        ..controls.clear();
+      target.controls.addAll(controls);
+      _selectedControlId = null;
+      _activeControlId = null;
+      _controlKeys.clear();
+      _verticalGraphPointers.clear();
+      _verticalGraphGestureControlId = null;
+    });
     await LayoutStore.instance.flush(
       pages: _pages,
       gridSize: _gridSize,

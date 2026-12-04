@@ -6139,8 +6139,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String dashboardLayoutApplyConfirm(String name) {
-    return 'Replace the current dashboard with “$name”?';
+  String dashboardLayoutSnapshotConfirm(String name) {
+    return 'Update “$name” with the current dashboard?';
   }
 
   @override
@@ -6252,4 +6252,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String dashboardLayoutRemotePageConfirm(String name) {
     return 'Renaming a page also updates “$name” on the ParaBeacon Server.';
   }
+
+  @override
+  String get dashboardLayoutApplyTitle => 'Apply layout';
+
+  @override
+  String get dashboardLayoutApplyEntire => 'Entire dashboard';
+
+  @override
+  String get dashboardLayoutApplyEntireSubtitle =>
+      'Replace every page of the dashboard.';
+
+  @override
+  String get dashboardLayoutApplyPage => 'This page only';
+
+  @override
+  String get dashboardLayoutApplyPageSubtitle =>
+      'Replace the page you are viewing.';
+
+  @override
+  String get dashboardLayoutApplyChoosePage => 'Page to apply';
 }

@@ -5883,8 +5883,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String dashboardLayoutApplyConfirm(String name) {
-    return '用“$name”替换当前仪表盘？';
+  String dashboardLayoutSnapshotConfirm(String name) {
+    return '用当前仪表盘更新“$name”？';
   }
 
   @override
@@ -5993,4 +5993,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String dashboardLayoutRemotePageConfirm(String name) {
     return '重命名页面会同时更新 ParaBeacon 服务器上的“$name”。';
   }
+
+  @override
+  String get dashboardLayoutApplyTitle => '应用布局';
+
+  @override
+  String get dashboardLayoutApplyEntire => '整个仪表盘';
+
+  @override
+  String get dashboardLayoutApplyEntireSubtitle => '替换仪表盘的所有页面。';
+
+  @override
+  String get dashboardLayoutApplyPage => '仅当前页';
+
+  @override
+  String get dashboardLayoutApplyPageSubtitle => '只替换当前显示的页面。';
+
+  @override
+  String get dashboardLayoutApplyChoosePage => '要应用的页面';
 }

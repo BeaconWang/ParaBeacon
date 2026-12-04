@@ -59,6 +59,7 @@ Future<void> _advance(WidgetTester tester) async {
 
 Widget _host({
   required Future<void> Function(SavedLayout) onApplyLayout,
+  Future<void> Function(SavedLayout layout, int pageIndex)? onApplyPage,
   Future<void> Function(int pageIndex, String? title)? onRenameCurrentPage,
   SavedLayout Function()? currentLayout,
   DashboardLayoutRemoteService? remoteService,
@@ -73,6 +74,7 @@ Widget _host({
             context,
             currentLayout: currentLayout ?? _sampleLayout,
             onApplyLayout: onApplyLayout,
+            onApplyPage: onApplyPage ?? (_, _) async {},
             onRenameCurrentPage: onRenameCurrentPage ?? (_, _) async {},
             remoteService: remoteService,
           ),
@@ -169,6 +171,55 @@ void main() {
 
     expect(applied, isNotNull);
     expect(applied!.pages.single.title, 'Flight');
+    expect(find.text('Dashboard layouts'), findsNothing);
+    AppNotice.clear();
+  });
+
+  testWidgets('applies a single page to the page being viewed', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await DashboardLayoutLibrary.instance.add(
+      name: 'Two pages',
+      layout: _twoPageLayout(),
+    );
+
+    SavedLayout? wholeLayout;
+    (SavedLayout, int)? appliedPage;
+    await tester.pumpWidget(
+      _host(
+        onApplyLayout: (layout) async => wholeLayout = layout,
+        onApplyPage: (layout, pageIndex) async =>
+            appliedPage = (layout, pageIndex),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await _advance(tester);
+
+    await tester.ensureVisible(find.text('Two pages'));
+    await tester.tap(find.text('Two pages'));
+    await _advance(tester);
+    await tester.tap(find.text('Apply to dashboard'));
+    await _advance(tester);
+
+    expect(find.text('Apply layout'), findsOneWidget);
+    await tester.tap(find.text('This page only'));
+    await _advance(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Second'),
+      ),
+    );
+    await _advance(tester);
+    await tester.tap(_dialogButton('Apply to dashboard'));
+    await _advance(tester);
+
+    expect(wholeLayout, isNull);
+    expect(appliedPage, isNotNull);
+    expect(appliedPage!.$2, 1);
+    expect(appliedPage!.$1.pages, hasLength(2));
     expect(find.text('Dashboard layouts'), findsNothing);
     AppNotice.clear();
   });

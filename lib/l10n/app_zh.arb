@@ -2148,8 +2148,8 @@
       "name": { "type": "String" }
     }
   },
-  "dashboardLayoutApplyConfirm": "用“{name}”替换当前仪表盘？",
-  "@dashboardLayoutApplyConfirm": {
+  "dashboardLayoutSnapshotConfirm": "用当前仪表盘更新“{name}”？",
+  "@dashboardLayoutSnapshotConfirm": {
     "placeholders": {
       "name": { "type": "String" }
     }
@@ -2204,5 +2204,11 @@
     "placeholders": {
       "name": { "type": "String" }
     }
-  }
+  },
+  "dashboardLayoutApplyTitle": "应用布局",
+  "dashboardLayoutApplyEntire": "整个仪表盘",
+  "dashboardLayoutApplyEntireSubtitle": "替换仪表盘的所有页面。",
+  "dashboardLayoutApplyPage": "仅当前页",
+  "dashboardLayoutApplyPageSubtitle": "只替换当前显示的页面。",
+  "dashboardLayoutApplyChoosePage": "要应用的页面"
 }

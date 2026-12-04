@@ -21,13 +21,8 @@ import 'profile_image_crop_page.dart';
 import 'profile_image_preview.dart';
 
 Future<void> showParaBeaconAccountSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    shape: const RoundedRectangleBorder(),
-    constraints: const BoxConstraints.expand(),
-    builder: (_) => const _ParaBeaconAccountSheet(),
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(builder: (_) => const _ParaBeaconAccountSheet()),
   );
 }
 
@@ -214,78 +209,89 @@ class _ParaBeaconAccountSheetState extends State<_ParaBeaconAccountSheet> {
       animation: ParaBeaconAccountService.instance,
       builder: (context, _) {
         final service = ParaBeaconAccountService.instance;
-        return Material(
-          color: theme.colorScheme.surface,
-          child: SafeArea(
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 64,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: l10n.close,
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                      Expanded(
-                        child: Text(
-                          l10n.paraBeaconAccount,
-                          style: theme.textTheme.titleLarge,
+        return AnimatedPadding(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Material(
+            color: theme.colorScheme.surface,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 64,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: l10n.close,
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
-                    children: [
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Icon(
-                                Icons.account_circle_outlined,
-                                size: 72,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                l10n.paraBeaconAccount,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineSmall,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                l10n.paraBeaconAccountSubtitle,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 28),
-                              if (service.isLoading && !service.isLoaded)
-                                const Center(child: CircularProgressIndicator())
-                              else if (service.isSignedIn)
-                                _buildProfile(context, service, l10n)
-                              else
-                                _buildForm(context, service, l10n),
-                              if (kDebugMode) ...[
-                                const SizedBox(height: 24),
-                                _AccountDebugLogPanel(lines: service.debugLog),
-                              ],
-                            ],
+                        Expanded(
+                          child: Text(
+                            l10n.paraBeaconAccount,
+                            style: theme.textTheme.titleLarge,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                      children: [
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Icon(
+                                  Icons.account_circle_outlined,
+                                  size: 72,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  l10n.paraBeaconAccount,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.headlineSmall,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  l10n.paraBeaconAccountSubtitle,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 28),
+                                if (service.isLoading && !service.isLoaded)
+                                  const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                else if (service.isSignedIn)
+                                  _buildProfile(context, service, l10n)
+                                else
+                                  _buildForm(context, service, l10n),
+                                if (kDebugMode) ...[
+                                  const SizedBox(height: 24),
+                                  _AccountDebugLogPanel(
+                                    lines: service.debugLog,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

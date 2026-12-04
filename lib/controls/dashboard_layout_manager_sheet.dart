@@ -1023,33 +1023,19 @@ class _DashboardLayoutManagerSheetState
         ),
         title: Row(
           children: [
-            Flexible(
-              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            if (owner.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  color: isMine
-                      ? theme.colorScheme.primaryContainer
-                      : theme.colorScheme.surfaceContainerHighest,
-                ),
-                child: Text(
-                  isMine
-                      ? '@$owner · ${l10n.dashboardLayoutYou}'
-                      : '@$owner',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: isMine
-                        ? theme.colorScheme.onPrimaryContainer
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+            // The name always takes the full title line; the owner badge and
+            // the page summary live on the subtitle so long names stay on one
+            // line instead of being squeezed by them.
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
+            ),
             if (onToggleLike != null) ...[
-              const Spacer(),
+              const SizedBox(width: 8),
               _LikeButton(
                 count: likeCount ?? 0,
                 liked: likedByMe,
@@ -1061,10 +1047,48 @@ class _DashboardLayoutManagerSheetState
             ],
           ],
         ),
-        subtitle: Text(
-          subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        subtitle: Row(
+          children: [
+            if (owner.isNotEmpty) ...[
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    color: isMine
+                        ? theme.colorScheme.primaryContainer
+                        : theme.colorScheme.surfaceContainerHighest,
+                  ),
+                  child: Text(
+                    isMine
+                        ? '@$owner · ${l10n.dashboardLayoutYou}'
+                        : '@$owner',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: isMine
+                          ? theme.colorScheme.onPrimaryContainer
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                subtitle,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,

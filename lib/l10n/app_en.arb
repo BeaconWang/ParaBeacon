@@ -2619,6 +2619,22 @@
   "airspaceBatchEnable": "Enable",
   "airspaceBatchDisable": "Disable",
   "airspaceExportSelected": "Export selected",
+  "airspaceBatchSelectAll": "Select all",
+  "airspaceBatchSelectNone": "Select none",
+  "airspaceBatchDelete": "Delete selected",
+  "airspaceBatchDeleteTitle": "Delete airspaces",
+  "airspaceBatchDeleteMessage": "Delete {count} selected airspaces from this device? This cannot be undone.",
+  "@airspaceBatchDeleteMessage": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceBatchDeleted": "Deleted {count} airspaces.",
+  "@airspaceBatchDeleted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "airspaceSearchHint": "Search name, class, or frequency…",
   "airspaceFilterAll": "All",
   "airspaceFilterCtrTma": "CTR / TMA",

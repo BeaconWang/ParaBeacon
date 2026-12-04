@@ -6518,6 +6518,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get airspaceExportSelected => 'Export selected';
 
   @override
+  String get airspaceBatchSelectAll => 'Select all';
+
+  @override
+  String get airspaceBatchSelectNone => 'Select none';
+
+  @override
+  String get airspaceBatchDelete => 'Delete selected';
+
+  @override
+  String get airspaceBatchDeleteTitle => 'Delete airspaces';
+
+  @override
+  String airspaceBatchDeleteMessage(int count) {
+    return 'Delete $count selected airspaces from this device? This cannot be undone.';
+  }
+
+  @override
+  String airspaceBatchDeleted(int count) {
+    return 'Deleted $count airspaces.';
+  }
+
+  @override
   String get airspaceSearchHint => 'Search name, class, or frequency…';
 
   @override

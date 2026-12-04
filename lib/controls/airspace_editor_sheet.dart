@@ -537,6 +537,66 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
     unawaited(_persist());
   }
 
+  /// Selects every currently visible volume, or clears the selection when all
+  /// of them are already selected.
+  void _toggleBatchSelection(List<String> visibleIds) {
+    if (visibleIds.isEmpty) return;
+    final allSelected = visibleIds.every(_batchSelected.contains);
+    setState(() {
+      if (allSelected) {
+        _batchSelected.removeAll(visibleIds);
+      } else {
+        _batchSelected.addAll(visibleIds);
+      }
+    });
+  }
+
+  /// Deletes every selected volume after an explicit confirmation.
+  Future<void> _confirmBatchDelete() async {
+    if (_batchSelected.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    final count = _batchSelected.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.airspaceBatchDeleteTitle),
+        content: Text(l10n.airspaceBatchDeleteMessage(count)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final removedIds = _batchSelected.toSet();
+    setState(() {
+      _entries.removeWhere((entry) => removedIds.contains(entry.id));
+      _batchSelected.clear();
+      final selectedId = _selectedId;
+      if (selectedId != null && _indexOf(selectedId) < 0) {
+        _selectedId = null;
+        _selectedVertex = 0;
+      }
+      final editingId = _editingId;
+      if (editingId != null && _indexOf(editingId) < 0) {
+        _editingId = null;
+        _drawerOpen = false;
+      }
+    });
+    unawaited(_persist());
+    _notify(l10n.airspaceBatchDeleted(removedIds.length));
+  }
+
   void _locateEntry(AirspaceEntry entry) {
     final index = _indexOf(entry.id);
     if (index < 0) return;
@@ -1412,6 +1472,9 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
           };
         })
         .toList(growable: false);
+    final visibleIds = [for (final entry in filtered) entry.id];
+    final allVisibleSelected =
+        visibleIds.isNotEmpty && visibleIds.every(_batchSelected.contains);
 
     return Column(
       children: [
@@ -1465,33 +1528,97 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
                     color: theme.colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          l10n.airspaceSelectedCount(_batchSelected.length),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onPrimaryContainer,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.airspaceSelectedCount(_batchSelected.length),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                            ),
                           ),
-                        ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: visibleIds.isEmpty
+                                ? null
+                                : () => _toggleBatchSelection(visibleIds),
+                            child: Text(
+                              allVisibleSelected
+                                  ? l10n.airspaceBatchSelectNone
+                                  : l10n.airspaceBatchSelectAll,
+                            ),
+                          ),
+                        ],
                       ),
-                      TextButton(
-                        onPressed: () => _batchSetActive(true),
-                        child: Text(l10n.airspaceBatchEnable),
-                      ),
-                      TextButton(
-                        onPressed: () => _batchSetActive(false),
-                        child: Text(l10n.airspaceBatchDisable),
-                      ),
-                      FilledButton.tonal(
-                        onPressed: _batchSelected.isEmpty
-                            ? null
-                            : () => setState(() {
-                                _exportIds = _batchSelected.toList();
-                                _tabIndex = 2;
-                              }),
-                        child: Text(l10n.airspaceExportSelected),
+                      Wrap(
+                        spacing: 2,
+                        runSpacing: 2,
+                        children: [
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: _batchSelected.isEmpty
+                                ? null
+                                : () => _batchSetActive(true),
+                            child: Text(l10n.airspaceBatchEnable),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: _batchSelected.isEmpty
+                                ? null
+                                : () => _batchSetActive(false),
+                            child: Text(l10n.airspaceBatchDisable),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: _batchSelected.isEmpty
+                                ? null
+                                : () {
+                                    setState(() {
+                                      _exportIds = _batchSelected.toList();
+                                      _tabIndex = 2;
+                                    });
+                                  },
+                            child: Text(l10n.airspaceExportSelected),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              foregroundColor: theme.colorScheme.error,
+                            ),
+                            onPressed: _batchSelected.isEmpty
+                                ? null
+                                : _confirmBatchDelete,
+                            child: Text(l10n.airspaceBatchDelete),
+                          ),
+                        ],
                       ),
                     ],
                   ),

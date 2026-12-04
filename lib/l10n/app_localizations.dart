@@ -11888,6 +11888,42 @@ abstract class AppLocalizations {
   /// **'Export selected'**
   String get airspaceExportSelected;
 
+  /// No description provided for @airspaceBatchSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get airspaceBatchSelectAll;
+
+  /// No description provided for @airspaceBatchSelectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Select none'**
+  String get airspaceBatchSelectNone;
+
+  /// No description provided for @airspaceBatchDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get airspaceBatchDelete;
+
+  /// No description provided for @airspaceBatchDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete airspaces'**
+  String get airspaceBatchDeleteTitle;
+
+  /// No description provided for @airspaceBatchDeleteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} selected airspaces from this device? This cannot be undone.'**
+  String airspaceBatchDeleteMessage(int count);
+
+  /// No description provided for @airspaceBatchDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} airspaces.'**
+  String airspaceBatchDeleted(int count);
+
   /// No description provided for @airspaceSearchHint.
   ///
   /// In en, this message translates to:

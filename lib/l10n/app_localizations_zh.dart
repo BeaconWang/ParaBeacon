@@ -6253,6 +6253,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get airspaceExportSelected => '导出选中';
 
   @override
+  String get airspaceBatchSelectAll => '全选';
+
+  @override
+  String get airspaceBatchSelectNone => '取消全选';
+
+  @override
+  String get airspaceBatchDelete => '删除所选';
+
+  @override
+  String get airspaceBatchDeleteTitle => '删除空域';
+
+  @override
+  String airspaceBatchDeleteMessage(int count) {
+    return '将从本机删除选中的 $count 个空域，此操作不可撤销。';
+  }
+
+  @override
+  String airspaceBatchDeleted(int count) {
+    return '已删除 $count 个空域';
+  }
+
+  @override
   String get airspaceSearchHint => '搜索空域名称、等级或频率…';
 
   @override

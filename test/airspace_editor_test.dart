@@ -470,9 +470,95 @@ DP 46.5 N 6.7 E
       await tester.pumpAndSettle();
       expect(find.text('空域库管理'), findsOneWidget);
 
+      // The batch bar has to fit the longer Chinese action labels.
+      await tester.tap(find.text('批量操作'));
+      await tester.pumpAndSettle();
+      expect(find.text('全选'), findsOneWidget);
+      expect(find.text('删除所选'), findsOneWidget);
+      await tester.tap(find.text('退出批量'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('导入/导出'));
       await tester.pumpAndSettle();
       expect(find.text('OpenAir 文本解析导入'), findsOneWidget);
+
+      AppNotice.clear();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('selects every visible volume and deletes them in one batch', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await AirspaceEditorStore.instance.load();
+      await AirspaceEditorStore.instance.replaceAll([
+        _square(name: 'Alpha'),
+        _circle(name: 'Bravo'),
+        _square(name: 'Charlie'),
+      ]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AirspaceEditorSheet(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Batch'));
+      await tester.pumpAndSettle();
+
+      // Select all picks up every visible volume, then flips to clearing them.
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 selected'), findsOneWidget);
+      expect(find.text('Select none'), findsOneWidget);
+
+      await tester.tap(find.text('Select none'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 selected'), findsOneWidget);
+      expect(find.text('Select all'), findsOneWidget);
+
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+
+      AppNotice.clear();
+      await tester.tap(find.text('Delete selected'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete airspaces'), findsOneWidget);
+      expect(
+        find.text(
+          'Delete 3 selected airspaces from this device? '
+          'This cannot be undone.',
+        ),
+        findsOneWidget,
+      );
+
+      // Cancelling keeps the library intact.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(AirspaceEditorStore.instance.entries, hasLength(3));
+
+      await tester.tap(find.text('Delete selected'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(AirspaceEditorStore.instance.entries, isEmpty);
+      expect(AppNotice.instance.current?.message, 'Deleted 3 airspaces.');
+      expect(
+        find.text(
+          'No airspaces yet. Tap New and draw your first volume on the map.',
+        ),
+        findsOneWidget,
+      );
 
       AppNotice.clear();
       await tester.pumpAndSettle();

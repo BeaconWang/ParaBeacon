@@ -24,6 +24,7 @@ class DashboardMenuContent extends StatelessWidget {
   final VoidCallback onClearAll;
   final VoidCallback onLockInterface;
   final VoidCallback onOpenPreferences;
+  final VoidCallback onOpenLayoutManager;
 
   const DashboardMenuContent({
     super.key,
@@ -42,6 +43,7 @@ class DashboardMenuContent extends StatelessWidget {
     required this.onClearAll,
     required this.onLockInterface,
     required this.onOpenPreferences,
+    required this.onOpenLayoutManager,
   });
 
   @override
@@ -298,6 +300,16 @@ class DashboardMenuContent extends StatelessWidget {
           ),
           const Divider(height: 1),
         ],
+        const Divider(height: 1),
+        ListTile(
+          leading: Icon(
+            Icons.dashboard_customize_outlined,
+            color: theme.colorScheme.primary,
+          ),
+          title: Text(l10n.dashboardLayoutManagerTitle),
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: onOpenLayoutManager,
+        ),
         ListTile(
           leading: Icon(_menuIcons.settings, color: theme.colorScheme.primary),
           title: Text(l10n.preferences),

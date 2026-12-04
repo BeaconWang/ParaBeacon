@@ -11119,6 +11119,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Long'**
   String get varioWaveformLong;
+
+  /// No description provided for @dashboardLayoutManagerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard layouts'**
+  String get dashboardLayoutManagerTitle;
+
+  /// No description provided for @dashboardLayoutCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current dashboard'**
+  String get dashboardLayoutCurrent;
+
+  /// No description provided for @dashboardLayoutLocalSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device'**
+  String get dashboardLayoutLocalSection;
+
+  /// No description provided for @dashboardLayoutRemoteSection.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server'**
+  String get dashboardLayoutRemoteSection;
+
+  /// No description provided for @dashboardLayoutLocalEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No layouts saved yet.'**
+  String get dashboardLayoutLocalEmpty;
+
+  /// No description provided for @dashboardLayoutRemoteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No layouts on the server yet.'**
+  String get dashboardLayoutRemoteEmpty;
+
+  /// No description provided for @dashboardLayoutSaveCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Save current layout'**
+  String get dashboardLayoutSaveCurrent;
+
+  /// No description provided for @dashboardLayoutSaveSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Update with current dashboard'**
+  String get dashboardLayoutSaveSnapshot;
+
+  /// No description provided for @dashboardLayoutSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save dashboard layout'**
+  String get dashboardLayoutSaveTitle;
+
+  /// No description provided for @dashboardLayoutRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename layout'**
+  String get dashboardLayoutRenameTitle;
+
+  /// No description provided for @dashboardLayoutNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout name'**
+  String get dashboardLayoutNameLabel;
+
+  /// No description provided for @dashboardLayoutInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name of 1–60 characters.'**
+  String get dashboardLayoutInvalidName;
+
+  /// No description provided for @dashboardLayoutUploadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to ParaBeacon Server'**
+  String get dashboardLayoutUploadTitle;
+
+  /// No description provided for @dashboardLayoutUploadConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload “{name}” to the ParaBeacon Server?'**
+  String dashboardLayoutUploadConfirm(String name);
+
+  /// No description provided for @dashboardLayoutDeleteRemoteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}” from the ParaBeacon Server? This cannot be undone.'**
+  String dashboardLayoutDeleteRemoteConfirm(String name);
+
+  /// No description provided for @dashboardLayoutDeleteLocalConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}” from this device?'**
+  String dashboardLayoutDeleteLocalConfirm(String name);
+
+  /// No description provided for @dashboardLayoutApplyConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current dashboard with “{name}”?'**
+  String dashboardLayoutApplyConfirm(String name);
+
+  /// No description provided for @dashboardLayoutApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to dashboard'**
+  String get dashboardLayoutApply;
+
+  /// No description provided for @dashboardLayoutRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get dashboardLayoutRename;
+
+  /// No description provided for @dashboardLayoutUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get dashboardLayoutUpload;
+
+  /// No description provided for @dashboardLayoutDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get dashboardLayoutDelete;
+
+  /// No description provided for @dashboardLayoutPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String dashboardLayoutPageCount(int count);
+
+  /// No description provided for @dashboardLayoutUntitledPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number}'**
+  String dashboardLayoutUntitledPage(int number);
+
+  /// No description provided for @dashboardLayoutUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {date}'**
+  String dashboardLayoutUpdatedAt(String date);
+
+  /// No description provided for @dashboardLayoutSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout saved.'**
+  String get dashboardLayoutSaved;
+
+  /// No description provided for @dashboardLayoutSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to save the layout.'**
+  String get dashboardLayoutSaveFailed;
+
+  /// No description provided for @dashboardLayoutRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout renamed.'**
+  String get dashboardLayoutRenamed;
+
+  /// No description provided for @dashboardLayoutRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to rename the layout.'**
+  String get dashboardLayoutRenameFailed;
+
+  /// No description provided for @dashboardLayoutDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout deleted.'**
+  String get dashboardLayoutDeleted;
+
+  /// No description provided for @dashboardLayoutDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to delete the layout.'**
+  String get dashboardLayoutDeleteFailed;
+
+  /// No description provided for @dashboardLayoutUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout uploaded to the ParaBeacon Server.'**
+  String get dashboardLayoutUploaded;
+
+  /// No description provided for @dashboardLayoutUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to upload the layout.'**
+  String get dashboardLayoutUploadFailed;
+
+  /// No description provided for @dashboardLayoutDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to download the layout.'**
+  String get dashboardLayoutDownloadFailed;
+
+  /// No description provided for @dashboardLayoutApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout applied.'**
+  String get dashboardLayoutApplied;
+
+  /// No description provided for @dashboardLayoutSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to a ParaBeacon account to manage server layouts.'**
+  String get dashboardLayoutSignInRequired;
+
+  /// No description provided for @dashboardLayoutLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'The layout limit has been reached.'**
+  String get dashboardLayoutLimitReached;
+
+  /// No description provided for @dashboardLayoutTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This layout is too large to upload.'**
+  String get dashboardLayoutTooLarge;
+
+  /// No description provided for @dashboardLayoutRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get dashboardLayoutRefresh;
+
+  /// No description provided for @dashboardLayoutLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load the server layouts.'**
+  String get dashboardLayoutLoadFailed;
 }
 
 class _AppLocalizationsDelegate

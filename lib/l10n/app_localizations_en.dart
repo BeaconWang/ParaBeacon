@@ -6083,4 +6083,144 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get varioWaveformLong => 'Long';
+
+  @override
+  String get dashboardLayoutManagerTitle => 'Dashboard layouts';
+
+  @override
+  String get dashboardLayoutCurrent => 'Current dashboard';
+
+  @override
+  String get dashboardLayoutLocalSection => 'Saved on this device';
+
+  @override
+  String get dashboardLayoutRemoteSection => 'ParaBeacon Server';
+
+  @override
+  String get dashboardLayoutLocalEmpty => 'No layouts saved yet.';
+
+  @override
+  String get dashboardLayoutRemoteEmpty => 'No layouts on the server yet.';
+
+  @override
+  String get dashboardLayoutSaveCurrent => 'Save current layout';
+
+  @override
+  String get dashboardLayoutSaveSnapshot => 'Update with current dashboard';
+
+  @override
+  String get dashboardLayoutSaveTitle => 'Save dashboard layout';
+
+  @override
+  String get dashboardLayoutRenameTitle => 'Rename layout';
+
+  @override
+  String get dashboardLayoutNameLabel => 'Layout name';
+
+  @override
+  String get dashboardLayoutInvalidName => 'Enter a name of 1–60 characters.';
+
+  @override
+  String get dashboardLayoutUploadTitle => 'Upload to ParaBeacon Server';
+
+  @override
+  String dashboardLayoutUploadConfirm(String name) {
+    return 'Upload “$name” to the ParaBeacon Server?';
+  }
+
+  @override
+  String dashboardLayoutDeleteRemoteConfirm(String name) {
+    return 'Delete “$name” from the ParaBeacon Server? This cannot be undone.';
+  }
+
+  @override
+  String dashboardLayoutDeleteLocalConfirm(String name) {
+    return 'Delete “$name” from this device?';
+  }
+
+  @override
+  String dashboardLayoutApplyConfirm(String name) {
+    return 'Replace the current dashboard with “$name”?';
+  }
+
+  @override
+  String get dashboardLayoutApply => 'Apply to dashboard';
+
+  @override
+  String get dashboardLayoutRename => 'Rename';
+
+  @override
+  String get dashboardLayoutUpload => 'Upload';
+
+  @override
+  String get dashboardLayoutDelete => 'Delete';
+
+  @override
+  String dashboardLayoutPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardLayoutUntitledPage(int number) {
+    return 'Page $number';
+  }
+
+  @override
+  String dashboardLayoutUpdatedAt(String date) {
+    return 'Updated $date';
+  }
+
+  @override
+  String get dashboardLayoutSaved => 'Layout saved.';
+
+  @override
+  String get dashboardLayoutSaveFailed => 'Unable to save the layout.';
+
+  @override
+  String get dashboardLayoutRenamed => 'Layout renamed.';
+
+  @override
+  String get dashboardLayoutRenameFailed => 'Unable to rename the layout.';
+
+  @override
+  String get dashboardLayoutDeleted => 'Layout deleted.';
+
+  @override
+  String get dashboardLayoutDeleteFailed => 'Unable to delete the layout.';
+
+  @override
+  String get dashboardLayoutUploaded =>
+      'Layout uploaded to the ParaBeacon Server.';
+
+  @override
+  String get dashboardLayoutUploadFailed => 'Unable to upload the layout.';
+
+  @override
+  String get dashboardLayoutDownloadFailed => 'Unable to download the layout.';
+
+  @override
+  String get dashboardLayoutApplied => 'Layout applied.';
+
+  @override
+  String get dashboardLayoutSignInRequired =>
+      'Sign in to a ParaBeacon account to manage server layouts.';
+
+  @override
+  String get dashboardLayoutLimitReached =>
+      'The layout limit has been reached.';
+
+  @override
+  String get dashboardLayoutTooLarge => 'This layout is too large to upload.';
+
+  @override
+  String get dashboardLayoutRefresh => 'Refresh';
+
+  @override
+  String get dashboardLayoutLoadFailed => 'Unable to load the server layouts.';
 }

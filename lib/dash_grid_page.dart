@@ -24,6 +24,7 @@ import 'controls/control_catalog.dart';
 import 'controls/control_context_menu.dart';
 import 'controls/control_settings_sheet.dart';
 import 'controls/control_widget.dart';
+import 'controls/dashboard_layout_manager_sheet.dart';
 import 'controls/competition_task_sheet.dart';
 import 'controls/display_settings_sheet.dart';
 import 'controls/desktop_scrolling.dart';
@@ -405,6 +406,28 @@ class _DashGridPageState extends State<DashGridPage> {
     }
   }
 
+  /// Opens the layout manager: layouts saved on this device plus the layouts
+  /// stored on the ParaBeacon Server for the signed-in account.
+  Future<void> _openDashboardLayoutManager() async {
+    await showDashboardLayoutManagerSheet(
+      context,
+      currentLayout: () => SavedLayout(
+        pages: List<DashPage>.from(_pages),
+        gridSize: _gridSize,
+        currentPage: _currentPage,
+      ),
+      onApplyLayout: (layout) async {
+        if (!mounted) return;
+        _applyLayout(layout);
+        await LayoutStore.instance.flush(
+          pages: _pages,
+          gridSize: _gridSize,
+          currentPage: _currentPage,
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _pageIndicatorHideTimer?.cancel();
@@ -653,6 +676,10 @@ class _DashGridPageState extends State<DashGridPage> {
       case 'preferences':
         _closeMenu();
         await _openPreferences();
+        break;
+      case 'layout_manager':
+        _closeMenu();
+        await _openDashboardLayoutManager();
         break;
       case 'lock_interface':
         _closeMenu();
@@ -2711,6 +2738,7 @@ class _DashGridPageState extends State<DashGridPage> {
                 },
                 onLockInterface: () => _onMenuAction('lock_interface'),
                 onOpenPreferences: () => _onMenuAction('preferences'),
+                onOpenLayoutManager: () => _onMenuAction('layout_manager'),
               ),
             ),
           ],

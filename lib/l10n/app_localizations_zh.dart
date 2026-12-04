@@ -5827,4 +5827,141 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get varioWaveformLong => '长音';
+
+  @override
+  String get dashboardLayoutManagerTitle => '仪表盘布局';
+
+  @override
+  String get dashboardLayoutCurrent => '当前仪表盘';
+
+  @override
+  String get dashboardLayoutLocalSection => '本机已保存';
+
+  @override
+  String get dashboardLayoutRemoteSection => 'ParaBeacon 服务器';
+
+  @override
+  String get dashboardLayoutLocalEmpty => '还没有保存的布局。';
+
+  @override
+  String get dashboardLayoutRemoteEmpty => '服务器上还没有布局。';
+
+  @override
+  String get dashboardLayoutSaveCurrent => '保存当前布局';
+
+  @override
+  String get dashboardLayoutSaveSnapshot => '用当前仪表盘更新';
+
+  @override
+  String get dashboardLayoutSaveTitle => '保存仪表盘布局';
+
+  @override
+  String get dashboardLayoutRenameTitle => '重命名布局';
+
+  @override
+  String get dashboardLayoutNameLabel => '布局名称';
+
+  @override
+  String get dashboardLayoutInvalidName => '请输入 1–60 个字符的名称。';
+
+  @override
+  String get dashboardLayoutUploadTitle => '上传到 ParaBeacon 服务器';
+
+  @override
+  String dashboardLayoutUploadConfirm(String name) {
+    return '将“$name”上传到 ParaBeacon 服务器？';
+  }
+
+  @override
+  String dashboardLayoutDeleteRemoteConfirm(String name) {
+    return '从 ParaBeacon 服务器删除“$name”？此操作无法撤销。';
+  }
+
+  @override
+  String dashboardLayoutDeleteLocalConfirm(String name) {
+    return '从本机删除“$name”？';
+  }
+
+  @override
+  String dashboardLayoutApplyConfirm(String name) {
+    return '用“$name”替换当前仪表盘？';
+  }
+
+  @override
+  String get dashboardLayoutApply => '应用到仪表盘';
+
+  @override
+  String get dashboardLayoutRename => '重命名';
+
+  @override
+  String get dashboardLayoutUpload => '上传';
+
+  @override
+  String get dashboardLayoutDelete => '删除';
+
+  @override
+  String dashboardLayoutPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 页',
+      one: '1 页',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardLayoutUntitledPage(int number) {
+    return '第 $number 页';
+  }
+
+  @override
+  String dashboardLayoutUpdatedAt(String date) {
+    return '更新于 $date';
+  }
+
+  @override
+  String get dashboardLayoutSaved => '布局已保存。';
+
+  @override
+  String get dashboardLayoutSaveFailed => '无法保存布局。';
+
+  @override
+  String get dashboardLayoutRenamed => '布局已重命名。';
+
+  @override
+  String get dashboardLayoutRenameFailed => '无法重命名布局。';
+
+  @override
+  String get dashboardLayoutDeleted => '布局已删除。';
+
+  @override
+  String get dashboardLayoutDeleteFailed => '无法删除布局。';
+
+  @override
+  String get dashboardLayoutUploaded => '布局已上传到 ParaBeacon 服务器。';
+
+  @override
+  String get dashboardLayoutUploadFailed => '无法上传布局。';
+
+  @override
+  String get dashboardLayoutDownloadFailed => '无法下载布局。';
+
+  @override
+  String get dashboardLayoutApplied => '布局已应用。';
+
+  @override
+  String get dashboardLayoutSignInRequired => '请先登录 ParaBeacon 账号以管理服务器上的布局。';
+
+  @override
+  String get dashboardLayoutLimitReached => '已达到布局数量上限。';
+
+  @override
+  String get dashboardLayoutTooLarge => '该布局过大，无法上传。';
+
+  @override
+  String get dashboardLayoutRefresh => '刷新';
+
+  @override
+  String get dashboardLayoutLoadFailed => '无法加载服务器布局。';
 }

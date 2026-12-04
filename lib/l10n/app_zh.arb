@@ -2115,5 +2115,80 @@
   "varioWaveformTick": "滴答",
   "varioWaveformTack": "嗒嗒",
   "varioWaveformSquare": "方波",
-  "varioWaveformLong": "长音"
+  "varioWaveformLong": "长音",
+
+  "dashboardLayoutManagerTitle": "仪表盘布局",
+  "dashboardLayoutCurrent": "当前仪表盘",
+  "dashboardLayoutLocalSection": "本机已保存",
+  "dashboardLayoutRemoteSection": "ParaBeacon 服务器",
+  "dashboardLayoutLocalEmpty": "还没有保存的布局。",
+  "dashboardLayoutRemoteEmpty": "服务器上还没有布局。",
+  "dashboardLayoutSaveCurrent": "保存当前布局",
+  "dashboardLayoutSaveSnapshot": "用当前仪表盘更新",
+  "dashboardLayoutSaveTitle": "保存仪表盘布局",
+  "dashboardLayoutRenameTitle": "重命名布局",
+  "dashboardLayoutNameLabel": "布局名称",
+  "dashboardLayoutInvalidName": "请输入 1–60 个字符的名称。",
+  "dashboardLayoutUploadTitle": "上传到 ParaBeacon 服务器",
+  "dashboardLayoutUploadConfirm": "将“{name}”上传到 ParaBeacon 服务器？",
+  "@dashboardLayoutUploadConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutDeleteRemoteConfirm": "从 ParaBeacon 服务器删除“{name}”？此操作无法撤销。",
+  "@dashboardLayoutDeleteRemoteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutDeleteLocalConfirm": "从本机删除“{name}”？",
+  "@dashboardLayoutDeleteLocalConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutApplyConfirm": "用“{name}”替换当前仪表盘？",
+  "@dashboardLayoutApplyConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutApply": "应用到仪表盘",
+  "dashboardLayoutRename": "重命名",
+  "dashboardLayoutUpload": "上传",
+  "dashboardLayoutDelete": "删除",
+  "dashboardLayoutPageCount": "{count, plural, =1{1 页} other{{count} 页}}",
+  "@dashboardLayoutPageCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardLayoutUntitledPage": "第 {number} 页",
+  "@dashboardLayoutUntitledPage": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "dashboardLayoutUpdatedAt": "更新于 {date}",
+  "@dashboardLayoutUpdatedAt": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "dashboardLayoutSaved": "布局已保存。",
+  "dashboardLayoutSaveFailed": "无法保存布局。",
+  "dashboardLayoutRenamed": "布局已重命名。",
+  "dashboardLayoutRenameFailed": "无法重命名布局。",
+  "dashboardLayoutDeleted": "布局已删除。",
+  "dashboardLayoutDeleteFailed": "无法删除布局。",
+  "dashboardLayoutUploaded": "布局已上传到 ParaBeacon 服务器。",
+  "dashboardLayoutUploadFailed": "无法上传布局。",
+  "dashboardLayoutDownloadFailed": "无法下载布局。",
+  "dashboardLayoutApplied": "布局已应用。",
+  "dashboardLayoutSignInRequired": "请先登录 ParaBeacon 账号以管理服务器上的布局。",
+  "dashboardLayoutLimitReached": "已达到布局数量上限。",
+  "dashboardLayoutTooLarge": "该布局过大，无法上传。",
+  "dashboardLayoutRefresh": "刷新",
+  "dashboardLayoutLoadFailed": "无法加载服务器布局。"
 }

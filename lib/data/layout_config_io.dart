@@ -25,15 +25,19 @@ class LayoutConfigIO {
   static const int _maxControls = 5000;
 
   /// Encodes a complete dashboard layout as a portable JSON configuration.
-  String buildBundle(SavedLayout layout) {
-    return jsonEncode({
+  String buildBundle(SavedLayout layout) => jsonEncode(buildBundleMap(layout));
+
+  /// The structured form of [buildBundle], used when the bundle is uploaded to
+  /// the ParaBeacon Server as part of a JSON request body.
+  Map<String, dynamic> buildBundleMap(SavedLayout layout) {
+    return {
       'format': _formatId,
       'version': _formatVersion,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'gridSize': layout.gridSize,
       'currentPage': layout.currentPage,
       'pages': layout.pages.map((page) => page.toJson()).toList(),
-    });
+    };
   }
 
   /// Reads a configuration file after checking its size, then validates it.

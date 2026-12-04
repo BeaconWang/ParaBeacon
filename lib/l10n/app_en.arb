@@ -2400,5 +2400,80 @@
   "varioWaveformTick": "Tick",
   "varioWaveformTack": "Tack",
   "varioWaveformSquare": "Square",
-  "varioWaveformLong": "Long"
+  "varioWaveformLong": "Long",
+
+  "dashboardLayoutManagerTitle": "Dashboard layouts",
+  "dashboardLayoutCurrent": "Current dashboard",
+  "dashboardLayoutLocalSection": "Saved on this device",
+  "dashboardLayoutRemoteSection": "ParaBeacon Server",
+  "dashboardLayoutLocalEmpty": "No layouts saved yet.",
+  "dashboardLayoutRemoteEmpty": "No layouts on the server yet.",
+  "dashboardLayoutSaveCurrent": "Save current layout",
+  "dashboardLayoutSaveSnapshot": "Update with current dashboard",
+  "dashboardLayoutSaveTitle": "Save dashboard layout",
+  "dashboardLayoutRenameTitle": "Rename layout",
+  "dashboardLayoutNameLabel": "Layout name",
+  "dashboardLayoutInvalidName": "Enter a name of 1–60 characters.",
+  "dashboardLayoutUploadTitle": "Upload to ParaBeacon Server",
+  "dashboardLayoutUploadConfirm": "Upload “{name}” to the ParaBeacon Server?",
+  "@dashboardLayoutUploadConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutDeleteRemoteConfirm": "Delete “{name}” from the ParaBeacon Server? This cannot be undone.",
+  "@dashboardLayoutDeleteRemoteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutDeleteLocalConfirm": "Delete “{name}” from this device?",
+  "@dashboardLayoutDeleteLocalConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutApplyConfirm": "Replace the current dashboard with “{name}”?",
+  "@dashboardLayoutApplyConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutApply": "Apply to dashboard",
+  "dashboardLayoutRename": "Rename",
+  "dashboardLayoutUpload": "Upload",
+  "dashboardLayoutDelete": "Delete",
+  "dashboardLayoutPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@dashboardLayoutPageCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardLayoutUntitledPage": "Page {number}",
+  "@dashboardLayoutUntitledPage": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "dashboardLayoutUpdatedAt": "Updated {date}",
+  "@dashboardLayoutUpdatedAt": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "dashboardLayoutSaved": "Layout saved.",
+  "dashboardLayoutSaveFailed": "Unable to save the layout.",
+  "dashboardLayoutRenamed": "Layout renamed.",
+  "dashboardLayoutRenameFailed": "Unable to rename the layout.",
+  "dashboardLayoutDeleted": "Layout deleted.",
+  "dashboardLayoutDeleteFailed": "Unable to delete the layout.",
+  "dashboardLayoutUploaded": "Layout uploaded to the ParaBeacon Server.",
+  "dashboardLayoutUploadFailed": "Unable to upload the layout.",
+  "dashboardLayoutDownloadFailed": "Unable to download the layout.",
+  "dashboardLayoutApplied": "Layout applied.",
+  "dashboardLayoutSignInRequired": "Sign in to a ParaBeacon account to manage server layouts.",
+  "dashboardLayoutLimitReached": "The layout limit has been reached.",
+  "dashboardLayoutTooLarge": "This layout is too large to upload.",
+  "dashboardLayoutRefresh": "Refresh",
+  "dashboardLayoutLoadFailed": "Unable to load the server layouts."
 }

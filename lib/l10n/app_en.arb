@@ -2495,5 +2495,11 @@
   "dashboardLayoutApplyEntireSubtitle": "Replace every page of the dashboard.",
   "dashboardLayoutApplyPage": "This page only",
   "dashboardLayoutApplyPageSubtitle": "Replace the page you are viewing.",
-  "dashboardLayoutApplyChoosePage": "Page to apply"
+  "dashboardLayoutApplyChoosePage": "Page to apply",
+  "dashboardLayoutSearchHint": "Search layouts, pages or pilots",
+  "dashboardLayoutYou": "you",
+  "dashboardLayoutNoMatches": "No layouts match your search.",
+  "dashboardLayoutLike": "Like",
+  "dashboardLayoutUnlike": "Unlike",
+  "dashboardLayoutLikeFailed": "Unable to update the like."
 }

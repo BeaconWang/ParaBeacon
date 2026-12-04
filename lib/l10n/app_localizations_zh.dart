@@ -6011,4 +6011,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dashboardLayoutApplyChoosePage => '要应用的页面';
+
+  @override
+  String get dashboardLayoutSearchHint => '搜索布局、页面或飞行员';
+
+  @override
+  String get dashboardLayoutYou => '我';
+
+  @override
+  String get dashboardLayoutNoMatches => '没有匹配的布局。';
+
+  @override
+  String get dashboardLayoutLike => '点赞';
+
+  @override
+  String get dashboardLayoutUnlike => '取消点赞';
+
+  @override
+  String get dashboardLayoutLikeFailed => '无法更新点赞。';
 }

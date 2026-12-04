@@ -85,6 +85,11 @@ class _DashboardLayoutManagerSheetState
   DashboardLayoutRemoteFailure? _remoteFailure;
   bool _busy = false;
 
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _query = '';
+  int _remoteRequestId = 0;
+
   @override
   void initState() {
     super.initState();
@@ -95,8 +100,24 @@ class _DashboardLayoutManagerSheetState
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     _library.removeListener(_onLibraryChanged);
     super.dispose();
+  }
+
+  /// Debounces the server-side search so typing does not spam the API.
+  void _onSearchChanged(String value) {
+    // Keep the clear button in sync with the field contents.
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      final query = value.trim();
+      if (query == _query) return;
+      _query = query;
+      unawaited(_refreshRemote());
+    });
   }
 
   void _onLibraryChanged() {
@@ -107,7 +128,8 @@ class _DashboardLayoutManagerSheetState
   // Remote layout list
   // ---------------------------------------------------------------------
   Future<void> _refreshRemote() async {
-    if (_loadingRemote) return;
+    final requestId = ++_remoteRequestId;
+    final query = _query;
     setState(() {
       _loadingRemote = true;
       _remoteFailure = null;
@@ -115,30 +137,32 @@ class _DashboardLayoutManagerSheetState
     try {
       await _account.load();
       if (!_account.isSignedIn) {
-        if (!mounted) return;
+        if (!mounted || requestId != _remoteRequestId) return;
         setState(() {
           _remoteLayouts = null;
           _remoteFailure = DashboardLayoutRemoteFailure.signInRequired;
         });
         return;
       }
-      final layouts = await _remote.list();
-      if (!mounted) return;
+      final layouts = await _remote.list(allUsers: true, query: query);
+      if (!mounted || requestId != _remoteRequestId) return;
       setState(() => _remoteLayouts = layouts);
     } on DashboardLayoutRemoteException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _remoteRequestId) return;
       setState(() {
         _remoteLayouts = null;
         _remoteFailure = error.failure;
       });
     } on Exception {
-      if (!mounted) return;
+      if (!mounted || requestId != _remoteRequestId) return;
       setState(() {
         _remoteLayouts = null;
         _remoteFailure = DashboardLayoutRemoteFailure.network;
       });
     } finally {
-      if (mounted) setState(() => _loadingRemote = false);
+      if (mounted && requestId == _remoteRequestId) {
+        setState(() => _loadingRemote = false);
+      }
     }
   }
 
@@ -573,7 +597,10 @@ class _DashboardLayoutManagerSheetState
     final pageIndex = choice.pageIndex;
     setState(() => _busy = true);
     try {
-      final downloaded = await _remote.download(layout.id);
+      final downloaded = await _remote.download(
+        layout.id,
+        owner: layout.isMine ? null : layout.owner,
+      );
       if (pageIndex == null) {
         await widget.onApplyLayout(downloaded);
       } else {
@@ -609,7 +636,9 @@ class _DashboardLayoutManagerSheetState
     int pageIndex,
   ) async {
     final l10n = AppLocalizations.of(context);
-    if (pageIndex < 0 || pageIndex >= remote.pageTitles.length) return;
+    if (!remote.isMine || pageIndex < 0 || pageIndex >= remote.pageTitles.length) {
+      return;
+    }
     final title = await _promptPageTitle(
       initialTitle: remote.pageTitles[pageIndex] ?? '',
     );
@@ -646,7 +675,49 @@ class _DashboardLayoutManagerSheetState
     }
   }
 
+  /// Likes or unlikes a published layout. The count updates immediately and is
+  /// rolled back if the server rejects the change.
+  Future<void> _toggleLike(RemoteDashboardLayout layout) async {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final liked = !layout.likedByMe;
+    final nextCount = layout.likeCount + (liked ? 1 : -1);
+    _replaceRemote(
+      layout.withLike(
+        likeCount: nextCount < 0 ? 0 : nextCount,
+        likedByMe: liked,
+      ),
+    );
+    try {
+      final updated = await _remote.setLike(
+        layout.id,
+        owner: layout.isMine ? null : layout.owner,
+        liked: liked,
+      );
+      _replaceRemote(updated);
+    } on DashboardLayoutRemoteException catch (error) {
+      _replaceRemote(layout);
+      if (!mounted) return;
+      AppNotice.show(_remoteFailureMessage(l10n, error.failure));
+    } on Exception {
+      _replaceRemote(layout);
+      if (!mounted) return;
+      AppNotice.show(l10n.dashboardLayoutLikeFailed);
+    }
+  }
+
+  void _replaceRemote(RemoteDashboardLayout updated) {
+    final layouts = _remoteLayouts;
+    if (!mounted || layouts == null) return;
+    final index = layouts.indexWhere(
+      (entry) => entry.id == updated.id && entry.owner == updated.owner,
+    );
+    if (index < 0) return;
+    setState(() => layouts[index] = updated);
+  }
+
   Future<void> _renameRemote(RemoteDashboardLayout layout) async {
+    if (!layout.isMine) return;
     final l10n = AppLocalizations.of(context);
     final name = await _promptName(
       title: l10n.dashboardLayoutRenameTitle,
@@ -672,6 +743,7 @@ class _DashboardLayoutManagerSheetState
   }
 
   Future<void> _deleteRemote(RemoteDashboardLayout layout) async {
+    if (!layout.isMine) return;
     final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
       message: l10n.dashboardLayoutDeleteRemoteConfirm(layout.name),
@@ -925,6 +997,11 @@ class _DashboardLayoutManagerSheetState
     required List<Enum> actions,
     required ValueChanged<Enum> onAction,
     void Function(int index)? onRenamePage,
+    String owner = '',
+    bool isMine = false,
+    int? likeCount,
+    bool likedByMe = false,
+    VoidCallback? onToggleLike,
   }) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
@@ -944,7 +1021,46 @@ class _DashboardLayoutManagerSheetState
           Icons.view_quilt_outlined,
           color: theme.colorScheme.primary,
         ),
-        title: Text(name),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            if (owner.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  color: isMine
+                      ? theme.colorScheme.primaryContainer
+                      : theme.colorScheme.surfaceContainerHighest,
+                ),
+                child: Text(
+                  isMine
+                      ? '@$owner · ${l10n.dashboardLayoutYou}'
+                      : '@$owner',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: isMine
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+            if (onToggleLike != null) ...[
+              const Spacer(),
+              _LikeButton(
+                count: likeCount ?? 0,
+                liked: likedByMe,
+                tooltip: likedByMe
+                    ? l10n.dashboardLayoutUnlike
+                    : l10n.dashboardLayoutLike,
+                onPressed: _busy ? null : onToggleLike,
+              ),
+            ],
+          ],
+        ),
         subtitle: Text(
           subtitle,
           maxLines: 1,
@@ -1031,9 +1147,51 @@ class _DashboardLayoutManagerSheetState
     ThemeData theme,
     AppLocalizations l10n,
   ) {
+    final search = Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        onChanged: _onSearchChanged,
+        onSubmitted: (value) {
+          _searchDebounce?.cancel();
+          final query = value.trim();
+          if (query == _query) return;
+          _query = query;
+          unawaited(_refreshRemote());
+        },
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: l10n.dashboardLayoutSearchHint,
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: l10n.cancel,
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: () {
+                    _searchDebounce?.cancel();
+                    _searchController.clear();
+                    if (_query.isEmpty) {
+                      setState(() {});
+                      return;
+                    }
+                    _query = '';
+                    setState(() {});
+                    unawaited(_refreshRemote());
+                  },
+                ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+    );
+
     final failure = _remoteFailure;
     if (failure != null) {
       return [
+        search,
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
@@ -1056,26 +1214,43 @@ class _DashboardLayoutManagerSheetState
     }
     final layouts = _remoteLayouts;
     if (layouts == null) {
-      return const [
-        Padding(
+      return [
+        search,
+        const Padding(
           padding: EdgeInsets.symmetric(vertical: 24),
           child: Center(child: CircularProgressIndicator()),
         ),
       ];
     }
-    if (layouts.isEmpty) return [_hint(l10n.dashboardLayoutRemoteEmpty)];
+    if (layouts.isEmpty) {
+      return [
+        search,
+        _hint(
+          _query.isEmpty
+              ? l10n.dashboardLayoutRemoteEmpty
+              : l10n.dashboardLayoutNoMatches,
+        ),
+      ];
+    }
     return [
+      search,
       for (final layout in layouts)
         _layoutTile(
           context: context,
           name: layout.name,
           pageTitles: layout.pageTitles,
+          owner: layout.owner,
+          isMine: layout.isMine,
           footer: layout.updatedAt == null
               ? ''
               : l10n.dashboardLayoutUpdatedAt(
                   _formatDate(context, layout.updatedAt!),
                 ),
-          actions: _RemoteAction.values,
+          // Other pilots' layouts can be applied, but only their owner may
+          // rename or delete them.
+          actions: layout.isMine
+              ? _RemoteAction.values
+              : const [_RemoteAction.apply],
           onAction: (action) {
             switch (action) {
               case _RemoteAction.apply:
@@ -1086,7 +1261,12 @@ class _DashboardLayoutManagerSheetState
                 unawaited(_deleteRemote(layout));
             }
           },
-          onRenamePage: (index) => unawaited(_renameRemotePage(layout, index)),
+          onRenamePage: layout.isMine
+              ? (index) => unawaited(_renameRemotePage(layout, index))
+              : null,
+          likeCount: layout.likeCount,
+          likedByMe: layout.likedByMe,
+          onToggleLike: () => unawaited(_toggleLike(layout)),
         ),
     ];
   }
@@ -1179,6 +1359,43 @@ class _DashboardLayoutManagerSheetState
       alwaysUse24HourFormat: true,
     );
     return '${localizations.formatShortDate(date)} $time';
+  }
+}
+
+/// Compact like toggle showing the current like count.
+class _LikeButton extends StatelessWidget {
+  const _LikeButton({
+    required this.count,
+    required this.liked,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final int count;
+  final bool liked;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: TextButton.icon(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          foregroundColor: liked
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        icon: Icon(liked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 18),
+        label: Text('$count'),
+      ),
+    );
   }
 }
 

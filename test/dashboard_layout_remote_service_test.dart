@@ -83,6 +83,101 @@ void main() {
     expect(layouts.first.updatedAt, isNotNull);
   });
 
+  test('lists every pilot with owner details and a search term', () async {
+    late http.Request seen;
+    final service = _service(
+      MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'layouts': [
+              {
+                ..._summary('layout_1', name: 'Mine'),
+                'owner': 'sky_rider',
+                'is_mine': true,
+              },
+              {
+                ..._summary('layout_1', name: 'Shared'),
+                'owner': 'cloud_nine',
+                'owner_name': 'Cloud Nine',
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+
+    final layouts = await service.list(allUsers: true, query: ' climb ');
+    expect(seen.url.queryParameters['scope'], 'all');
+    expect(seen.url.queryParameters['q'], 'climb');
+    expect(layouts, hasLength(2));
+    expect(layouts.first.owner, 'sky_rider');
+    expect(layouts.first.isMine, isTrue);
+    expect(layouts.last.owner, 'cloud_nine');
+    expect(layouts.last.ownerName, 'Cloud Nine');
+    expect(layouts.last.isMine, isFalse);
+  });
+
+  test('addresses another pilot layout by owner when downloading', () async {
+    final bundle = LayoutConfigIO.instance.buildBundleMap(_sampleLayout());
+    late http.Request seen;
+    final service = _service(
+      MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'layout': {..._summary('layout_1'), 'bundle': bundle},
+          }),
+          200,
+        );
+      }),
+    );
+
+    await service.download('layout_1', owner: 'cloud_nine');
+    expect(seen.url.queryParameters['owner'], 'cloud_nine');
+  });
+
+  test('likes and unlikes a layout and reads the new count', () async {
+    late http.Request seen;
+    var likedByMe = true;
+    final service = _service(
+      MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'layout': {
+              ..._summary('layout_1'),
+              'like_count': 7,
+              'liked_by_me': likedByMe,
+            },
+          }),
+          200,
+        );
+      }),
+    );
+
+    final liked = await service.setLike(
+      'layout_1',
+      owner: 'cloud_nine',
+      liked: true,
+    );
+    expect(seen.method, 'POST');
+    expect(seen.url.toString(), '$_endpoint/layout_1/like?owner=cloud_nine');
+    expect(liked.likeCount, 7);
+    expect(liked.likedByMe, isTrue);
+
+    likedByMe = false;
+    final unliked = await service.setLike(
+      'layout_1',
+      owner: 'cloud_nine',
+      liked: false,
+    );
+    expect(seen.method, 'DELETE');
+    expect(unliked.likeCount, 7);
+    expect(unliked.likedByMe, isFalse);
+  });
+
   test('rejects malformed server payloads', () async {
     final service = _service(
       MockClient(

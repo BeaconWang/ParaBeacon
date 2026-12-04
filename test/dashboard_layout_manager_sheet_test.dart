@@ -48,6 +48,12 @@ Finder _dialogButton(String label) => find.descendant(
   matching: find.widgetWithText(FilledButton, label),
 );
 
+/// The dialog's text field (the sheet has a search field of its own).
+Finder _dialogField() => find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.byType(TextField),
+);
+
 /// Advances animations without requiring the tree to become idle: the sheet
 /// shows indeterminate progress indicators while it fetches server layouts,
 /// which never "settle".
@@ -150,7 +156,7 @@ void main() {
 
     await tester.tap(find.text('Save current layout'));
     await _advance(tester);
-    await tester.enterText(find.byType(TextField), 'Widget layout');
+    await tester.enterText(_dialogField(), 'Widget layout');
     await tester.tap(_dialogButton('Save'));
     await _advance(tester);
 
@@ -241,7 +247,7 @@ void main() {
     await _advance(tester);
     await tester.tap(find.text('Rename'));
     await _advance(tester);
-    await tester.enterText(find.byType(TextField), 'New name');
+    await tester.enterText(_dialogField(), 'New name');
     await tester.tap(_dialogButton('Save'));
     await _advance(tester);
 
@@ -266,7 +272,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.edit_outlined).first);
     await _advance(tester);
-    await tester.enterText(find.byType(TextField), 'Climb');
+    await tester.enterText(_dialogField(), 'Climb');
     await tester.tap(_dialogButton('Save'));
     await _advance(tester);
 
@@ -293,7 +299,7 @@ void main() {
     await _advance(tester);
     await tester.tap(find.byIcon(Icons.edit_outlined).last);
     await _advance(tester);
-    await tester.enterText(find.byType(TextField), 'Thermals');
+    await tester.enterText(_dialogField(), 'Thermals');
     await tester.tap(_dialogButton('Save'));
     await _advance(tester);
 

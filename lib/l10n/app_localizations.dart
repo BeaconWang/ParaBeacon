@@ -11443,6 +11443,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Page to apply'**
   String get dashboardLayoutApplyChoosePage;
+
+  /// No description provided for @dashboardLayoutSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search layouts, pages or pilots'**
+  String get dashboardLayoutSearchHint;
+
+  /// No description provided for @dashboardLayoutYou.
+  ///
+  /// In en, this message translates to:
+  /// **'you'**
+  String get dashboardLayoutYou;
+
+  /// No description provided for @dashboardLayoutNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No layouts match your search.'**
+  String get dashboardLayoutNoMatches;
+
+  /// No description provided for @dashboardLayoutLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get dashboardLayoutLike;
+
+  /// No description provided for @dashboardLayoutUnlike.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlike'**
+  String get dashboardLayoutUnlike;
+
+  /// No description provided for @dashboardLayoutLikeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to update the like.'**
+  String get dashboardLayoutLikeFailed;
 }
 
 class _AppLocalizationsDelegate

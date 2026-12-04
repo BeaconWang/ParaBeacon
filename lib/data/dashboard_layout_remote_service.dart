@@ -43,6 +43,11 @@ class RemoteDashboardLayout {
     required this.gridSize,
     required this.pageTitles,
     this.updatedAt,
+    this.owner = '',
+    this.ownerName = '',
+    this.isMine = false,
+    this.likeCount = 0,
+    this.likedByMe = false,
   });
 
   final String id;
@@ -54,7 +59,39 @@ class RemoteDashboardLayout {
 
   final DateTime? updatedAt;
 
+  /// Username of the pilot who uploaded the layout.
+  final String owner;
+
+  /// Optional display name of that pilot.
+  final String ownerName;
+
+  /// True when the layout belongs to the signed-in account.
+  final bool isMine;
+
+  /// How many pilots liked this layout.
+  final int likeCount;
+
+  /// True when the signed-in account already liked this layout.
+  final bool likedByMe;
+
   int get pageCount => pageTitles.length;
+
+  /// A copy with the like state replaced, used for optimistic UI updates.
+  RemoteDashboardLayout withLike({
+    required int likeCount,
+    required bool likedByMe,
+  }) => RemoteDashboardLayout(
+    id: id,
+    name: name,
+    gridSize: gridSize,
+    pageTitles: pageTitles,
+    updatedAt: updatedAt,
+    owner: owner,
+    ownerName: ownerName,
+    isMine: isMine,
+    likeCount: likeCount,
+    likedByMe: likedByMe,
+  );
 
   /// Parses a server summary, returning null when it is not structurally valid.
   static RemoteDashboardLayout? tryParse(Object? value) {
@@ -63,6 +100,9 @@ class RemoteDashboardLayout {
     final name = value['name'];
     final gridSize = value['grid_size'];
     final titlesJson = value['page_titles'];
+    final ownerValue = value['owner'];
+    final ownerNameValue = value['owner_name'];
+    final isMineValue = value['is_mine'];
     if (id is! String ||
         !DashboardLayoutRemoteService.isValidLayoutId(id) ||
         name is! String ||
@@ -75,7 +115,13 @@ class RemoteDashboardLayout {
         gridSize > 120 ||
         titlesJson is! List ||
         titlesJson.isEmpty ||
-        titlesJson.length > DashboardLayoutRemoteService.maxPages) {
+        titlesJson.length > DashboardLayoutRemoteService.maxPages ||
+        (ownerValue != null &&
+            (ownerValue is! String ||
+                ownerValue.runes.length > 32 ||
+                ownerValue.contains(RegExp(r'[\x00-\x1f\x7f]')))) ||
+        (ownerNameValue != null &&
+            (ownerNameValue is! String || ownerNameValue.runes.length > 64))) {
       return null;
     }
 
@@ -90,6 +136,8 @@ class RemoteDashboardLayout {
       titles.add(title is String && title.isNotEmpty ? title : null);
     }
 
+    final likeCountValue = value['like_count'];
+    final likeCount = likeCountValue is num ? likeCountValue.toInt() : 0;
     final updatedAtValue = value['updated_at'];
     return RemoteDashboardLayout(
       id: id,
@@ -99,6 +147,11 @@ class RemoteDashboardLayout {
       updatedAt: updatedAtValue is String
           ? DateTime.tryParse(updatedAtValue)?.toLocal()
           : null,
+      owner: ownerValue is String ? ownerValue.trim() : '',
+      ownerName: ownerNameValue is String ? ownerNameValue.trim() : '',
+      isMine: isMineValue == true,
+      likeCount: likeCount < 0 ? 0 : likeCount,
+      likedByMe: value['liked_by_me'] == true,
     );
   }
 }
@@ -121,6 +174,10 @@ class DashboardLayoutRemoteService {
 
   static const Duration _requestTimeout = Duration(seconds: 30);
   static const int maxLayouts = 50;
+
+  /// Cap for the cross-account listing (`scope=all`), which spans every pilot.
+  static const int maxListedLayouts = 200;
+
   static const int maxPages = 100;
   static const int maxNameRunes = 60;
   static const int maxBundleBytes = 5 * 1024 * 1024;
@@ -155,12 +212,24 @@ class DashboardLayoutRemoteService {
     return buffer.toString();
   }
 
-  /// Lists the layouts stored on the server, newest first.
-  Future<List<RemoteDashboardLayout>> list() async {
-    final response = await _send('GET');
+  /// Lists layouts stored on the server, newest first.
+  ///
+  /// With [allUsers] the server returns every pilot's layouts (the caller's own
+  /// layouts first, each carrying its owner's username); [query] filters on
+  /// owner, layout name and page text.
+  Future<List<RemoteDashboardLayout>> list({
+    bool allUsers = false,
+    String? query,
+  }) async {
+    final parameters = <String, String>{
+      if (allUsers) 'scope': 'all',
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+    };
+    final response = await _send('GET', queryParameters: parameters);
     final payload = _decodeObject(response);
     final entries = payload['layouts'];
-    if (entries is! List || entries.length > maxLayouts) {
+    final limit = allUsers ? maxListedLayouts : maxLayouts;
+    if (entries is! List || entries.length > limit) {
       throw const DashboardLayoutRemoteException(
         DashboardLayoutRemoteFailure.server,
       );
@@ -179,8 +248,17 @@ class DashboardLayoutRemoteService {
   }
 
   /// Downloads a stored layout and validates it before it can be applied.
-  Future<SavedLayout> download(String id) async {
-    final response = await _send('GET', id: id);
+  ///
+  /// [owner] addresses a layout published by another pilot (ids are only unique
+  /// per account).
+  Future<SavedLayout> download(String id, {String? owner}) async {
+    final response = await _send(
+      'GET',
+      id: id,
+      queryParameters: {
+        if (owner != null && owner.trim().isNotEmpty) 'owner': owner.trim(),
+      },
+    );
     final layout = _decodeObject(response)['layout'];
     if (layout is! Map<String, dynamic> || layout['id'] != id) {
       throw const DashboardLayoutRemoteException(
@@ -253,6 +331,26 @@ class DashboardLayoutRemoteService {
     await _send('DELETE', id: id, expectedStatus: 204);
   }
 
+  /// Likes ([liked] true) or unlikes a layout and returns its fresh counts.
+  ///
+  /// [owner] addresses a layout published by another pilot, because ids are
+  /// only unique per account.
+  Future<RemoteDashboardLayout> setLike(
+    String id, {
+    String? owner,
+    required bool liked,
+  }) async {
+    final response = await _send(
+      liked ? 'POST' : 'DELETE',
+      id: id,
+      action: 'like',
+      queryParameters: {
+        if (owner != null && owner.trim().isNotEmpty) 'owner': owner.trim(),
+      },
+    );
+    return _parseUploadedLayout(response, id);
+  }
+
   RemoteDashboardLayout _parseUploadedLayout(http.Response response, String id) {
     final value = _decodeObject(response)['layout'];
     final layout = RemoteDashboardLayout.tryParse(value);
@@ -264,23 +362,43 @@ class DashboardLayoutRemoteService {
     return layout;
   }
 
-  Uri _uriFor(String? id) {
-    if (id == null) return _endpoint;
-    if (!isValidLayoutId(id)) {
-      throw const DashboardLayoutRemoteException(
-        DashboardLayoutRemoteFailure.notFound,
-      );
+  Uri _uriFor(
+    String? id,
+    Map<String, String>? queryParameters, {
+    String? action,
+  }) {
+    final Uri uri;
+    if (id == null) {
+      uri = _endpoint;
+    } else {
+      if (!isValidLayoutId(id)) {
+        throw const DashboardLayoutRemoteException(
+          DashboardLayoutRemoteFailure.notFound,
+        );
+      }
+      final path = action == null
+          ? '${_endpoint.path}/$id'
+          : '${_endpoint.path}/$id/$action';
+      uri = _endpoint.replace(path: path);
     }
-    return _endpoint.replace(path: '${_endpoint.path}/$id');
+    if (queryParameters == null || queryParameters.isEmpty) return uri;
+    return uri.replace(
+      queryParameters: {...uri.queryParameters, ...queryParameters},
+    );
   }
 
   Future<http.Response> _send(
     String method, {
     String? id,
     String? body,
+    String? action,
+    Map<String, String>? queryParameters,
     int expectedStatus = 200,
   }) async {
-    final request = http.Request(method, _uriFor(id))
+    final request = http.Request(
+      method,
+      _uriFor(id, queryParameters, action: action),
+    )
       ..followRedirects = false
       ..headers.addAll(await _headers());
     if (body != null) request.body = body;

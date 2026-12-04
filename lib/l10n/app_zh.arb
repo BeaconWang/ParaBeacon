@@ -2210,5 +2210,11 @@
   "dashboardLayoutApplyEntireSubtitle": "替换仪表盘的所有页面。",
   "dashboardLayoutApplyPage": "仅当前页",
   "dashboardLayoutApplyPageSubtitle": "只替换当前显示的页面。",
-  "dashboardLayoutApplyChoosePage": "要应用的页面"
+  "dashboardLayoutApplyChoosePage": "要应用的页面",
+  "dashboardLayoutSearchHint": "搜索布局、页面或飞行员",
+  "dashboardLayoutYou": "我",
+  "dashboardLayoutNoMatches": "没有匹配的布局。",
+  "dashboardLayoutLike": "点赞",
+  "dashboardLayoutUnlike": "取消点赞",
+  "dashboardLayoutLikeFailed": "无法更新点赞。"
 }

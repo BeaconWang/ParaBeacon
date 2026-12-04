@@ -6272,4 +6272,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardLayoutApplyChoosePage => 'Page to apply';
+
+  @override
+  String get dashboardLayoutSearchHint => 'Search layouts, pages or pilots';
+
+  @override
+  String get dashboardLayoutYou => 'you';
+
+  @override
+  String get dashboardLayoutNoMatches => 'No layouts match your search.';
+
+  @override
+  String get dashboardLayoutLike => 'Like';
+
+  @override
+  String get dashboardLayoutUnlike => 'Unlike';
+
+  @override
+  String get dashboardLayoutLikeFailed => 'Unable to update the like.';
 }

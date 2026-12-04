@@ -6045,4 +6045,345 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dashboardLayoutUsingAsTemplate => '已用作页面模板';
+
+  @override
+  String get airspaceEditor => '空域编辑';
+
+  @override
+  String get airspaceEditorSubtitle => '绘制、编辑、导入与导出空域';
+
+  @override
+  String airspaceEditorSummary(int total, int active) {
+    return '共 $total 个 · 启用 $active 个';
+  }
+
+  @override
+  String get airspaceEditorEmptySummary => '暂无空域';
+
+  @override
+  String get airspaceTabMap => '地图';
+
+  @override
+  String get airspaceTabLibrary => '空域库';
+
+  @override
+  String get airspaceTabIo => '导入/导出';
+
+  @override
+  String get airspaceMapTitle => '空域标绘与编辑图';
+
+  @override
+  String airspaceMapActiveStats(int active, int total) {
+    return '启用 $active / $total 区';
+  }
+
+  @override
+  String airspaceMapScale(String value) {
+    return '比例尺 $value km';
+  }
+
+  @override
+  String get airspaceDrawPolygonTitle => '多边形空域绘制中';
+
+  @override
+  String airspaceDrawPolygonMeta(int count, String area) {
+    return '已落点 $count 个 · 面积 $area km²';
+  }
+
+  @override
+  String get airspaceDrawCircleTitle => '圆形空域创建模式';
+
+  @override
+  String get airspaceDrawCircleMeta => '点击地图任意位置作为圆心生成圆形空域';
+
+  @override
+  String get airspaceUndo => '撤销';
+
+  @override
+  String get airspaceFinishDrawing => '完成绘制';
+
+  @override
+  String get airspaceGeometryEdit => '几何编辑';
+
+  @override
+  String get airspacePropertiesAndVertices => '属性/顶点表';
+
+  @override
+  String airspacePolygonMetrics(String area, String perimeter) {
+    return '$area km² · 周长 $perimeter km';
+  }
+
+  @override
+  String get airspaceNudgeNorth => '北移（纬度 +0.0005°）';
+
+  @override
+  String get airspaceNudgeSouth => '南移（纬度 −0.0005°）';
+
+  @override
+  String get airspaceNudgeWest => '西移（经度 −0.0005°）';
+
+  @override
+  String get airspaceNudgeEast => '东移（经度 +0.0005°）';
+
+  @override
+  String get airspaceDeleteVertex => '删点';
+
+  @override
+  String get airspaceToolSelect => '点选/编辑';
+
+  @override
+  String get airspaceToolPolygon => '画多边形';
+
+  @override
+  String get airspaceToolCircle => '画圆形区';
+
+  @override
+  String get airspaceZoomIn => '放大';
+
+  @override
+  String get airspaceZoomOut => '缩小';
+
+  @override
+  String get airspaceZoomReset => '重置视图';
+
+  @override
+  String get airspaceDrawerTitle => '空域属性与顶点坐标编辑';
+
+  @override
+  String get airspaceDuplicate => '复制';
+
+  @override
+  String get airspacePropertiesTab => '属性';
+
+  @override
+  String airspaceVerticesTab(int count) {
+    return '顶点（$count）';
+  }
+
+  @override
+  String get airspaceNameLabel => '空域名称 (AN)';
+
+  @override
+  String get airspaceEnabled => '启用';
+
+  @override
+  String get airspaceClassLabel => '空域类型 / 等级 (AC)';
+
+  @override
+  String get airspaceClassCtr => 'CTR 管制';
+
+  @override
+  String get airspaceClassTma => 'TMA 终端';
+
+  @override
+  String get airspaceClassRestricted => 'R 限制区';
+
+  @override
+  String get airspaceClassProhibited => 'P 禁飞区';
+
+  @override
+  String get airspaceClassDanger => 'D 危险区';
+
+  @override
+  String get airspaceClassGunnery => 'Q 炮射区';
+
+  @override
+  String get airspaceClassGliding => 'G 滑翔区';
+
+  @override
+  String get airspaceAltitudeBand => '高度上下限 (AL / AH)';
+
+  @override
+  String get airspaceMeters => '米 (m)';
+
+  @override
+  String get airspaceFeet => '英尺 (ft)';
+
+  @override
+  String get airspaceLowerLimit => '下限 (AL)';
+
+  @override
+  String get airspaceUpperLimit => '上限 (AH)';
+
+  @override
+  String get airspaceCircleRadiusLabel => '圆形空域半径 (DC)';
+
+  @override
+  String get airspaceFrequency => '频率 (MHz)';
+
+  @override
+  String get airspaceNote => '空域备注';
+
+  @override
+  String get airspaceVertexSequence => 'WGS84 顶点序列（纬度 / 经度）';
+
+  @override
+  String get airspaceInsertVertex => '+ 插入顶点';
+
+  @override
+  String get airspaceSaveChanges => '保存更改';
+
+  @override
+  String get airspaceLibraryTitle => '空域库管理';
+
+  @override
+  String get airspaceLibrarySubtitle => '检索、筛选、复制与批量启用/停用空域';
+
+  @override
+  String get airspaceBatchOperations => '批量操作';
+
+  @override
+  String get airspaceExitBatch => '退出批量';
+
+  @override
+  String get airspaceNew => '+ 新建';
+
+  @override
+  String airspaceSelectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get airspaceBatchEnable => '批量启用';
+
+  @override
+  String get airspaceBatchDisable => '批量停用';
+
+  @override
+  String get airspaceExportSelected => '导出选中';
+
+  @override
+  String get airspaceSearchHint => '搜索空域名称、等级或频率…';
+
+  @override
+  String get airspaceFilterAll => '全部';
+
+  @override
+  String get airspaceFilterCtrTma => 'CTR / TMA';
+
+  @override
+  String get airspaceFilterRpd => 'R / P / D';
+
+  @override
+  String get airspaceFilterGq => 'G / Q';
+
+  @override
+  String get airspaceEmptyLibrary => '还没有空域。点击「新建」在地图上绘制第一个空域。';
+
+  @override
+  String get airspaceNoMatches => '未找到匹配的空域';
+
+  @override
+  String get airspaceLocateVertices => '定位顶点';
+
+  @override
+  String get airspaceIoTitle => 'OpenAir / GeoJSON';
+
+  @override
+  String get airspaceIoSubtitle => '实时生成标准空域文本，或将 OpenAir 片段解析导入编辑器';
+
+  @override
+  String get airspaceCopyCode => '复制代码';
+
+  @override
+  String get airspaceImportTitle => 'OpenAir 文本解析导入';
+
+  @override
+  String get airspaceFillSample => '填充示例文本';
+
+  @override
+  String get airspaceParseImport => '解析并添加到地图';
+
+  @override
+  String get airspaceImportHint => '粘贴标准 OpenAir 代码 (AC / AN / AL / AH / DP)…';
+
+  @override
+  String get airspaceSampleOpenAir =>
+      '* 仅为示例数据，请替换为你自己的空域\nAC D\nAN 示例危险区\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E';
+
+  @override
+  String airspaceSaved(String name) {
+    return '已保存「$name」';
+  }
+
+  @override
+  String airspaceCreated(String name) {
+    return '已创建「$name」';
+  }
+
+  @override
+  String airspaceDeleted(String name) {
+    return '已删除「$name」';
+  }
+
+  @override
+  String airspaceDuplicated(String name) {
+    return '已复制「$name」';
+  }
+
+  @override
+  String airspaceCopiedCode(String format) {
+    return '已复制 $format 代码';
+  }
+
+  @override
+  String airspaceImported(int count) {
+    return '已导入 $count 个空域';
+  }
+
+  @override
+  String get airspaceImportNone => '未解析到可用空域，请检查 OpenAir 文本';
+
+  @override
+  String airspaceImportSkipped(int count) {
+    return '已跳过 $count 条无效记录';
+  }
+
+  @override
+  String get airspaceMinimumVertices => '多边形至少需要 3 个顶点';
+
+  @override
+  String airspaceVertexInserted(int index) {
+    return '已插入顶点 V$index';
+  }
+
+  @override
+  String get airspaceVertexDeleted => '已删除选中顶点';
+
+  @override
+  String get airspaceCircleCreated => '已创建圆形空域，可拖动边缘手柄调整半径';
+
+  @override
+  String get airspaceGeometryDone => '已完成几何编辑';
+
+  @override
+  String get airspaceMapReset => '已重置地图视野';
+
+  @override
+  String get airspaceNameRequired => '请输入空域名称';
+
+  @override
+  String airspaceDefaultPolygonName(int index) {
+    return '新建多边形空域 #$index';
+  }
+
+  @override
+  String airspaceDefaultCircleName(int index) {
+    return '新建圆形空域 #$index';
+  }
+
+  @override
+  String get airspaceCircleCenter => '圆心坐标 (WGS84)';
+
+  @override
+  String get airspaceLatitude => '纬度';
+
+  @override
+  String get airspaceLongitude => '经度';
+
+  @override
+  String get airspaceMapSource => '地图源';
+
+  @override
+  String get airspaceMapSourceGrid => '战术网格（无底图）';
 }

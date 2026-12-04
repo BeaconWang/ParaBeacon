@@ -17,6 +17,7 @@ import 'controls/map_picker_sheet.dart' show MapPickerDefaults;
 import 'controls/position_sharing_dialog.dart';
 import 'dash_grid_page.dart';
 import 'data/aircraft_settings.dart';
+import 'data/airspace_editor_store.dart';
 import 'data/airspace_store.dart';
 import 'data/app_update_service.dart';
 import 'data/asfc_auth_service.dart';
@@ -331,6 +332,10 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // Load airspace data if the pilot has dropped an OpenAir file; failure is
     // best-effort and leaves the map without airspace overlays.
     AirspaceStore.instance.warmup();
+
+    // Restore the pilot's own airspaces drawn in the Preferences editor so the
+    // library list and counts are correct before the sheet is opened.
+    AirspaceEditorStore.instance.load();
 
     // Load the user's persisted Vario sound profile and apply it to the audio
     // engine (no-op beyond defaults on first launch).

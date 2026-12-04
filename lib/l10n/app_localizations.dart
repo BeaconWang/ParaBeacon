@@ -11503,6 +11503,618 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Used as the page layout template'**
   String get dashboardLayoutUsingAsTemplate;
+
+  /// No description provided for @airspaceEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace editor'**
+  String get airspaceEditor;
+
+  /// No description provided for @airspaceEditorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw, edit, and import or export airspace volumes'**
+  String get airspaceEditorSubtitle;
+
+  /// No description provided for @airspaceEditorSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} volumes · {active} enabled'**
+  String airspaceEditorSummary(int total, int active);
+
+  /// No description provided for @airspaceEditorEmptySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'No volumes yet'**
+  String get airspaceEditorEmptySummary;
+
+  /// No description provided for @airspaceTabMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get airspaceTabMap;
+
+  /// No description provided for @airspaceTabLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get airspaceTabLibrary;
+
+  /// No description provided for @airspaceTabIo.
+  ///
+  /// In en, this message translates to:
+  /// **'Import/export'**
+  String get airspaceTabIo;
+
+  /// No description provided for @airspaceMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace drawing and editing map'**
+  String get airspaceMapTitle;
+
+  /// No description provided for @airspaceMapActiveStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} of {total} enabled'**
+  String airspaceMapActiveStats(int active, int total);
+
+  /// No description provided for @airspaceMapScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale {value} km'**
+  String airspaceMapScale(String value);
+
+  /// No description provided for @airspaceDrawPolygonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing polygon airspace'**
+  String get airspaceDrawPolygonTitle;
+
+  /// No description provided for @airspaceDrawPolygonMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} points · {area} km²'**
+  String airspaceDrawPolygonMeta(int count, String area);
+
+  /// No description provided for @airspaceDrawCircleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle airspace mode'**
+  String get airspaceDrawCircleTitle;
+
+  /// No description provided for @airspaceDrawCircleMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap anywhere on the map to place the centre'**
+  String get airspaceDrawCircleMeta;
+
+  /// No description provided for @airspaceUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get airspaceUndo;
+
+  /// No description provided for @airspaceFinishDrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish drawing'**
+  String get airspaceFinishDrawing;
+
+  /// No description provided for @airspaceGeometryEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Geometry'**
+  String get airspaceGeometryEdit;
+
+  /// No description provided for @airspacePropertiesAndVertices.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties / vertices'**
+  String get airspacePropertiesAndVertices;
+
+  /// No description provided for @airspacePolygonMetrics.
+  ///
+  /// In en, this message translates to:
+  /// **'{area} km² · perimeter {perimeter} km'**
+  String airspacePolygonMetrics(String area, String perimeter);
+
+  /// No description provided for @airspaceNudgeNorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Move north (lat +0.0005°)'**
+  String get airspaceNudgeNorth;
+
+  /// No description provided for @airspaceNudgeSouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Move south (lat −0.0005°)'**
+  String get airspaceNudgeSouth;
+
+  /// No description provided for @airspaceNudgeWest.
+  ///
+  /// In en, this message translates to:
+  /// **'Move west (lon −0.0005°)'**
+  String get airspaceNudgeWest;
+
+  /// No description provided for @airspaceNudgeEast.
+  ///
+  /// In en, this message translates to:
+  /// **'Move east (lon +0.0005°)'**
+  String get airspaceNudgeEast;
+
+  /// No description provided for @airspaceDeleteVertex.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete point'**
+  String get airspaceDeleteVertex;
+
+  /// No description provided for @airspaceToolSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select / edit'**
+  String get airspaceToolSelect;
+
+  /// No description provided for @airspaceToolPolygon.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw polygon'**
+  String get airspaceToolPolygon;
+
+  /// No description provided for @airspaceToolCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw circle'**
+  String get airspaceToolCircle;
+
+  /// No description provided for @airspaceZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get airspaceZoomIn;
+
+  /// No description provided for @airspaceZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get airspaceZoomOut;
+
+  /// No description provided for @airspaceZoomReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset view'**
+  String get airspaceZoomReset;
+
+  /// No description provided for @airspaceDrawerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace properties and vertices'**
+  String get airspaceDrawerTitle;
+
+  /// No description provided for @airspaceDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get airspaceDuplicate;
+
+  /// No description provided for @airspacePropertiesTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get airspacePropertiesTab;
+
+  /// No description provided for @airspaceVerticesTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertices ({count})'**
+  String airspaceVerticesTab(int count);
+
+  /// No description provided for @airspaceNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace name (AN)'**
+  String get airspaceNameLabel;
+
+  /// No description provided for @airspaceEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get airspaceEnabled;
+
+  /// No description provided for @airspaceClassLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Class (AC)'**
+  String get airspaceClassLabel;
+
+  /// No description provided for @airspaceClassCtr.
+  ///
+  /// In en, this message translates to:
+  /// **'CTR control'**
+  String get airspaceClassCtr;
+
+  /// No description provided for @airspaceClassTma.
+  ///
+  /// In en, this message translates to:
+  /// **'TMA terminal'**
+  String get airspaceClassTma;
+
+  /// No description provided for @airspaceClassRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'R restricted'**
+  String get airspaceClassRestricted;
+
+  /// No description provided for @airspaceClassProhibited.
+  ///
+  /// In en, this message translates to:
+  /// **'P prohibited'**
+  String get airspaceClassProhibited;
+
+  /// No description provided for @airspaceClassDanger.
+  ///
+  /// In en, this message translates to:
+  /// **'D danger'**
+  String get airspaceClassDanger;
+
+  /// No description provided for @airspaceClassGunnery.
+  ///
+  /// In en, this message translates to:
+  /// **'Q gunnery'**
+  String get airspaceClassGunnery;
+
+  /// No description provided for @airspaceClassGliding.
+  ///
+  /// In en, this message translates to:
+  /// **'G gliding'**
+  String get airspaceClassGliding;
+
+  /// No description provided for @airspaceAltitudeBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Altitude band (AL / AH)'**
+  String get airspaceAltitudeBand;
+
+  /// No description provided for @airspaceMeters.
+  ///
+  /// In en, this message translates to:
+  /// **'Metres (m)'**
+  String get airspaceMeters;
+
+  /// No description provided for @airspaceFeet.
+  ///
+  /// In en, this message translates to:
+  /// **'Feet (ft)'**
+  String get airspaceFeet;
+
+  /// No description provided for @airspaceLowerLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower (AL)'**
+  String get airspaceLowerLimit;
+
+  /// No description provided for @airspaceUpperLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Upper (AH)'**
+  String get airspaceUpperLimit;
+
+  /// No description provided for @airspaceCircleRadiusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle radius (DC)'**
+  String get airspaceCircleRadiusLabel;
+
+  /// No description provided for @airspaceFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency (MHz)'**
+  String get airspaceFrequency;
+
+  /// No description provided for @airspaceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remark'**
+  String get airspaceNote;
+
+  /// No description provided for @airspaceVertexSequence.
+  ///
+  /// In en, this message translates to:
+  /// **'WGS84 vertices (latitude / longitude)'**
+  String get airspaceVertexSequence;
+
+  /// No description provided for @airspaceInsertVertex.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert vertex'**
+  String get airspaceInsertVertex;
+
+  /// No description provided for @airspaceSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get airspaceSaveChanges;
+
+  /// No description provided for @airspaceLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace library'**
+  String get airspaceLibraryTitle;
+
+  /// No description provided for @airspaceLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search, filter, duplicate, and batch enable volumes'**
+  String get airspaceLibrarySubtitle;
+
+  /// No description provided for @airspaceBatchOperations.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch'**
+  String get airspaceBatchOperations;
+
+  /// No description provided for @airspaceExitBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit batch'**
+  String get airspaceExitBatch;
+
+  /// No description provided for @airspaceNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get airspaceNew;
+
+  /// No description provided for @airspaceSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String airspaceSelectedCount(int count);
+
+  /// No description provided for @airspaceBatchEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get airspaceBatchEnable;
+
+  /// No description provided for @airspaceBatchDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable'**
+  String get airspaceBatchDisable;
+
+  /// No description provided for @airspaceExportSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Export selected'**
+  String get airspaceExportSelected;
+
+  /// No description provided for @airspaceSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, class, or frequency…'**
+  String get airspaceSearchHint;
+
+  /// No description provided for @airspaceFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get airspaceFilterAll;
+
+  /// No description provided for @airspaceFilterCtrTma.
+  ///
+  /// In en, this message translates to:
+  /// **'CTR / TMA'**
+  String get airspaceFilterCtrTma;
+
+  /// No description provided for @airspaceFilterRpd.
+  ///
+  /// In en, this message translates to:
+  /// **'R / P / D'**
+  String get airspaceFilterRpd;
+
+  /// No description provided for @airspaceFilterGq.
+  ///
+  /// In en, this message translates to:
+  /// **'G / Q'**
+  String get airspaceFilterGq;
+
+  /// No description provided for @airspaceEmptyLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'No airspaces yet. Tap New and draw your first volume on the map.'**
+  String get airspaceEmptyLibrary;
+
+  /// No description provided for @airspaceNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No airspaces match your search.'**
+  String get airspaceNoMatches;
+
+  /// No description provided for @airspaceLocateVertices.
+  ///
+  /// In en, this message translates to:
+  /// **'Locate'**
+  String get airspaceLocateVertices;
+
+  /// No description provided for @airspaceIoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAir / GeoJSON'**
+  String get airspaceIoTitle;
+
+  /// No description provided for @airspaceIoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate standard airspace text, or parse an OpenAir snippet into the editor'**
+  String get airspaceIoSubtitle;
+
+  /// No description provided for @airspaceCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get airspaceCopyCode;
+
+  /// No description provided for @airspaceImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parse OpenAir text'**
+  String get airspaceImportTitle;
+
+  /// No description provided for @airspaceFillSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert sample'**
+  String get airspaceFillSample;
+
+  /// No description provided for @airspaceParseImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Parse and add to map'**
+  String get airspaceParseImport;
+
+  /// No description provided for @airspaceImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste OpenAir code (AC / AN / AL / AH / DP)…'**
+  String get airspaceImportHint;
+
+  /// No description provided for @airspaceSampleOpenAir.
+  ///
+  /// In en, this message translates to:
+  /// **'* Example data only — replace it with your own\nAC D\nAN Example danger area\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E'**
+  String get airspaceSampleOpenAir;
+
+  /// No description provided for @airspaceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved \"{name}\".'**
+  String airspaceSaved(String name);
+
+  /// No description provided for @airspaceCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created \"{name}\".'**
+  String airspaceCreated(String name);
+
+  /// No description provided for @airspaceDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted \"{name}\".'**
+  String airspaceDeleted(String name);
+
+  /// No description provided for @airspaceDuplicated.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicated \"{name}\".'**
+  String airspaceDuplicated(String name);
+
+  /// No description provided for @airspaceCopiedCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {format} code.'**
+  String airspaceCopiedCode(String format);
+
+  /// No description provided for @airspaceImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} airspaces.'**
+  String airspaceImported(int count);
+
+  /// No description provided for @airspaceImportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable airspaces found in that OpenAir text.'**
+  String get airspaceImportNone;
+
+  /// No description provided for @airspaceImportSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {count} invalid record(s).'**
+  String airspaceImportSkipped(int count);
+
+  /// No description provided for @airspaceMinimumVertices.
+  ///
+  /// In en, this message translates to:
+  /// **'A polygon needs at least 3 vertices.'**
+  String get airspaceMinimumVertices;
+
+  /// No description provided for @airspaceVertexInserted.
+  ///
+  /// In en, this message translates to:
+  /// **'Inserted vertex V{index}.'**
+  String airspaceVertexInserted(int index);
+
+  /// No description provided for @airspaceVertexDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted the selected vertex.'**
+  String get airspaceVertexDeleted;
+
+  /// No description provided for @airspaceCircleCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle airspace created. Drag the edge handle to resize it.'**
+  String get airspaceCircleCreated;
+
+  /// No description provided for @airspaceGeometryDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Geometry editing finished.'**
+  String get airspaceGeometryDone;
+
+  /// No description provided for @airspaceMapReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Map view reset.'**
+  String get airspaceMapReset;
+
+  /// No description provided for @airspaceNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an airspace name.'**
+  String get airspaceNameRequired;
+
+  /// No description provided for @airspaceDefaultPolygonName.
+  ///
+  /// In en, this message translates to:
+  /// **'New polygon airspace #{index}'**
+  String airspaceDefaultPolygonName(int index);
+
+  /// No description provided for @airspaceDefaultCircleName.
+  ///
+  /// In en, this message translates to:
+  /// **'New circle airspace #{index}'**
+  String airspaceDefaultCircleName(int index);
+
+  /// No description provided for @airspaceCircleCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle centre (WGS84)'**
+  String get airspaceCircleCenter;
+
+  /// No description provided for @airspaceLatitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Latitude'**
+  String get airspaceLatitude;
+
+  /// No description provided for @airspaceLongitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Longitude'**
+  String get airspaceLongitude;
+
+  /// No description provided for @airspaceMapSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Map source'**
+  String get airspaceMapSource;
+
+  /// No description provided for @airspaceMapSourceGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Tactical grid (no basemap)'**
+  String get airspaceMapSourceGrid;
 }
 
 class _AppLocalizationsDelegate

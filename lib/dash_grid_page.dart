@@ -12,6 +12,7 @@ import 'controls/app_notice.dart';
 import 'controls/accounts_sheet.dart';
 import 'controls/about_sheet.dart';
 import 'controls/aircraft_settings_sheet.dart';
+import 'controls/airspace_editor_sheet.dart';
 import 'controls/auto_flight_settings_sheet.dart';
 import 'controls/live_tracking_settings_sheet.dart';
 import 'controls/add_control_sheet.dart';
@@ -36,6 +37,7 @@ import 'controls/other_settings_sheet.dart';
 import 'controls/landing_points_sheet.dart';
 import 'controls/map_picker_sheet.dart' show showMapPickerSheet;
 import 'data/aircraft_settings.dart';
+import 'data/airspace_editor_store.dart';
 import 'data/dashboard_layout_remote_service.dart';
 import 'data/dashboard_layout_template_source.dart';
 import 'data/dashboard_page_templates.dart';
@@ -877,6 +879,38 @@ class _DashGridPageState extends State<DashGridPage> {
                                 setSheetState(() {});
                               },
                             ),
+                          ),
+                          const Divider(height: 1),
+                          AnimatedBuilder(
+                            animation: AirspaceEditorStore.instance,
+                            builder: (context, _) {
+                              final airspaceStore =
+                                  AirspaceEditorStore.instance;
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  Icons.gpp_maybe_outlined,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                title: Text(l10n.airspaceEditor),
+                                subtitle: Text(
+                                  airspaceStore.entries.isEmpty
+                                      ? l10n.airspaceEditorSubtitle
+                                      : l10n.airspaceEditorSummary(
+                                          airspaceStore.entries.length,
+                                          airspaceStore.activeCount,
+                                        ),
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right,
+                                  size: 20,
+                                ),
+                                onTap: () async {
+                                  await showAirspaceEditorSheet(context);
+                                  setSheetState(() {});
+                                },
+                              );
+                            },
                           ),
                           const Divider(height: 1),
                           ListTile(

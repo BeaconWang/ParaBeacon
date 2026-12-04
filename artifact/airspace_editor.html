@@ -1,0 +1,2010 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AirSpace Mobile - 移动端空域创建与编辑 App 设计稿</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Base & Fallback Styling */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background-color: #090e1a;
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      overflow-x: hidden;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Scrollbar inside Phone Viewport */
+    .phone-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .phone-scroll::-webkit-scrollbar-track { background: transparent; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+
+    /* Tactical Aviation Map Grid */
+    .map-grid-tactical {
+      background-color: #0b1221;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+        linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 72px 72px, 72px 72px, 18px 18px, 18px 18px;
+    }
+
+    /* Mobile Frame (393 x 852) */
+    .phone-shell {
+      width: 393px;
+      height: 852px;
+      border-radius: 48px;
+      background: #0b1120;
+      border: 10px solid #1e293b;
+      box-shadow:
+        0 0 0 2px #334155,
+        0 30px 70px -15px rgba(0, 0, 0, 0.85),
+        0 0 40px rgba(56, 189, 248, 0.08);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transform-origin: top center;
+    }
+
+    /* Bottom Sheet Drawer Transition */
+    .drawer-panel {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .drawer-closed {
+      transform: translateY(105%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .drawer-open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Responsive Scaling for Compact Desktop Viewports */
+    @media (max-height: 940px) {
+      .phone-scale-wrap {
+        transform: scale(0.9);
+        margin-bottom: -85px;
+      }
+    }
+    @media (max-height: 820px) {
+      .phone-scale-wrap {
+        transform: scale(0.82);
+        margin-bottom: -150px;
+      }
+    }
+    @media (max-width: 430px) {
+      .phone-shell {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        border: none;
+      }
+      .phone-scale-wrap {
+        transform: none !important;
+        margin-bottom: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 flex flex-col items-center justify-start min-h-screen">
+
+  <!-- TOP SHOWCASE BAR WITH QUICK STATE SWITCHER -->
+  <header class="w-full bg-slate-900/95 border-b border-slate-800/90 backdrop-blur-md sticky top-0 z-50 px-4 py-2.5">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L3 7l9 5 9-5-9-5zM3 17l9 5 9-5M3 12l9 5 9-5" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-sm text-white tracking-tight">AirSpace Pro Mobile</span>
+            <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">空域创建与编辑原型</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">空域绘制 · 顶点几何编辑 · 属性/坐标抽屉 · 空域库管理 · OpenAir/GeoJSON</p>
+        </div>
+      </div>
+
+      <!-- Quick State Switcher Buttons -->
+      <nav id="showcase-presets" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button type="button" data-preset="create" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-white shadow transition whitespace-nowrap">
+          1. 地图创建
+        </button>
+        <button type="button" data-preset="vertex" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition whitespace-nowrap">
+          2. 顶点编辑
+        </button>
+        <button type="button" data-preset="library" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition whitespace-nowrap">
+          3. 空域库
+        </button>
+        <button type="button" data-preset="io" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition whitespace-nowrap">
+          4. 导入/导出
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN PRESENTATION STAGE -->
+  <main class="flex-1 w-full flex flex-col items-center justify-center py-4 px-2">
+    <div class="phone-scale-wrap">
+      <div class="phone-shell" id="phone-viewport">
+
+        <!-- iOS STATUS BAR & DYNAMIC ISLAND -->
+        <div class="relative z-40 h-11 px-6 pt-2 flex items-center justify-between bg-slate-950/95 text-white select-none shrink-0">
+          <span class="text-xs font-semibold tracking-tight mono">9:41</span>
+          <div class="w-28 h-6 bg-black rounded-full border border-slate-800/80 flex items-center justify-end px-2.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          </div>
+          <div class="flex items-center gap-1.5 text-slate-200">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M2 20h2v-4H2v4zm4 0h2v-7H6v7zm4 0h2V10h-2v10zm4 0h2V6h-2v14zm4 0h2V2h-2v18z"/></svg>
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm-4.9-2.3l1.4 1.4C9.4 16.4 10.6 16 12 16s2.6.4 3.5 1.1l1.4-1.4C15.6 14.6 13.9 14 12 14s-3.6.6-4.9 1.7zm-2.8-2.8l1.4 1.4C7.3 13 9.5 12 12 12s4.7 1 6.3 2.3l1.4-1.4C17.7 11.1 15 10 12 10s-5.7 1.1-7.7 2.9z"/></svg>
+            <div class="w-5 h-2.5 rounded-sm border border-slate-400 p-0.5 flex items-center">
+              <div class="w-full h-full bg-emerald-400 rounded-[1px]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- IN-APP TOAST BANNER -->
+        <div id="app-toast" class="pointer-events-none opacity-0 transition-all duration-200 absolute top-14 left-1/2 -translate-x-1/2 z-50 w-[86%] max-w-[340px]">
+          <div class="bg-slate-900/95 border border-sky-500/50 text-white text-xs font-medium px-3.5 py-2.5 rounded-2xl shadow-2xl backdrop-blur-xl flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+            <span id="app-toast-text" class="truncate">操作已完成</span>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- APP MAIN CONTENT AREA (3 TABS: MAP, AIRSPACES, IO)              -->
+        <!-- =============================================================== -->
+        <div class="relative flex-1 w-full overflow-hidden bg-slate-950">
+
+          <!-- ============================================================= -->
+          <!-- TAB 1: TACTICAL MAP (POLYGON/CIRCLE CREATE + VERTEX EDIT)     -->
+          <!-- ============================================================= -->
+          <section id="tab-view-map" class="app-tab-view absolute inset-0 flex flex-col">
+
+            <!-- Floating Top Telemetry Header -->
+            <div class="relative z-20 px-3.5 pt-2 pb-1.5 flex items-center justify-between gap-2 pointer-events-none">
+              <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-2xl px-3 py-1.5 flex items-center gap-2.5 shadow-lg">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-white">空域标绘与编辑图</span>
+                    <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">WGS84</span>
+                  </div>
+                  <div id="live-coords-readout" class="text-[10px] mono text-slate-400 mt-0.5">30.08420°N, 119.95120°E</div>
+                </div>
+              </div>
+
+              <!-- Active Airspace Count & Scale -->
+              <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-2xl px-2.5 py-1.5 text-right shadow-lg">
+                <div id="map-active-stats" class="text-[11px] font-bold text-emerald-400 mono">启用 5 / 5 区</div>
+                <div class="text-[10px] text-slate-400 mono mt-0.5">比例尺 5 km</div>
+              </div>
+            </div>
+
+            <!-- DRAW MODE BANNER (Polygon / Circle Creation) -->
+            <div id="draw-mode-banner" class="hidden relative z-20 mx-3.5 mt-1 bg-sky-600/95 backdrop-blur-xl border border-sky-300/40 rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div id="draw-banner-title" class="text-xs font-bold text-white truncate">多边形空域绘制中</div>
+                <div id="draw-banner-meta" class="text-[10px] text-sky-100 mono truncate">点击地图落点 (已选 0 点 · 0.0 km²)</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-draw-undo" class="px-2.5 py-1.5 rounded-xl bg-sky-900/80 hover:bg-sky-900 text-white text-[11px] font-semibold">撤销</button>
+                <button type="button" id="btn-draw-finish" class="px-3 py-1.5 rounded-xl bg-white text-sky-950 text-[11px] font-bold shadow">完成绘制</button>
+              </div>
+            </div>
+
+            <!-- VERTEX EDIT BAR (Selected Airspace Geometry & WGS84 Nudge) -->
+            <div id="vertex-edit-banner" class="hidden relative z-20 mx-3.5 mt-1 bg-slate-900/95 backdrop-blur-xl border border-amber-500/60 rounded-2xl p-2.5 shadow-2xl space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold shrink-0">几何编辑</span>
+                  <span id="edit-banner-name" class="text-xs font-bold text-white truncate">萧山机场进近 CTR-01</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" id="btn-open-props-drawer" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[10px] font-bold">属性/顶点表</button>
+                  <button type="button" id="btn-exit-vertex-edit" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-bold">完成</button>
+                </div>
+              </div>
+
+              <!-- Selected Node / Circle Metrics & WGS84 Micro-Adjust Controls -->
+              <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800 rounded-xl px-2.5 py-1.5 text-[10px] gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span id="edit-node-tag" class="font-bold text-amber-400 mono">V1/5</span>
+                    <span id="edit-metrics-tag" class="text-slate-400 mono">18.4 km² · 19.2 km</span>
+                  </div>
+                  <div id="edit-node-latlon" class="mono text-slate-200 mt-0.5 truncate">30.11250°N, 119.89700°E</div>
+                </div>
+
+                <!-- Polygon 4-Way Micro-Adjust + Delete Node -->
+                <div id="poly-nudge-controls" class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-nudge="up" title="北移 (Lat +0.0005°)" class="nudge-btn w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">↑</button>
+                  <button type="button" data-nudge="down" title="南移 (Lat -0.0005°)" class="nudge-btn w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">↓</button>
+                  <button type="button" data-nudge="left" title="西移 (Lon -0.0005°)" class="nudge-btn w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">←</button>
+                  <button type="button" data-nudge="right" title="东移 (Lon +0.0005°)" class="nudge-btn w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">→</button>
+                  <button type="button" id="btn-delete-vertex" class="ml-1 px-2 h-6 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-semibold">删点</button>
+                </div>
+
+                <!-- Circle Radius Step Controls -->
+                <div id="circle-nudge-controls" class="hidden flex items-center gap-1 shrink-0">
+                  <button type="button" id="btn-circle-rad-minus" class="px-2 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold mono">-0.5km</button>
+                  <button type="button" id="btn-circle-rad-plus" class="px-2 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold mono">+0.5km</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SVG TACTICAL MAP CANVAS -->
+            <div id="map-canvas-wrap" class="relative flex-1 w-full h-full map-grid-tactical overflow-hidden select-none">
+              <svg id="tactical-svg" viewBox="0 0 393 680" class="w-full h-full block touch-none">
+                <g id="map-viewport-group">
+                  <!-- Terrain Reference Contours -->
+                  <path d="M -20 120 Q 110 95, 195 165 T 420 190" fill="none" stroke="rgba(56, 189, 248, 0.14)" stroke-width="14" stroke-linecap="round" />
+                  <path d="M -20 120 Q 110 95, 195 165 T 420 190" fill="none" stroke="rgba(56, 189, 248, 0.35)" stroke-width="1.2" stroke-dasharray="6 4" />
+                  <ellipse cx="115" cy="295" rx="68" ry="44" fill="none" stroke="rgba(16, 185, 129, 0.14)" stroke-width="1.2" />
+                  <ellipse cx="115" cy="295" rx="42" ry="26" fill="none" stroke="rgba(16, 185, 129, 0.2)" stroke-width="1.2" />
+                  <ellipse cx="290" cy="495" rx="75" ry="50" fill="none" stroke="rgba(148, 163, 184, 0.1)" stroke-width="1.2" />
+
+                  <!-- Scale Bar -->
+                  <g transform="translate(18, 565)">
+                    <line x1="0" y1="6" x2="50" y2="6" stroke="#94a3b8" stroke-width="1.8" />
+                    <line x1="0" y1="2" x2="0" y2="6" stroke="#94a3b8" stroke-width="1.8" />
+                    <line x1="50" y1="2" x2="50" y2="6" stroke="#94a3b8" stroke-width="1.8" />
+                    <text x="25" y="0" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="JetBrains Mono, monospace">5 km</text>
+                  </g>
+
+                  <!-- Layer 1: Airspaces -->
+                  <g id="svg-layer-airspaces"></g>
+                  <!-- Layer 2: Active Drawing Preview -->
+                  <g id="svg-layer-drawing"></g>
+                  <!-- Layer 3: Vertex & Midpoint Edit Handles -->
+                  <g id="svg-layer-handles"></g>
+                </g>
+              </svg>
+
+              <!-- Right Side Zoom & Reset Controls -->
+              <div class="absolute right-3 top-20 z-20 flex flex-col gap-2">
+                <button type="button" id="btn-zoom-in" title="放大" class="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-white font-bold flex items-center justify-center shadow-lg">+</button>
+                <button type="button" id="btn-zoom-out" title="缩小" class="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-white font-bold flex items-center justify-center shadow-lg">−</button>
+                <button type="button" id="btn-zoom-reset" title="重置视图" class="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-sky-400 flex items-center justify-center shadow-lg">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- BOTTOM FLOATING CREATION & EDIT CAPSULE -->
+              <div class="absolute bottom-3 inset-x-3 z-20 flex justify-center">
+                <div id="map-tool-capsule" class="bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 rounded-2xl p-1.5 shadow-2xl flex items-center gap-1">
+                  <button type="button" data-tool="select" class="tool-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500 text-white flex items-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" /></svg>
+                    <span>点选/编辑</span>
+                  </button>
+                  <button type="button" data-tool="polygon" class="tool-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6l8-3 8 5-3 11H7L4 6z" /></svg>
+                    <span>画多边形</span>
+                  </button>
+                  <button type="button" data-tool="circle" class="tool-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 transition">
+                    <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /></svg>
+                    <span>画圆形区</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- =========================================================== -->
+            <!-- COLLAPSIBLE BOTTOM SHEET: PROPERTIES & VERTICES TABS        -->
+            <!-- =========================================================== -->
+            <div id="airspace-editor-drawer" class="drawer-panel drawer-closed absolute inset-x-0 bottom-0 z-30 bg-slate-900/98 backdrop-blur-2xl border-t border-slate-700 rounded-t-3xl shadow-[0_-20px_50px_rgba(0,0,0,0.85)] flex flex-col max-h-[84%]">
+              <!-- Drag Handle -->
+              <div id="drawer-handle-close" class="pt-2.5 pb-1 flex justify-center cursor-pointer">
+                <div class="w-10 h-1 rounded-full bg-slate-600"></div>
+              </div>
+
+              <!-- Drawer Header -->
+              <div class="px-5 pb-2.5 flex items-center justify-between border-b border-slate-800">
+                <div>
+                  <div class="flex items-center gap-2 mb-0.5">
+                    <span id="drawer-class-badge" class="px-2 py-0.5 text-[10px] font-bold rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">CTR</span>
+                    <span id="drawer-geo-summary" class="text-[10px] mono text-slate-400">5 顶点 · 18.4 km²</span>
+                  </div>
+                  <h3 class="text-sm font-bold text-white">空域属性与顶点坐标编辑</h3>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btn-drawer-duplicate" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold">复制</button>
+                  <button type="button" id="btn-drawer-close" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
+                </div>
+              </div>
+
+              <!-- Drawer Tabs: Properties & Vertices -->
+              <div class="px-5 py-2 bg-slate-950/60 border-b border-slate-800 flex gap-2">
+                <button type="button" data-subtab="props" class="drawer-subtab-btn flex-1 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold transition">
+                  Properties (属性)
+                </button>
+                <button type="button" data-subtab="coords" class="drawer-subtab-btn flex-1 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 text-xs font-semibold transition">
+                  Vertices 顶点 (<span id="drawer-vertex-count">5</span>)
+                </button>
+              </div>
+
+              <!-- Drawer Scrollable Body -->
+              <div class="p-4 overflow-y-auto phone-scroll space-y-3.5 text-xs flex-1">
+
+                <!-- PANE 1: PROPERTIES & ALTITUDE -->
+                <div id="drawer-pane-props" class="space-y-3.5">
+                  <div class="flex items-end gap-2.5">
+                    <div class="flex-1">
+                      <label class="block text-slate-400 font-medium mb-1">空域名称 (AN)</label>
+                      <input id="field-as-name" type="text" class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 text-white font-semibold outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] text-slate-400 text-center mb-1">启用</label>
+                      <button type="button" id="btn-toggle-as-active" class="w-12 h-7 rounded-full bg-sky-500 p-0.5 flex items-center justify-end transition">
+                        <span class="w-6 h-6 rounded-full bg-white shadow"></span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Airspace Class Pills (CTR, TMA, R, P, D, Q, G) -->
+                  <div>
+                    <label class="block text-slate-400 font-medium mb-1.5">空域类型 / 等级 (AC)</label>
+                    <div id="drawer-class-grid" class="grid grid-cols-4 gap-1.5">
+                      <button type="button" data-asclass="CTR" class="asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">CTR 管制</button>
+                      <button type="button" data-asclass="TMA" class="asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">TMA 终端</button>
+                      <button type="button" data-asclass="R" class="asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">R 限制区</button>
+                      <button type="button" data-asclass="P" class="asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">P 禁飞区</button>
+                      <button type="button" data-asclass="D" class="asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">D 危险区</button>
+                      <button type="button" data-asclass="Q" class="asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">Q 炮射区</button>
+                      <button type="button" data-asclass="G" class="asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">G 滑翔区</button>
+                    </div>
+                  </div>
+
+                  <!-- m / ft Unit Switcher -->
+                  <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5">
+                    <span class="text-slate-400">高度上下限 (AL / AH)</span>
+                    <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+                      <button type="button" data-altunit="m" class="altunit-btn px-2 py-0.5 rounded bg-sky-500 text-white mono text-[10px] font-bold">米 (m)</button>
+                      <button type="button" data-altunit="ft" class="altunit-btn px-2 py-0.5 rounded text-slate-400 mono text-[10px]">英尺 (ft)</button>
+                    </div>
+                  </div>
+
+                  <!-- Lower & Upper Altitude with References (SFC, GND, AMSL, AGL, FL) -->
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-2.5">
+                      <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-slate-400 font-medium">下限 (AL)</span>
+                        <select id="field-al-ref" class="bg-slate-800 text-sky-400 mono text-[10px] rounded-lg px-1.5 py-0.5 outline-none">
+                          <option value="SFC">SFC</option>
+                          <option value="GND">GND</option>
+                          <option value="AMSL">AMSL</option>
+                          <option value="AGL">AGL</option>
+                          <option value="FL">FL</option>
+                        </select>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <input id="field-al-val" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white mono font-bold outline-none" />
+                        <span class="alt-unit-tag text-slate-400 mono">m</span>
+                      </div>
+                      <div id="hint-al-conv" class="text-[10px] text-slate-500 mono mt-1">≈ 0 ft</div>
+                    </div>
+
+                    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-2.5">
+                      <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-slate-400 font-medium">上限 (AH)</span>
+                        <select id="field-ah-ref" class="bg-slate-800 text-sky-400 mono text-[10px] rounded-lg px-1.5 py-0.5 outline-none">
+                          <option value="AMSL">AMSL</option>
+                          <option value="AGL">AGL</option>
+                          <option value="FL">FL</option>
+                          <option value="GND">GND</option>
+                          <option value="UNLIM">UNLIM</option>
+                        </select>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <input id="field-ah-val" type="number" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white mono font-bold outline-none" />
+                        <span class="alt-unit-tag text-slate-400 mono">m</span>
+                      </div>
+                      <div id="hint-ah-conv" class="text-[10px] text-slate-500 mono mt-1">≈ 5906 ft</div>
+                    </div>
+                  </div>
+
+                  <!-- Circle Radius Control -->
+                  <div id="drawer-circle-box" class="hidden bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="text-slate-300 font-medium">圆形空域半径 (DC)</span>
+                      <div class="flex items-center gap-1 w-24">
+                        <input id="field-circle-radius" type="number" step="0.1" min="0.5" max="20" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white mono font-bold text-right outline-none" />
+                        <span class="text-slate-400 mono">km</span>
+                      </div>
+                    </div>
+                    <input id="field-circle-slider" type="range" min="0.5" max="15" step="0.1" class="w-full accent-sky-500" />
+                  </div>
+
+                  <!-- Frequency & Remark -->
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="block text-slate-400 font-medium mb-1">频率 (MHz)</label>
+                      <input id="field-as-freq" type="text" placeholder="118.45" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-amber-300 mono font-semibold outline-none" />
+                    </div>
+                    <div class="col-span-2">
+                      <label class="block text-slate-400 font-medium mb-1">空域备注</label>
+                      <input id="field-as-note" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 outline-none" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- PANE 2: VERTICES COORDINATE LIST -->
+                <div id="drawer-pane-coords" class="hidden space-y-2.5">
+                  <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                    <span class="text-[11px] text-slate-300">WGS84 顶点序列 (纬度 °N / 经度 °E)</span>
+                    <button type="button" id="btn-table-add-vertex" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
+                      + 插入顶点
+                    </button>
+                  </div>
+                  <div id="drawer-vertex-list" class="space-y-2 max-h-56 overflow-y-auto phone-scroll pr-0.5"></div>
+                </div>
+
+                <!-- Drawer Footer Actions -->
+                <div class="pt-1 flex items-center gap-2.5">
+                  <button type="button" id="btn-drawer-delete" class="px-4 py-2.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 font-bold">删除</button>
+                  <button type="button" id="btn-drawer-save" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold shadow-lg shadow-sky-500/25">保存更改</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================= -->
+          <!-- TAB 2: AIRSPACE LIBRARY MANAGEMENT                            -->
+          <!-- ============================================================= -->
+          <section id="tab-view-list" class="app-tab-view hidden absolute inset-0 flex flex-col bg-slate-950">
+            <div class="px-4 pt-3 pb-3 bg-slate-900/80 border-b border-slate-800 space-y-2.5 shrink-0">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-base font-bold text-white">空域库管理</h2>
+                  <p class="text-[11px] text-slate-400">检索、筛选、复制与批量启用/停用空域</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btn-list-batch-toggle" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold">批量操作</button>
+                  <button type="button" id="btn-list-create-new" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shadow">+ 新建</button>
+                </div>
+              </div>
+
+              <!-- Batch Action Bar -->
+              <div id="list-batch-bar" class="hidden p-2 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-between text-[11px]">
+                <span class="text-sky-300 font-bold">已选 <span id="batch-count-label">0</span> 项</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btn-batch-enable" class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-semibold">批量启用</button>
+                  <button type="button" id="btn-batch-disable" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold">批量停用</button>
+                  <button type="button" id="btn-batch-export" class="px-2 py-1 rounded-lg bg-sky-500 text-white font-bold">导出选中</button>
+                </div>
+              </div>
+
+              <!-- Search Input -->
+              <div class="relative">
+                <input id="list-search-input" type="text" placeholder="搜索空域名称、等级或频率..." class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 outline-none" />
+                <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="11" cy="11" r="8" /><path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+                </svg>
+              </div>
+
+              <!-- Class Filter Chips -->
+              <div id="list-filter-chips" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <button type="button" data-filter="ALL" class="filter-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500 text-white shrink-0">全部</button>
+                <button type="button" data-filter="CTR_TMA" class="filter-chip px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">CTR / TMA</button>
+                <button type="button" data-filter="R_P_D" class="filter-chip px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">R / P / D</button>
+                <button type="button" data-filter="G_Q" class="filter-chip px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0">G / Q</button>
+              </div>
+            </div>
+
+            <!-- Airspace Library Cards -->
+            <div id="airspace-cards-container" class="flex-1 overflow-y-auto phone-scroll p-3.5 space-y-2.5"></div>
+          </section>
+
+          <!-- ============================================================= -->
+          <!-- TAB 3: OPENAIR / GEOJSON IMPORT & EXPORT                      -->
+          <!-- ============================================================= -->
+          <section id="tab-view-export" class="app-tab-view hidden absolute inset-0 flex flex-col bg-slate-950">
+            <div class="px-4 pt-3 pb-3 bg-slate-900/80 border-b border-slate-800 shrink-0">
+              <h2 class="text-base font-bold text-white">OpenAir / GeoJSON 导入与导出</h2>
+              <p class="text-[11px] text-slate-400">实时生成标准空域文本并支持解析导入到地图编辑器</p>
+            </div>
+
+            <div class="flex-1 overflow-y-auto phone-scroll p-4 space-y-4">
+              <!-- Live Export Card -->
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="px-3.5 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-fmt="openair" class="export-fmt-btn px-2.5 py-1 rounded-lg bg-sky-500 text-white text-[11px] font-bold">OpenAir (.txt)</button>
+                    <button type="button" data-fmt="geojson" class="export-fmt-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 text-[11px] font-semibold">GeoJSON</button>
+                  </div>
+                  <button type="button" id="btn-copy-export" class="px-3 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[11px] font-bold">
+                    复制代码
+                  </button>
+                </div>
+                <pre id="export-code-box" class="p-3.5 text-[10px] mono text-slate-300 leading-relaxed overflow-x-auto max-h-48 phone-scroll"></pre>
+              </div>
+
+              <!-- OpenAir Text Parser Import Box -->
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-white">OpenAir 文本解析导入</span>
+                  <button type="button" id="btn-load-sample-openair" class="text-[11px] text-sky-400 hover:underline font-semibold">填充示例文本</button>
+                </div>
+                <textarea id="import-openair-textarea" rows="5" placeholder="粘贴标准 OpenAir 代码 (AC / AN / AL / AH / DP)..." class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl p-2.5 text-[10px] mono text-slate-200 placeholder-slate-600 outline-none"></textarea>
+                <button type="button" id="btn-parse-import-openair" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-lg shadow-emerald-500/20 transition">
+                  解析并添加到地图
+                </button>
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- BOTTOM TAB BAR (3 TABS: MAP, AIRSPACES, IMPORT/EXPORT)          -->
+        <!-- =============================================================== -->
+        <nav class="relative z-40 bg-slate-900/95 backdrop-blur-xl border-t border-slate-800 px-4 pt-2 pb-1 grid grid-cols-3 gap-2 shrink-0">
+          <button type="button" data-navtab="map" class="nav-tab-btn flex flex-col items-center justify-center py-1 rounded-xl text-sky-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+            <span class="text-[10px] font-bold mt-0.5">地图</span>
+          </button>
+
+          <button type="button" data-navtab="list" class="nav-tab-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <span id="nav-airspace-badge" class="absolute top-0.5 right-7 px-1 min-w-[16px] h-4 rounded-full bg-sky-500 text-white text-[9px] font-bold flex items-center justify-center mono">5</span>
+            <span class="text-[10px] font-semibold mt-0.5">空域库</span>
+          </button>
+
+          <button type="button" data-navtab="export" class="nav-tab-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+            </svg>
+            <span class="text-[10px] font-semibold mt-0.5">导入/导出</span>
+          </button>
+        </nav>
+
+        <!-- iOS Home Indicator -->
+        <div class="h-5 bg-slate-900/95 flex items-center justify-center shrink-0">
+          <div class="w-32 h-1 rounded-full bg-slate-600"></div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // =====================================================================
+      // 1. AIRSPACE CLASSES & INITIAL DATASET
+      // =====================================================================
+      const CLASS_STYLES = {
+        CTR: { label: 'CTR 管制', stroke: '#38bdf8', fill: 'rgba(56, 189, 248, 0.18)', badge: 'bg-sky-500/20 text-sky-300 border-sky-500/40' },
+        TMA: { label: 'TMA 终端', stroke: '#818cf8', fill: 'rgba(129, 140, 248, 0.18)', badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' },
+        R:   { label: 'R 限制区', stroke: '#ef4444', fill: 'rgba(239, 68, 68, 0.20)', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+        P:   { label: 'P 禁飞区', stroke: '#f43f5e', fill: 'rgba(244, 63, 94, 0.24)', badge: 'bg-rose-600/25 text-rose-200 border-rose-500/50' },
+        D:   { label: 'D 危险区', stroke: '#f59e0b', fill: 'rgba(245, 158, 11, 0.18)', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+        Q:   { label: 'Q 炮射区', stroke: '#fb923c', fill: 'rgba(251, 146, 60, 0.18)', badge: 'bg-orange-500/20 text-orange-300 border-orange-500/40' },
+        G:   { label: 'G 滑翔区', stroke: '#10b981', fill: 'rgba(16, 185, 129, 0.18)', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }
+      };
+
+      let airspaces = [
+        {
+          id: 'as-1',
+          name: '萧山机场进近 CTR-01',
+          cls: 'CTR',
+          shape: 'polygon',
+          active: true,
+          alRef: 'SFC',
+          alVal: 0,
+          ahRef: 'AMSL',
+          ahVal: 1800,
+          freq: '118.45',
+          note: '民航进近管制区，未经空管批复严禁切入',
+          points: [[235, 65], [362, 75], [372, 195], [275, 215], [225, 135]]
+        },
+        {
+          id: 'as-2',
+          name: '富阳滑翔伞训练空域',
+          cls: 'G',
+          shape: 'polygon',
+          active: true,
+          alRef: 'GND',
+          alVal: 0,
+          ahRef: 'AMSL',
+          ahVal: 1500,
+          freq: '123.50',
+          note: '永安山日常教学与飞行训练空域',
+          points: [[55, 215], [175, 195], [202, 315], [135, 365], [45, 305]]
+        },
+        {
+          id: 'as-3',
+          name: '军事限制区 R-109',
+          cls: 'R',
+          shape: 'circle',
+          active: true,
+          alRef: 'SFC',
+          alVal: 0,
+          ahRef: 'UNLIM',
+          ahVal: 9999,
+          freq: '121.50',
+          center: [305, 345],
+          radiusKm: 4.5,
+          radiusPx: 45,
+          note: '全天候限制空域'
+        },
+        {
+          id: 'as-4',
+          name: '核心禁飞区 P-02',
+          cls: 'P',
+          shape: 'polygon',
+          active: true,
+          alRef: 'SFC',
+          alVal: 0,
+          ahRef: 'AMSL',
+          ahVal: 2500,
+          freq: '130.25',
+          note: '核心设施上空永久禁飞区',
+          points: [[42, 425], [148, 435], [138, 525], [35, 510]]
+        },
+        {
+          id: 'as-5',
+          name: '钱塘江低空走廊',
+          cls: 'TMA',
+          shape: 'polygon',
+          active: true,
+          alRef: 'AMSL',
+          alVal: 600,
+          ahRef: 'AMSL',
+          ahVal: 2100,
+          freq: '119.10',
+          note: '低空目视走廊，注意保持高度间隔',
+          points: [[175, 445], [275, 430], [285, 515], [185, 525]]
+        }
+      ];
+
+      // Application State
+      let activeTab = 'map'; // 'map' | 'list' | 'export'
+      let activeTool = 'select'; // 'select' | 'polygon' | 'circle'
+      let draftPoints = [];
+      let selectedAsId = null;
+      let selectedVertexIndex = 0;
+      let editingDrawerAsId = null;
+      let drawerSelectedClass = 'CTR';
+      let drawerActiveState = true;
+      let altUnit = 'm'; // 'm' | 'ft'
+      let listFilter = 'ALL';
+      let listSearchQuery = '';
+      let batchMode = false;
+      let batchSelectedSet = new Set();
+      let exportFormat = 'openair';
+
+      // Map Pan/Zoom & Drag State
+      let mapScale = 1;
+      let mapOffsetX = 0;
+      let mapOffsetY = 0;
+      let isPanningMap = false;
+      let panOrigin = { x: 0, y: 0 };
+      let activeDragHandle = null; // { kind: 'vertex' | 'circle-center' | 'circle-radius', idx: number }
+
+      // =====================================================================
+      // 2. COORDINATE & GEOMETRY UTILITIES
+      // =====================================================================
+      function pxToLat(py) {
+        return (30.16 - py * 0.0005).toFixed(5);
+      }
+      function pxToLon(px) {
+        return (119.76 + px * 0.0006).toFixed(5);
+      }
+      function latToPx(lat) {
+        return Math.max(15, Math.min(640, Math.round((30.16 - lat) / 0.0005)));
+      }
+      function lonToPx(lon) {
+        return Math.max(15, Math.min(378, Math.round((lon - 119.76) / 0.0006)));
+      }
+      function calcPolygonAreaKm2(pts) {
+        if (!pts || pts.length < 3) return '0.0';
+        let sum = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const j = (i + 1) % pts.length;
+          sum += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1];
+        }
+        return ((Math.abs(sum) / 2) * 0.018).toFixed(1);
+      }
+      function calcSegmentKm(p1, p2) {
+        const dx = (p2[0] - p1[0]) * 0.135;
+        const dy = (p2[1] - p1[1]) * 0.135;
+        return Math.sqrt(dx * dx + dy * dy);
+      }
+      function calcPolygonPerimeterKm(pts) {
+        if (!pts || pts.length < 2) return '0.0';
+        let total = 0;
+        for (let i = 0; i < pts.length; i++) {
+          total += calcSegmentKm(pts[i], pts[(i + 1) % pts.length]);
+        }
+        return total.toFixed(1);
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('app-toast');
+        document.getElementById('app-toast-text').textContent = msg;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      // =====================================================================
+      // 3. TAB & QUICK PRESET SWITCHERS
+      // =====================================================================
+      function switchTab(tabName) {
+        activeTab = tabName;
+        document.querySelectorAll('.app-tab-view').forEach(sec => {
+          sec.classList.toggle('hidden', sec.id !== `tab-view-${tabName}`);
+        });
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          const isMatch = btn.dataset.navtab === tabName;
+          btn.classList.toggle('text-sky-400', isMatch);
+          btn.classList.toggle('text-slate-400', !isMatch);
+        });
+        if (tabName === 'list') renderAirspaceList();
+        if (tabName === 'export') renderExportCode();
+      }
+
+      function applyShowcasePreset(preset) {
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          const active = btn.dataset.preset === preset;
+          btn.className = active
+            ? 'preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-white shadow transition whitespace-nowrap'
+            : 'preset-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition whitespace-nowrap';
+        });
+
+        closeEditorDrawer();
+        setMapTool('select');
+
+        if (preset === 'create') {
+          exitVertexEdit();
+          switchTab('map');
+          setMapTool('polygon');
+          draftPoints = [[155, 110], [215, 105], [220, 175]];
+          updateDrawBanner();
+          renderMap();
+        } else if (preset === 'vertex') {
+          switchTab('map');
+          enterVertexEdit(airspaces[0].id, 0);
+        } else if (preset === 'library') {
+          switchTab('list');
+        } else if (preset === 'io') {
+          switchTab('export');
+        }
+      }
+
+      // =====================================================================
+      // 4. MAP CREATION & VERTEX GEOMETRY EDITING
+      // =====================================================================
+      function setMapTool(tool) {
+        activeTool = tool;
+        draftPoints = [];
+        if (tool !== 'select') exitVertexEdit();
+
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+          const isSelected = btn.dataset.tool === tool;
+          btn.className = isSelected
+            ? 'tool-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500 text-white flex items-center gap-1.5 transition'
+            : 'tool-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 flex items-center gap-1.5 transition';
+        });
+
+        const banner = document.getElementById('draw-mode-banner');
+        if (tool === 'select') {
+          banner.classList.add('hidden');
+        } else {
+          banner.classList.remove('hidden');
+          updateDrawBanner();
+        }
+        renderMap();
+      }
+
+      function updateDrawBanner() {
+        const titleEl = document.getElementById('draw-banner-title');
+        const metaEl = document.getElementById('draw-banner-meta');
+        const undoBtn = document.getElementById('btn-draw-undo');
+        const finishBtn = document.getElementById('btn-draw-finish');
+
+        if (activeTool === 'polygon') {
+          titleEl.textContent = '多边形空域绘制中';
+          metaEl.textContent = `已落点 ${draftPoints.length} 个 · 面积 ${calcPolygonAreaKm2(draftPoints)} km²`;
+          undoBtn.classList.remove('hidden');
+          finishBtn.textContent = '完成绘制';
+        } else if (activeTool === 'circle') {
+          titleEl.textContent = '圆形空域创建模式';
+          metaEl.textContent = '点击地图任意位置作为圆心生成圆形空域';
+          undoBtn.classList.add('hidden');
+          finishBtn.textContent = '取消';
+        }
+      }
+
+      function finishPolygonDraw() {
+        if (activeTool !== 'polygon') {
+          setMapTool('select');
+          return;
+        }
+        if (draftPoints.length < 3) {
+          showToast('多边形至少需要 3 个顶点');
+          return;
+        }
+        const newAs = {
+          id: 'as-' + Date.now(),
+          name: `新建多边形空域 #${airspaces.length + 1}`,
+          cls: 'CTR',
+          shape: 'polygon',
+          active: true,
+          alRef: 'SFC',
+          alVal: 0,
+          ahRef: 'AMSL',
+          ahVal: 2000,
+          freq: '118.45',
+          note: '移动端绘制多边形空域',
+          points: [...draftPoints]
+        };
+        airspaces.push(newAs);
+        updateStatsAndBadge();
+        setMapTool('select');
+        enterVertexEdit(newAs.id, 0);
+        openEditorDrawer(newAs.id);
+        showToast('已创建空域，可编辑属性或拖拽顶点');
+      }
+
+      function enterVertexEdit(asId, vertexIdx = 0) {
+        selectedAsId = asId;
+        selectedVertexIndex = vertexIdx;
+        refreshVertexEditBanner();
+        renderMap();
+      }
+
+      function exitVertexEdit() {
+        selectedAsId = null;
+        activeDragHandle = null;
+        document.getElementById('vertex-edit-banner').classList.add('hidden');
+        renderMap();
+      }
+
+      function refreshVertexEditBanner() {
+        const banner = document.getElementById('vertex-edit-banner');
+        const as = airspaces.find(item => item.id === selectedAsId);
+        if (!as) {
+          banner.classList.add('hidden');
+          return;
+        }
+        banner.classList.remove('hidden');
+        document.getElementById('edit-banner-name').textContent = as.name;
+
+        const polyCtrl = document.getElementById('poly-nudge-controls');
+        const circleCtrl = document.getElementById('circle-nudge-controls');
+
+        if (as.shape === 'circle') {
+          polyCtrl.classList.add('hidden');
+          circleCtrl.classList.remove('hidden');
+          const area = (Math.PI * as.radiusKm * as.radiusKm).toFixed(1);
+          const perim = (2 * Math.PI * as.radiusKm).toFixed(1);
+          document.getElementById('edit-node-tag').textContent = `R=${as.radiusKm.toFixed(1)}km`;
+          document.getElementById('edit-metrics-tag').textContent = `${area} km² · 周长 ${perim} km`;
+          document.getElementById('edit-node-latlon').textContent = `圆心 ${pxToLat(as.center[1])}°N, ${pxToLon(as.center[0])}°E`;
+        } else {
+          polyCtrl.classList.remove('hidden');
+          circleCtrl.classList.add('hidden');
+          if (selectedVertexIndex >= as.points.length) selectedVertexIndex = 0;
+          const pt = as.points[selectedVertexIndex];
+          document.getElementById('edit-node-tag').textContent = `V${selectedVertexIndex + 1}/${as.points.length}`;
+          document.getElementById('edit-metrics-tag').textContent = `${calcPolygonAreaKm2(as.points)} km² · 周长 ${calcPolygonPerimeterKm(as.points)} km`;
+          document.getElementById('edit-node-latlon').textContent = `${pxToLat(pt[1])}°N, ${pxToLon(pt[0])}°E`;
+        }
+      }
+
+      function nudgeActiveVertex(dx, dy) {
+        const as = airspaces.find(item => item.id === selectedAsId);
+        if (!as || as.shape !== 'polygon') return;
+        const pt = as.points[selectedVertexIndex];
+        if (!pt) return;
+        pt[0] = Math.max(12, Math.min(380, pt[0] + dx));
+        pt[1] = Math.max(12, Math.min(640, pt[1] + dy));
+        refreshVertexEditBanner();
+        renderMap();
+        renderExportCode();
+      }
+
+      function insertEdgeMidpoint(edgeIdx) {
+        const as = airspaces.find(item => item.id === selectedAsId);
+        if (!as || as.shape !== 'polygon') return;
+        const p1 = as.points[edgeIdx];
+        const p2 = as.points[(edgeIdx + 1) % as.points.length];
+        const midPt = [Math.round((p1[0] + p2[0]) / 2), Math.round((p1[1] + p2[1]) / 2)];
+        as.points.splice(edgeIdx + 1, 0, midPt);
+        selectedVertexIndex = edgeIdx + 1;
+        refreshVertexEditBanner();
+        renderMap();
+        renderExportCode();
+        showToast(`已在边中点插入顶点 V${selectedVertexIndex + 1}`);
+      }
+
+      function deleteActiveVertex() {
+        const as = airspaces.find(item => item.id === selectedAsId);
+        if (!as || as.shape !== 'polygon') return;
+        if (as.points.length <= 3) {
+          showToast('多边形至少需要保留 3 个顶点');
+          return;
+        }
+        as.points.splice(selectedVertexIndex, 1);
+        selectedVertexIndex = Math.max(0, selectedVertexIndex - 1);
+        refreshVertexEditBanner();
+        renderMap();
+        renderExportCode();
+        showToast('已删除当前选中顶点');
+      }
+
+      // =====================================================================
+      // 5. SVG MAP RENDERING & POINTER INTERACTION
+      // =====================================================================
+      function applyMapTransform() {
+        document.getElementById('map-viewport-group').setAttribute(
+          'transform',
+          `translate(${mapOffsetX}, ${mapOffsetY}) scale(${mapScale})`
+        );
+      }
+
+      function createSvgEl(tag, attrs = {}) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, v);
+        }
+        return el;
+      }
+
+      function renderMap() {
+        const layerAs = document.getElementById('svg-layer-airspaces');
+        const layerDraw = document.getElementById('svg-layer-drawing');
+        const layerHandles = document.getElementById('svg-layer-handles');
+        layerAs.innerHTML = '';
+        layerDraw.innerHTML = '';
+        layerHandles.innerHTML = '';
+
+        // 1. Airspaces Layer
+        airspaces.forEach(as => {
+          if (!as.active) return;
+          const style = CLASS_STYLES[as.cls] || CLASS_STYLES.CTR;
+          const isSelected = as.id === selectedAsId;
+          const g = createSvgEl('g', { style: 'cursor: pointer;' });
+
+          g.addEventListener('click', (e) => {
+            if (activeTool !== 'select') return;
+            e.stopPropagation();
+            enterVertexEdit(as.id, 0);
+          });
+
+          let centerPt = [0, 0];
+          if (as.shape === 'polygon') {
+            g.appendChild(createSvgEl('polygon', {
+              points: as.points.map(p => p.join(',')).join(' '),
+              fill: style.fill,
+              stroke: isSelected ? '#fbbf24' : style.stroke,
+              'stroke-width': isSelected ? '2.6' : '1.8',
+              'stroke-linejoin': 'round'
+            }));
+            const sum = as.points.reduce((acc, p) => [acc[0] + p[0], acc[1] + p[1]], [0, 0]);
+            centerPt = [sum[0] / as.points.length, sum[1] / as.points.length];
+          } else {
+            g.appendChild(createSvgEl('circle', {
+              cx: as.center[0],
+              cy: as.center[1],
+              r: as.radiusPx,
+              fill: style.fill,
+              stroke: isSelected ? '#fbbf24' : style.stroke,
+              'stroke-width': isSelected ? '2.6' : '1.8',
+              'stroke-dasharray': isSelected ? 'none' : '5 3'
+            }));
+            centerPt = as.center;
+          }
+
+          const altText = `${as.alRef === 'SFC' || as.alRef === 'GND' ? as.alRef : as.alVal + 'm'}-${as.ahRef === 'UNLIM' ? 'UNLIM' : as.ahVal + 'm'}`;
+          g.appendChild(createSvgEl('rect', {
+            x: centerPt[0] - 46,
+            y: centerPt[1] - 13,
+            width: 92,
+            height: 24,
+            rx: 6,
+            fill: 'rgba(11, 18, 33, 0.86)',
+            stroke: isSelected ? '#fbbf24' : style.stroke,
+            'stroke-width': '1'
+          }));
+
+          const titleTxt = createSvgEl('text', {
+            x: centerPt[0],
+            y: centerPt[1] - 2,
+            'text-anchor': 'middle',
+            fill: '#f8fafc',
+            'font-size': '8.5',
+            'font-weight': '700'
+          });
+          titleTxt.textContent = `${as.cls} · ${as.name.slice(0, 7)}`;
+
+          const subTxt = createSvgEl('text', {
+            x: centerPt[0],
+            y: centerPt[1] + 8,
+            'text-anchor': 'middle',
+            fill: '#94a3b8',
+            'font-size': '7.5',
+            'font-family': 'JetBrains Mono, monospace'
+          });
+          subTxt.textContent = altText;
+
+          g.appendChild(titleTxt);
+          g.appendChild(subTxt);
+          layerAs.appendChild(g);
+        });
+
+        // 2. Draft Polygon Layer
+        if (activeTool === 'polygon' && draftPoints.length > 0) {
+          if (draftPoints.length >= 3) {
+            layerDraw.appendChild(createSvgEl('polygon', {
+              points: draftPoints.map(p => p.join(',')).join(' '),
+              fill: 'rgba(56, 189, 248, 0.22)',
+              stroke: '#38bdf8',
+              'stroke-width': '2',
+              'stroke-dasharray': '4 3'
+            }));
+          } else if (draftPoints.length === 2) {
+            layerDraw.appendChild(createSvgEl('line', {
+              x1: draftPoints[0][0], y1: draftPoints[0][1],
+              x2: draftPoints[1][0], y2: draftPoints[1][1],
+              stroke: '#38bdf8', 'stroke-width': '2', 'stroke-dasharray': '4 3'
+            }));
+          }
+          draftPoints.forEach((pt, idx) => {
+            layerDraw.appendChild(createSvgEl('circle', {
+              cx: pt[0], cy: pt[1], r: 5.5,
+              fill: '#38bdf8', stroke: '#ffffff', 'stroke-width': '1.8'
+            }));
+            const txt = createSvgEl('text', {
+              x: pt[0], y: pt[1] - 9,
+              'text-anchor': 'middle', fill: '#e0f2fe',
+              'font-size': '9', 'font-weight': '700',
+              'font-family': 'JetBrains Mono, monospace'
+            });
+            txt.textContent = `V${idx + 1}`;
+            layerDraw.appendChild(txt);
+          });
+        }
+
+        // 3. Vertex Handles & Edge Midpoint '+' Handles
+        const selAs = airspaces.find(item => item.id === selectedAsId);
+        if (selAs && selAs.active && activeTool === 'select') {
+          if (selAs.shape === 'polygon') {
+            // Midpoint '+' Insert Handles
+            selAs.points.forEach((p1, idx) => {
+              const p2 = selAs.points[(idx + 1) % selAs.points.length];
+              const mx = (p1[0] + p2[0]) / 2;
+              const my = (p1[1] + p2[1]) / 2;
+              const midG = createSvgEl('g', { style: 'cursor: pointer;' });
+              midG.addEventListener('click', (e) => {
+                e.stopPropagation();
+                insertEdgeMidpoint(idx);
+              });
+              midG.appendChild(createSvgEl('circle', {
+                cx: mx, cy: my, r: 7, fill: '#0f172a', stroke: '#10b981', 'stroke-width': '1.6'
+              }));
+              const plus = createSvgEl('text', {
+                x: mx, y: my + 3.2, 'text-anchor': 'middle', fill: '#10b981', 'font-size': '10', 'font-weight': '700'
+              });
+              plus.textContent = '+';
+              midG.appendChild(plus);
+              layerHandles.appendChild(midG);
+            });
+
+            // Draggable Vertex Knobs
+            selAs.points.forEach((pt, idx) => {
+              const isCurrent = idx === selectedVertexIndex;
+              const vg = createSvgEl('g', { style: 'cursor: grab;' });
+              vg.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                selectedVertexIndex = idx;
+                activeDragHandle = { kind: 'vertex', idx };
+                refreshVertexEditBanner();
+                renderMap();
+              });
+              vg.appendChild(createSvgEl('circle', {
+                cx: pt[0], cy: pt[1],
+                r: isCurrent ? 13 : 10,
+                fill: isCurrent ? 'rgba(251, 191, 36, 0.28)' : 'rgba(56, 189, 248, 0.2)'
+              }));
+              vg.appendChild(createSvgEl('circle', {
+                cx: pt[0], cy: pt[1], r: 6.5,
+                fill: isCurrent ? '#fbbf24' : '#38bdf8',
+                stroke: '#090e1a', 'stroke-width': '2'
+              }));
+              const vTag = createSvgEl('text', {
+                x: pt[0], y: pt[1] - 11,
+                'text-anchor': 'middle',
+                fill: isCurrent ? '#fde68a' : '#e0f2fe',
+                'font-size': '9', 'font-weight': '700',
+                'font-family': 'JetBrains Mono, monospace'
+              });
+              vTag.textContent = `V${idx + 1}`;
+              vg.appendChild(vTag);
+              layerHandles.appendChild(vg);
+            });
+          } else if (selAs.shape === 'circle') {
+            const rx = selAs.center[0] + selAs.radiusPx;
+            const ry = selAs.center[1];
+            layerHandles.appendChild(createSvgEl('line', {
+              x1: selAs.center[0], y1: selAs.center[1], x2: rx, y2: ry,
+              stroke: '#fbbf24', 'stroke-width': '1.8', 'stroke-dasharray': '3 3'
+            }));
+
+            const centerKnob = createSvgEl('circle', {
+              cx: selAs.center[0], cy: selAs.center[1], r: 7,
+              fill: '#fbbf24', stroke: '#090e1a', 'stroke-width': '2',
+              style: 'cursor: move;'
+            });
+            centerKnob.addEventListener('pointerdown', (e) => {
+              e.stopPropagation();
+              activeDragHandle = { kind: 'circle-center', idx: 0 };
+            });
+            layerHandles.appendChild(centerKnob);
+
+            const radKnob = createSvgEl('circle', {
+              cx: rx, cy: ry, r: 7.5,
+              fill: '#38bdf8', stroke: '#ffffff', 'stroke-width': '2',
+              style: 'cursor: ew-resize;'
+            });
+            radKnob.addEventListener('pointerdown', (e) => {
+              e.stopPropagation();
+              activeDragHandle = { kind: 'circle-radius', idx: 0 };
+            });
+            layerHandles.appendChild(radKnob);
+          }
+        }
+      }
+
+      const svgEl = document.getElementById('tactical-svg');
+      function clientToLogicalPt(clientX, clientY) {
+        const rect = svgEl.getBoundingClientRect();
+        const sx = ((clientX - rect.left) / rect.width) * 393;
+        const sy = ((clientY - rect.top) / rect.height) * 680;
+        return [
+          Math.round((sx - mapOffsetX) / mapScale),
+          Math.round((sy - mapOffsetY) / mapScale)
+        ];
+      }
+
+      let pointerDownPos = { x: 0, y: 0 };
+      svgEl.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        if (activeDragHandle) return;
+        if (activeTool === 'select') {
+          isPanningMap = true;
+          panOrigin = { x: e.clientX - mapOffsetX, y: e.clientY - mapOffsetY };
+        }
+      });
+
+      svgEl.addEventListener('pointermove', (e) => {
+        const pt = clientToLogicalPt(e.clientX, e.clientY);
+        document.getElementById('live-coords-readout').textContent = `${pxToLat(pt[1])}°N, ${pxToLon(pt[0])}°E`;
+
+        if (activeDragHandle) {
+          const as = airspaces.find(item => item.id === selectedAsId);
+          if (!as) return;
+          if (activeDragHandle.kind === 'vertex' && as.shape === 'polygon') {
+            as.points[activeDragHandle.idx] = [
+              Math.max(12, Math.min(380, pt[0])),
+              Math.max(12, Math.min(640, pt[1]))
+            ];
+            refreshVertexEditBanner();
+            renderMap();
+          } else if (activeDragHandle.kind === 'circle-center' && as.shape === 'circle') {
+            as.center = [Math.max(20, Math.min(370, pt[0])), Math.max(20, Math.min(630, pt[1]))];
+            refreshVertexEditBanner();
+            renderMap();
+          } else if (activeDragHandle.kind === 'circle-radius' && as.shape === 'circle') {
+            const dx = pt[0] - as.center[0];
+            const dy = pt[1] - as.center[1];
+            const rPx = Math.max(16, Math.min(130, Math.round(Math.sqrt(dx * dx + dy * dy))));
+            as.radiusPx = rPx;
+            as.radiusKm = +(rPx / 10).toFixed(1);
+            refreshVertexEditBanner();
+            renderMap();
+          }
+          return;
+        }
+
+        if (isPanningMap && activeTool === 'select') {
+          mapOffsetX = Math.max(-130, Math.min(130, e.clientX - panOrigin.x));
+          mapOffsetY = Math.max(-150, Math.min(150, e.clientY - panOrigin.y));
+          applyMapTransform();
+        }
+      });
+
+      svgEl.addEventListener('pointerup', (e) => {
+        if (activeDragHandle) {
+          activeDragHandle = null;
+          renderExportCode();
+          return;
+        }
+        const distMoved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        isPanningMap = false;
+        if (distMoved > 5) return;
+
+        const pt = clientToLogicalPt(e.clientX, e.clientY);
+        if (activeTool === 'polygon') {
+          draftPoints.push(pt);
+          updateDrawBanner();
+          renderMap();
+        } else if (activeTool === 'circle') {
+          const newCircle = {
+            id: 'as-' + Date.now(),
+            name: `新建圆形空域 #${airspaces.length + 1}`,
+            cls: 'R',
+            shape: 'circle',
+            active: true,
+            alRef: 'SFC',
+            alVal: 0,
+            ahRef: 'AMSL',
+            ahVal: 1600,
+            freq: '121.50',
+            center: pt,
+            radiusKm: 4.0,
+            radiusPx: 40,
+            note: '移动端创建圆形空域'
+          };
+          airspaces.push(newCircle);
+          updateStatsAndBadge();
+          setMapTool('select');
+          enterVertexEdit(newCircle.id, 0);
+          openEditorDrawer(newCircle.id);
+          showToast('已创建圆形空域，可拖动边缘调整半径');
+        }
+      });
+
+      // =====================================================================
+      // 6. BOTTOM SHEET EDITOR (PROPERTIES & VERTICES)
+      // =====================================================================
+      function openEditorDrawer(asId) {
+        const as = airspaces.find(item => item.id === asId);
+        if (!as) return;
+        editingDrawerAsId = as.id;
+        drawerSelectedClass = as.cls;
+        drawerActiveState = as.active;
+
+        document.getElementById('field-as-name').value = as.name;
+        document.getElementById('field-al-ref').value = as.alRef;
+        document.getElementById('field-al-val').value = altUnit === 'ft' ? Math.round(as.alVal * 3.28084) : as.alVal;
+        document.getElementById('field-ah-ref').value = as.ahRef;
+        document.getElementById('field-ah-val').value = altUnit === 'ft' ? Math.round(as.ahVal * 3.28084) : as.ahVal;
+        document.getElementById('field-as-freq').value = as.freq || '';
+        document.getElementById('field-as-note').value = as.note || '';
+
+        const circleBox = document.getElementById('drawer-circle-box');
+        if (as.shape === 'circle') {
+          circleBox.classList.remove('hidden');
+          document.getElementById('field-circle-radius').value = as.radiusKm;
+          document.getElementById('field-circle-slider').value = as.radiusKm;
+          document.getElementById('drawer-geo-summary').textContent = `圆形 · R=${as.radiusKm.toFixed(1)} km`;
+          document.getElementById('drawer-vertex-count').textContent = '圆心';
+        } else {
+          circleBox.classList.add('hidden');
+          document.getElementById('drawer-geo-summary').textContent = `${as.points.length} 顶点 · ${calcPolygonAreaKm2(as.points)} km² · 周长 ${calcPolygonPerimeterKm(as.points)} km`;
+          document.getElementById('drawer-vertex-count').textContent = as.points.length;
+        }
+
+        syncDrawerClassPills();
+        syncDrawerActiveSwitch();
+        updateAltitudeConversionHints();
+        switchDrawerSubTab('props');
+        renderDrawerVertexTable();
+
+        const drawer = document.getElementById('airspace-editor-drawer');
+        drawer.classList.remove('drawer-closed');
+        drawer.classList.add('drawer-open');
+      }
+
+      function closeEditorDrawer() {
+        const drawer = document.getElementById('airspace-editor-drawer');
+        drawer.classList.remove('drawer-open');
+        drawer.classList.add('drawer-closed');
+      }
+
+      function switchDrawerSubTab(subtab) {
+        const isProps = subtab === 'props';
+        document.getElementById('drawer-pane-props').classList.toggle('hidden', !isProps);
+        document.getElementById('drawer-pane-coords').classList.toggle('hidden', isProps);
+
+        document.querySelectorAll('.drawer-subtab-btn').forEach(btn => {
+          const active = btn.dataset.subtab === subtab;
+          btn.className = active
+            ? 'drawer-subtab-btn flex-1 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold transition'
+            : 'drawer-subtab-btn flex-1 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 text-xs font-semibold transition';
+        });
+      }
+
+      function syncDrawerClassPills() {
+        const st = CLASS_STYLES[drawerSelectedClass] || CLASS_STYLES.CTR;
+        const badge = document.getElementById('drawer-class-badge');
+        badge.className = `px-2 py-0.5 text-[10px] font-bold rounded border ${st.badge}`;
+        badge.textContent = st.label;
+
+        document.querySelectorAll('.asclass-pill').forEach(btn => {
+          const isMatch = btn.dataset.asclass === drawerSelectedClass;
+          btn.className = isMatch
+            ? `asclass-pill py-1.5 rounded-xl border font-bold ${st.badge}`
+            : 'asclass-pill py-1.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold';
+        });
+      }
+
+      function syncDrawerActiveSwitch() {
+        const btn = document.getElementById('btn-toggle-as-active');
+        btn.className = drawerActiveState
+          ? 'w-12 h-7 rounded-full bg-sky-500 p-0.5 flex items-center justify-end transition'
+          : 'w-12 h-7 rounded-full bg-slate-700 p-0.5 flex items-center justify-start transition';
+      }
+
+      function updateAltitudeConversionHints() {
+        const alVal = Number(document.getElementById('field-al-val').value) || 0;
+        const ahVal = Number(document.getElementById('field-ah-val').value) || 0;
+        if (altUnit === 'm') {
+          document.getElementById('hint-al-conv').textContent = `≈ ${Math.round(alVal * 3.28084)} ft`;
+          document.getElementById('hint-ah-conv').textContent = `≈ ${Math.round(ahVal * 3.28084)} ft`;
+        } else {
+          document.getElementById('hint-al-conv').textContent = `≈ ${Math.round(alVal / 3.28084)} m`;
+          document.getElementById('hint-ah-conv').textContent = `≈ ${Math.round(ahVal / 3.28084)} m`;
+        }
+      }
+
+      function renderDrawerVertexTable() {
+        const as = airspaces.find(item => item.id === editingDrawerAsId);
+        const container = document.getElementById('drawer-vertex-list');
+        if (!as) return;
+
+        if (as.shape === 'circle') {
+          container.innerHTML = `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="text-[11px] font-bold text-sky-400">圆心坐标 (WGS84)</div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10px] text-slate-400">纬度 (Lat °N)</label>
+                  <input data-circlecoord="lat" type="number" step="0.0001" value="${pxToLat(as.center[1])}" class="circle-coord-input w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white mono text-xs outline-none" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400">经度 (Lon °E)</label>
+                  <input data-circlecoord="lon" type="number" step="0.0001" value="${pxToLon(as.center[0])}" class="circle-coord-input w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white mono text-xs outline-none" />
+                </div>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = as.points.map((pt, idx) => `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-slate-900 border border-slate-700 text-amber-400 mono font-bold text-[10px] flex items-center justify-center shrink-0">V${idx + 1}</span>
+            <div class="grid grid-cols-2 gap-1.5 flex-1">
+              <input data-vidx="${idx}" data-axis="lat" type="number" step="0.0001" value="${pxToLat(pt[1])}" class="vertex-coord-input bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white mono text-[11px] outline-none" />
+              <input data-vidx="${idx}" data-axis="lon" type="number" step="0.0001" value="${pxToLon(pt[0])}" class="vertex-coord-input bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white mono text-[11px] outline-none" />
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-vaction="up" data-vidx="${idx}" class="vertex-row-btn w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]">↑</button>
+              <button type="button" data-vaction="del" data-vidx="${idx}" class="vertex-row-btn w-6 h-6 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 text-[10px] font-bold">✕</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // =====================================================================
+      // 7. AIRSPACE LIBRARY MANAGEMENT RENDERING
+      // =====================================================================
+      function updateStatsAndBadge() {
+        const activeCount = airspaces.filter(a => a.active).length;
+        document.getElementById('nav-airspace-badge').textContent = airspaces.length;
+        document.getElementById('map-active-stats').textContent = `启用 ${activeCount} / ${airspaces.length} 区`;
+      }
+
+      function renderAirspaceList() {
+        const container = document.getElementById('airspace-cards-container');
+        const q = listSearchQuery.trim().toLowerCase();
+
+        const filtered = airspaces.filter(as => {
+          const matchText = !q || as.name.toLowerCase().includes(q) || as.cls.toLowerCase().includes(q) || (as.freq && as.freq.includes(q));
+          if (!matchText) return false;
+          if (listFilter === 'CTR_TMA') return as.cls === 'CTR' || as.cls === 'TMA';
+          if (listFilter === 'R_P_D') return as.cls === 'R' || as.cls === 'P' || as.cls === 'D';
+          if (listFilter === 'G_Q') return as.cls === 'G' || as.cls === 'Q';
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="text-center text-xs text-slate-500 py-12">未找到匹配的空域</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(as => {
+          const st = CLASS_STYLES[as.cls] || CLASS_STYLES.CTR;
+          const altBand = `${as.alRef === 'SFC' || as.alRef === 'GND' ? as.alRef : as.alVal + 'm'} - ${as.ahRef === 'UNLIM' ? 'UNLIM' : as.ahVal + 'm'}`;
+          const geoInfo = as.shape === 'circle'
+            ? `圆形 · R=${as.radiusKm.toFixed(1)}km`
+            : `${as.points.length} 顶点 · ${calcPolygonAreaKm2(as.points)}km²`;
+          const isChecked = batchSelectedSet.has(as.id);
+
+          return `
+            <div class="bg-slate-900/95 border ${isChecked ? 'border-sky-500' : 'border-slate-800'} rounded-2xl p-3.5 transition">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${batchMode ? `<input type="checkbox" data-batch-id="${as.id}" ${isChecked ? 'checked' : ''} class="batch-checkbox w-4 h-4 accent-sky-500 rounded" />` : ''}
+                  <span class="px-2 py-0.5 text-[10px] font-bold rounded border shrink-0 ${st.badge}">${as.cls}</span>
+                  <h4 class="text-xs font-bold text-white truncate">${as.name}</h4>
+                </div>
+                <button type="button" data-toggle-id="${as.id}" class="card-toggle-btn w-10 h-5 rounded-full p-0.5 flex items-center transition shrink-0 ${as.active ? 'bg-sky-500 justify-end' : 'bg-slate-700 justify-start'}">
+                  <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+                </button>
+              </div>
+
+              <div class="mt-2.5 flex items-center justify-between text-[11px]">
+                <span class="mono text-sky-300 bg-slate-950 px-2 py-1 rounded-lg border border-slate-800">${altBand}</span>
+                <span class="mono text-slate-400">${geoInfo}</span>
+              </div>
+
+              <p class="mt-2 text-[11px] text-slate-400 truncate">${as.freq ? `[${as.freq} MHz] ` : ''}${as.note || '无备注说明'}</p>
+
+              <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-end gap-1.5 text-[11px]">
+                <button type="button" data-card-action="locate" data-asid="${as.id}" class="card-action-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium">定位顶点</button>
+                <button type="button" data-card-action="edit" data-asid="${as.id}" class="card-action-btn px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-bold">编辑</button>
+                <button type="button" data-card-action="copy" data-asid="${as.id}" class="card-action-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">复制</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // =====================================================================
+      // 8. OPENAIR / GEOJSON GENERATOR & PARSER
+      // =====================================================================
+      function buildOpenAirString() {
+        const activeList = airspaces.filter(a => a.active);
+        const header = `* AirSpace Pro Mobile Export\n* Generated: 2026-12-04\n\n`;
+        const blocks = activeList.map(as => {
+          const al = (as.alRef === 'SFC' || as.alRef === 'GND') ? as.alRef : `${as.alVal}m ${as.alRef}`;
+          const ah = as.ahRef === 'UNLIM' ? 'UNLIM' : `${as.ahVal}m ${as.ahRef}`;
+          const af = as.freq ? `\nAF ${as.freq}` : '';
+          let geo = '';
+          if (as.shape === 'circle') {
+            geo = `V X=${pxToLat(as.center[1])} N ${pxToLon(as.center[0])} E\nDC ${(as.radiusKm / 1.852).toFixed(2)}`;
+          } else {
+            geo = as.points.map(pt => `DP ${pxToLat(pt[1])} N ${pxToLon(pt[0])} E`).join('\n');
+          }
+          return `AC ${as.cls}\nAN ${as.name}\nAL ${al}\nAH ${ah}${af}\n${geo}`;
+        });
+        return header + blocks.join('\n\n');
+      }
+
+      function buildGeoJsonString() {
+        const features = airspaces.filter(a => a.active).map(as => {
+          const geometry = as.shape === 'circle'
+            ? { type: 'Point', coordinates: [Number(pxToLon(as.center[0])), Number(pxToLat(as.center[1]))] }
+            : { type: 'Polygon', coordinates: [[...as.points, as.points[0]].map(p => [Number(pxToLon(p[0])), Number(pxToLat(p[1]))])] };
+          return {
+            type: 'Feature',
+            properties: { name: as.name, class: as.cls, lower: `${as.alVal}m ${as.alRef}`, upper: `${as.ahVal}m ${as.ahRef}`, freq: as.freq || '' },
+            geometry
+          };
+        });
+        return JSON.stringify({ type: 'FeatureCollection', features }, null, 2);
+      }
+
+      function renderExportCode() {
+        const box = document.getElementById('export-code-box');
+        if (!box) return;
+        box.textContent = exportFormat === 'geojson' ? buildGeoJsonString() : buildOpenAirString();
+      }
+
+      // =====================================================================
+      // 9. EVENT LISTENERS & DELEGATION
+      // =====================================================================
+      document.getElementById('showcase-presets').addEventListener('click', (e) => {
+        const btn = e.target.closest('.preset-btn');
+        if (btn) applyShowcasePreset(btn.dataset.preset);
+      });
+
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.navtab));
+      });
+
+      document.getElementById('map-tool-capsule').addEventListener('click', (e) => {
+        const btn = e.target.closest('.tool-btn');
+        if (btn) setMapTool(btn.dataset.tool);
+      });
+
+      document.getElementById('btn-draw-undo').addEventListener('click', () => {
+        if (draftPoints.length > 0) {
+          draftPoints.pop();
+          updateDrawBanner();
+          renderMap();
+        }
+      });
+      document.getElementById('btn-draw-finish').addEventListener('click', finishPolygonDraw);
+
+      document.getElementById('btn-open-props-drawer').addEventListener('click', () => {
+        if (selectedAsId) openEditorDrawer(selectedAsId);
+      });
+      document.getElementById('btn-exit-vertex-edit').addEventListener('click', () => {
+        exitVertexEdit();
+        showToast('已完成几何编辑');
+      });
+
+      document.querySelectorAll('.nudge-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dir = btn.dataset.nudge;
+          if (dir === 'up') nudgeActiveVertex(0, -2);
+          if (dir === 'down') nudgeActiveVertex(0, 2);
+          if (dir === 'left') nudgeActiveVertex(-2, 0);
+          if (dir === 'right') nudgeActiveVertex(2, 0);
+        });
+      });
+      document.getElementById('btn-delete-vertex').addEventListener('click', deleteActiveVertex);
+
+      document.getElementById('btn-circle-rad-minus').addEventListener('click', () => {
+        const as = airspaces.find(item => item.id === selectedAsId);
+        if (!as || as.shape !== 'circle') return;
+        as.radiusKm = Math.max(0.5, +(as.radiusKm - 0.5).toFixed(1));
+        as.radiusPx = Math.round(as.radiusKm * 10);
+        refreshVertexEditBanner();
+        renderMap();
+        renderExportCode();
+      });
+      document.getElementById('btn-circle-rad-plus').addEventListener('click', () => {
+        const as = airspaces.find(item => item.id === selectedAsId);
+        if (!as || as.shape !== 'circle') return;
+        as.radiusKm = Math.min(15, +(as.radiusKm + 0.5).toFixed(1));
+        as.radiusPx = Math.round(as.radiusKm * 10);
+        refreshVertexEditBanner();
+        renderMap();
+        renderExportCode();
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        mapScale = Math.min(2.2, +(mapScale * 1.2).toFixed(2));
+        applyMapTransform();
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        mapScale = Math.max(0.75, +(mapScale * 0.85).toFixed(2));
+        applyMapTransform();
+      });
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        mapScale = 1;
+        mapOffsetX = 0;
+        mapOffsetY = 0;
+        applyMapTransform();
+        showToast('已重置地图视野');
+      });
+
+      // Drawer Events
+      document.getElementById('drawer-handle-close').addEventListener('click', closeEditorDrawer);
+      document.getElementById('btn-drawer-close').addEventListener('click', closeEditorDrawer);
+
+      document.querySelectorAll('.drawer-subtab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchDrawerSubTab(btn.dataset.subtab));
+      });
+
+      document.getElementById('drawer-class-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('.asclass-pill');
+        if (!btn) return;
+        drawerSelectedClass = btn.dataset.asclass;
+        syncDrawerClassPills();
+      });
+
+      document.getElementById('btn-toggle-as-active').addEventListener('click', () => {
+        drawerActiveState = !drawerActiveState;
+        syncDrawerActiveSwitch();
+      });
+
+      document.querySelectorAll('.altunit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetUnit = btn.dataset.altunit;
+          if (targetUnit === altUnit) return;
+          const alIn = document.getElementById('field-al-val');
+          const ahIn = document.getElementById('field-ah-val');
+          if (targetUnit === 'ft') {
+            alIn.value = Math.round((Number(alIn.value) || 0) * 3.28084);
+            ahIn.value = Math.round((Number(ahIn.value) || 0) * 3.28084);
+          } else {
+            alIn.value = Math.round((Number(alIn.value) || 0) / 3.28084);
+            ahIn.value = Math.round((Number(ahIn.value) || 0) / 3.28084);
+          }
+          altUnit = targetUnit;
+          document.querySelectorAll('.altunit-btn').forEach(b => {
+            const active = b.dataset.altunit === altUnit;
+            b.className = active
+              ? 'altunit-btn px-2 py-0.5 rounded bg-sky-500 text-white mono text-[10px] font-bold'
+              : 'altunit-btn px-2 py-0.5 rounded text-slate-400 mono text-[10px]';
+          });
+          document.querySelectorAll('.alt-unit-tag').forEach(el => { el.textContent = altUnit; });
+          updateAltitudeConversionHints();
+        });
+      });
+
+      document.getElementById('field-al-val').addEventListener('input', updateAltitudeConversionHints);
+      document.getElementById('field-ah-val').addEventListener('input', updateAltitudeConversionHints);
+
+      document.getElementById('field-circle-radius').addEventListener('input', (e) => {
+        const val = Math.max(0.5, Math.min(20, parseFloat(e.target.value) || 4.0));
+        document.getElementById('field-circle-slider').value = val;
+      });
+      document.getElementById('field-circle-slider').addEventListener('input', (e) => {
+        document.getElementById('field-circle-radius').value = e.target.value;
+      });
+
+      document.getElementById('btn-table-add-vertex').addEventListener('click', () => {
+        const as = airspaces.find(item => item.id === editingDrawerAsId);
+        if (!as || as.shape !== 'polygon') return;
+        const pLast = as.points[as.points.length - 1];
+        const pFirst = as.points[0];
+        as.points.push([Math.round((pLast[0] + pFirst[0]) / 2), Math.round((pLast[1] + pFirst[1]) / 2)]);
+        document.getElementById('drawer-vertex-count').textContent = as.points.length;
+        renderDrawerVertexTable();
+        renderMap();
+        refreshVertexEditBanner();
+        showToast('已插入新顶点');
+      });
+
+      document.getElementById('drawer-vertex-list').addEventListener('change', (e) => {
+        const as = airspaces.find(item => item.id === editingDrawerAsId);
+        if (!as) return;
+
+        if (e.target.classList.contains('vertex-coord-input') && as.shape === 'polygon') {
+          const idx = Number(e.target.dataset.vidx);
+          const axis = e.target.dataset.axis;
+          const num = parseFloat(e.target.value);
+          if (!isNaN(num)) {
+            if (axis === 'lat') as.points[idx][1] = latToPx(num);
+            if (axis === 'lon') as.points[idx][0] = lonToPx(num);
+            renderMap();
+            refreshVertexEditBanner();
+          }
+        } else if (e.target.classList.contains('circle-coord-input') && as.shape === 'circle') {
+          const axis = e.target.dataset.circlecoord;
+          const num = parseFloat(e.target.value);
+          if (!isNaN(num)) {
+            if (axis === 'lat') as.center[1] = latToPx(num);
+            if (axis === 'lon') as.center[0] = lonToPx(num);
+            renderMap();
+            refreshVertexEditBanner();
+          }
+        }
+      });
+
+      document.getElementById('drawer-vertex-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('.vertex-row-btn');
+        if (!btn) return;
+        const as = airspaces.find(item => item.id === editingDrawerAsId);
+        if (!as || as.shape !== 'polygon') return;
+        const idx = Number(btn.dataset.vidx);
+        const act = btn.dataset.vaction;
+
+        if (act === 'up') {
+          const prevIdx = (idx - 1 + as.points.length) % as.points.length;
+          [as.points[idx], as.points[prevIdx]] = [as.points[prevIdx], as.points[idx]];
+          renderDrawerVertexTable();
+          renderMap();
+        } else if (act === 'del') {
+          if (as.points.length <= 3) {
+            showToast('至少需要保留 3 个顶点');
+            return;
+          }
+          as.points.splice(idx, 1);
+          document.getElementById('drawer-vertex-count').textContent = as.points.length;
+          renderDrawerVertexTable();
+          renderMap();
+          refreshVertexEditBanner();
+        }
+      });
+
+      document.getElementById('btn-drawer-duplicate').addEventListener('click', () => {
+        const orig = airspaces.find(item => item.id === editingDrawerAsId);
+        if (!orig) return;
+        const copy = JSON.parse(JSON.stringify(orig));
+        copy.id = 'as-' + Date.now();
+        copy.name = `${orig.name} (副本)`;
+        if (copy.shape === 'polygon') {
+          copy.points = copy.points.map(p => [Math.min(375, p[0] + 18), Math.min(630, p[1] + 18)]);
+        } else {
+          copy.center = [Math.min(365, copy.center[0] + 22), Math.min(620, copy.center[1] + 22)];
+        }
+        airspaces.push(copy);
+        updateStatsAndBadge();
+        enterVertexEdit(copy.id, 0);
+        openEditorDrawer(copy.id);
+        renderMap();
+        showToast('已复制空域');
+      });
+
+      document.getElementById('btn-drawer-delete').addEventListener('click', () => {
+        if (!editingDrawerAsId) return;
+        airspaces = airspaces.filter(a => a.id !== editingDrawerAsId);
+        if (selectedAsId === editingDrawerAsId) exitVertexEdit();
+        updateStatsAndBadge();
+        closeEditorDrawer();
+        renderMap();
+        renderAirspaceList();
+        renderExportCode();
+        showToast('已删除空域');
+      });
+
+      document.getElementById('btn-drawer-save').addEventListener('click', () => {
+        const as = airspaces.find(item => item.id === editingDrawerAsId);
+        if (!as) return;
+
+        const rawAl = Number(document.getElementById('field-al-val').value) || 0;
+        const rawAh = Number(document.getElementById('field-ah-val').value) || 1500;
+        as.name = document.getElementById('field-as-name').value.trim() || '未命名空域';
+        as.cls = drawerSelectedClass;
+        as.active = drawerActiveState;
+        as.alRef = document.getElementById('field-al-ref').value;
+        as.alVal = altUnit === 'ft' ? Math.round(rawAl / 3.28084) : rawAl;
+        as.ahRef = document.getElementById('field-ah-ref').value;
+        as.ahVal = altUnit === 'ft' ? Math.round(rawAh / 3.28084) : rawAh;
+        as.freq = document.getElementById('field-as-freq').value.trim();
+        as.note = document.getElementById('field-as-note').value.trim();
+
+        if (as.shape === 'circle') {
+          const km = parseFloat(document.getElementById('field-circle-radius').value) || 4.0;
+          as.radiusKm = km;
+          as.radiusPx = Math.max(16, Math.min(130, Math.round(km * 10)));
+        }
+
+        closeEditorDrawer();
+        updateStatsAndBadge();
+        refreshVertexEditBanner();
+        renderMap();
+        renderAirspaceList();
+        renderExportCode();
+        showToast(`已保存「${as.name}」`);
+      });
+
+      // Library Events
+      document.getElementById('btn-list-create-new').addEventListener('click', () => {
+        switchTab('map');
+        setMapTool('polygon');
+        showToast('点击地图落点绘制多边形空域');
+      });
+
+      document.getElementById('btn-list-batch-toggle').addEventListener('click', () => {
+        batchMode = !batchMode;
+        batchSelectedSet.clear();
+        document.getElementById('list-batch-bar').classList.toggle('hidden', !batchMode);
+        document.getElementById('batch-count-label').textContent = '0';
+        document.getElementById('btn-list-batch-toggle').textContent = batchMode ? '退出批量' : '批量操作';
+        renderAirspaceList();
+      });
+
+      document.getElementById('btn-batch-enable').addEventListener('click', () => {
+        if (batchSelectedSet.size === 0) return showToast('请先勾选空域');
+        airspaces.forEach(a => { if (batchSelectedSet.has(a.id)) a.active = true; });
+        updateStatsAndBadge();
+        renderAirspaceList();
+        renderMap();
+        renderExportCode();
+        showToast(`已批量启用 ${batchSelectedSet.size} 个空域`);
+      });
+
+      document.getElementById('btn-batch-disable').addEventListener('click', () => {
+        if (batchSelectedSet.size === 0) return showToast('请先勾选空域');
+        airspaces.forEach(a => { if (batchSelectedSet.has(a.id)) a.active = false; });
+        updateStatsAndBadge();
+        renderAirspaceList();
+        renderMap();
+        renderExportCode();
+        showToast(`已批量停用 ${batchSelectedSet.size} 个空域`);
+      });
+
+      document.getElementById('btn-batch-export').addEventListener('click', () => {
+        if (batchSelectedSet.size === 0) return showToast('请先勾选需要导出的空域');
+        switchTab('export');
+        showToast('已更新导出文本');
+      });
+
+      document.getElementById('list-search-input').addEventListener('input', (e) => {
+        listSearchQuery = e.target.value;
+        renderAirspaceList();
+      });
+
+      document.getElementById('list-filter-chips').addEventListener('click', (e) => {
+        const chip = e.target.closest('.filter-chip');
+        if (!chip) return;
+        listFilter = chip.dataset.filter;
+        document.querySelectorAll('.filter-chip').forEach(c => {
+          const active = c.dataset.filter === listFilter;
+          c.className = active
+            ? 'filter-chip px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500 text-white shrink-0'
+            : 'filter-chip px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 shrink-0';
+        });
+        renderAirspaceList();
+      });
+
+      document.getElementById('airspace-cards-container').addEventListener('click', (e) => {
+        const cb = e.target.closest('.batch-checkbox');
+        if (cb) {
+          const id = cb.dataset.batchId;
+          if (cb.checked) batchSelectedSet.add(id);
+          else batchSelectedSet.delete(id);
+          document.getElementById('batch-count-label').textContent = batchSelectedSet.size;
+          renderAirspaceList();
+          return;
+        }
+
+        const toggleBtn = e.target.closest('.card-toggle-btn');
+        if (toggleBtn) {
+          const as = airspaces.find(a => a.id === toggleBtn.dataset.toggleId);
+          if (as) {
+            as.active = !as.active;
+            updateStatsAndBadge();
+            renderAirspaceList();
+            renderMap();
+            renderExportCode();
+          }
+          return;
+        }
+
+        const actionBtn = e.target.closest('.card-action-btn');
+        if (actionBtn) {
+          const act = actionBtn.dataset.cardAction;
+          const id = actionBtn.dataset.asid;
+          const target = airspaces.find(a => a.id === id);
+          if (!target) return;
+
+          if (act === 'locate') {
+            target.active = true;
+            updateStatsAndBadge();
+            switchTab('map');
+            enterVertexEdit(target.id, 0);
+            showToast(`已定位「${target.name}」`);
+          } else if (act === 'edit') {
+            target.active = true;
+            updateStatsAndBadge();
+            switchTab('map');
+            enterVertexEdit(target.id, 0);
+            openEditorDrawer(target.id);
+          } else if (act === 'copy') {
+            const copy = JSON.parse(JSON.stringify(target));
+            copy.id = 'as-' + Date.now();
+            copy.name = `${target.name} (副本)`;
+            if (copy.shape === 'polygon') {
+              copy.points = copy.points.map(p => [Math.min(375, p[0] + 16), Math.min(630, p[1] + 16)]);
+            } else {
+              copy.center = [Math.min(365, copy.center[0] + 20), Math.min(620, copy.center[1] + 20)];
+            }
+            airspaces.push(copy);
+            updateStatsAndBadge();
+            renderAirspaceList();
+            renderMap();
+            showToast(`已复制「${target.name}」`);
+          }
+        }
+      });
+
+      // Import / Export Events
+      document.querySelectorAll('.export-fmt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          exportFormat = btn.dataset.fmt;
+          document.querySelectorAll('.export-fmt-btn').forEach(b => {
+            const active = b.dataset.fmt === exportFormat;
+            b.className = active
+              ? 'export-fmt-btn px-2.5 py-1 rounded-lg bg-sky-500 text-white text-[11px] font-bold'
+              : 'export-fmt-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 text-[11px] font-semibold';
+          });
+          renderExportCode();
+        });
+      });
+
+      document.getElementById('btn-copy-export').addEventListener('click', () => {
+        const text = exportFormat === 'geojson' ? buildGeoJsonString() : buildOpenAirString();
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(`已复制 ${exportFormat === 'geojson' ? 'GeoJSON' : 'OpenAir'} 代码`);
+        } catch (err) {
+          showToast('已复制');
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('btn-load-sample-openair').addEventListener('click', () => {
+        document.getElementById('import-openair-textarea').value =
+`AC D
+AN 富春江水上训练临时危险区
+AL SFC
+AH 1200m AMSL
+DP 29.9280 N 119.8620 E
+DP 29.9280 N 119.9350 E
+DP 29.8780 N 119.9350 E
+DP 29.8780 N 119.8620 E`;
+      });
+
+      document.getElementById('btn-parse-import-openair').addEventListener('click', () => {
+        const raw = document.getElementById('import-openair-textarea').value.trim();
+        if (!raw) return showToast('请先粘贴或填充 OpenAir 文本');
+
+        const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('*'));
+        let cls = 'D';
+        let name = `导入空域 #${airspaces.length + 1}`;
+        let alRef = 'SFC', alVal = 0, ahRef = 'AMSL', ahVal = 1500;
+        const pts = [];
+
+        lines.forEach(line => {
+          if (line.startsWith('AC ')) cls = line.slice(3).trim().toUpperCase();
+          else if (line.startsWith('AN ')) name = line.slice(3).trim();
+          else if (line.startsWith('AL ')) {
+            const v = line.slice(3).trim();
+            if (v === 'SFC' || v === 'GND') { alRef = v; alVal = 0; }
+            else { alVal = parseInt(v, 10) || 0; alRef = 'AMSL'; }
+          } else if (line.startsWith('AH ')) {
+            const v = line.slice(3).trim();
+            if (v === 'UNLIM') { ahRef = 'UNLIM'; ahVal = 9999; }
+            else { ahVal = parseInt(v, 10) || 1500; ahRef = 'AMSL'; }
+          } else if (line.startsWith('DP ')) {
+            const nums = line.match(/[\d.]+/g);
+            if (nums && nums.length >= 2) {
+              pts.push([lonToPx(parseFloat(nums[1])), latToPx(parseFloat(nums[0]))]);
+            }
+          }
+        });
+
+        const parsedAs = {
+          id: 'as-' + Date.now(),
+          name,
+          cls: CLASS_STYLES[cls] ? cls : 'D',
+          shape: 'polygon',
+          active: true,
+          alRef,
+          alVal,
+          ahRef,
+          ahVal,
+          freq: '123.50',
+          note: 'OpenAir 文本导入空域',
+          points: pts.length >= 3 ? pts : [[165, 380], [235, 380], [235, 440], [165, 440]]
+        };
+
+        airspaces.push(parsedAs);
+        updateStatsAndBadge();
+        switchTab('map');
+        enterVertexEdit(parsedAs.id, 0);
+        showToast(`已导入「${parsedAs.name}」`);
+      });
+
+      // Initial Render
+      updateStatsAndBadge();
+      renderMap();
+      renderAirspaceList();
+      renderExportCode();
+    });
+  </script>
+</body>
+</html>

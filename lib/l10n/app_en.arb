@@ -2515,5 +2515,196 @@
   "dashboardLayoutUnlike": "Unlike",
   "dashboardLayoutLikeFailed": "Unable to update the like.",
   "dashboardLayoutUseAsTemplate": "Use as page template",
-  "dashboardLayoutUsingAsTemplate": "Used as the page layout template"
+  "dashboardLayoutUsingAsTemplate": "Used as the page layout template",
+  "airspaceEditor": "Airspace editor",
+  "airspaceEditorSubtitle": "Draw, edit, and import or export airspace volumes",
+  "airspaceEditorSummary": "{total} volumes · {active} enabled",
+  "@airspaceEditorSummary": {
+    "placeholders": {
+      "total": { "type": "int" },
+      "active": { "type": "int" }
+    }
+  },
+  "airspaceEditorEmptySummary": "No volumes yet",
+  "airspaceTabMap": "Map",
+  "airspaceTabLibrary": "Library",
+  "airspaceTabIo": "Import/export",
+  "airspaceMapTitle": "Airspace drawing and editing map",
+  "airspaceMapActiveStats": "{active} of {total} enabled",
+  "@airspaceMapActiveStats": {
+    "placeholders": {
+      "active": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "airspaceMapScale": "Scale {value} km",
+  "@airspaceMapScale": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "airspaceDrawPolygonTitle": "Drawing polygon airspace",
+  "airspaceDrawPolygonMeta": "{count} points · {area} km²",
+  "@airspaceDrawPolygonMeta": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "area": { "type": "String" }
+    }
+  },
+  "airspaceDrawCircleTitle": "Circle airspace mode",
+  "airspaceDrawCircleMeta": "Tap anywhere on the map to place the centre",
+  "airspaceUndo": "Undo",
+  "airspaceFinishDrawing": "Finish drawing",
+  "airspaceGeometryEdit": "Geometry",
+  "airspacePropertiesAndVertices": "Properties / vertices",
+  "airspacePolygonMetrics": "{area} km² · perimeter {perimeter} km",
+  "@airspacePolygonMetrics": {
+    "placeholders": {
+      "area": { "type": "String" },
+      "perimeter": { "type": "String" }
+    }
+  },
+  "airspaceNudgeNorth": "Move north (lat +0.0005°)",
+  "airspaceNudgeSouth": "Move south (lat −0.0005°)",
+  "airspaceNudgeWest": "Move west (lon −0.0005°)",
+  "airspaceNudgeEast": "Move east (lon +0.0005°)",
+  "airspaceDeleteVertex": "Delete point",
+  "airspaceToolSelect": "Select / edit",
+  "airspaceToolPolygon": "Draw polygon",
+  "airspaceToolCircle": "Draw circle",
+  "airspaceZoomIn": "Zoom in",
+  "airspaceZoomOut": "Zoom out",
+  "airspaceZoomReset": "Reset view",
+  "airspaceDrawerTitle": "Airspace properties and vertices",
+  "airspaceDuplicate": "Duplicate",
+  "airspacePropertiesTab": "Properties",
+  "airspaceVerticesTab": "Vertices ({count})",
+  "@airspaceVerticesTab": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceNameLabel": "Airspace name (AN)",
+  "airspaceEnabled": "Enabled",
+  "airspaceClassLabel": "Class (AC)",
+  "airspaceClassCtr": "CTR control",
+  "airspaceClassTma": "TMA terminal",
+  "airspaceClassRestricted": "R restricted",
+  "airspaceClassProhibited": "P prohibited",
+  "airspaceClassDanger": "D danger",
+  "airspaceClassGunnery": "Q gunnery",
+  "airspaceClassGliding": "G gliding",
+  "airspaceAltitudeBand": "Altitude band (AL / AH)",
+  "airspaceMeters": "Metres (m)",
+  "airspaceFeet": "Feet (ft)",
+  "airspaceLowerLimit": "Lower (AL)",
+  "airspaceUpperLimit": "Upper (AH)",
+  "airspaceCircleRadiusLabel": "Circle radius (DC)",
+  "airspaceFrequency": "Frequency (MHz)",
+  "airspaceNote": "Remark",
+  "airspaceVertexSequence": "WGS84 vertices (latitude / longitude)",
+  "airspaceInsertVertex": "Insert vertex",
+  "airspaceSaveChanges": "Save changes",
+  "airspaceLibraryTitle": "Airspace library",
+  "airspaceLibrarySubtitle": "Search, filter, duplicate, and batch enable volumes",
+  "airspaceBatchOperations": "Batch",
+  "airspaceExitBatch": "Exit batch",
+  "airspaceNew": "New",
+  "airspaceSelectedCount": "{count} selected",
+  "@airspaceSelectedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceBatchEnable": "Enable",
+  "airspaceBatchDisable": "Disable",
+  "airspaceExportSelected": "Export selected",
+  "airspaceSearchHint": "Search name, class, or frequency…",
+  "airspaceFilterAll": "All",
+  "airspaceFilterCtrTma": "CTR / TMA",
+  "airspaceFilterRpd": "R / P / D",
+  "airspaceFilterGq": "G / Q",
+  "airspaceEmptyLibrary": "No airspaces yet. Tap New and draw your first volume on the map.",
+  "airspaceNoMatches": "No airspaces match your search.",
+  "airspaceLocateVertices": "Locate",
+  "airspaceIoTitle": "OpenAir / GeoJSON",
+  "airspaceIoSubtitle": "Generate standard airspace text, or parse an OpenAir snippet into the editor",
+  "airspaceCopyCode": "Copy",
+  "airspaceImportTitle": "Parse OpenAir text",
+  "airspaceFillSample": "Insert sample",
+  "airspaceParseImport": "Parse and add to map",
+  "airspaceImportHint": "Paste OpenAir code (AC / AN / AL / AH / DP)…",
+  "airspaceSampleOpenAir": "* Example data only — replace it with your own\nAC D\nAN Example danger area\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E",
+  "airspaceSaved": "Saved \"{name}\".",
+  "@airspaceSaved": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceCreated": "Created \"{name}\".",
+  "@airspaceCreated": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceDeleted": "Deleted \"{name}\".",
+  "@airspaceDeleted": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceDuplicated": "Duplicated \"{name}\".",
+  "@airspaceDuplicated": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "airspaceCopiedCode": "Copied {format} code.",
+  "@airspaceCopiedCode": {
+    "placeholders": {
+      "format": { "type": "String" }
+    }
+  },
+  "airspaceImported": "Imported {count} airspaces.",
+  "@airspaceImported": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceImportNone": "No usable airspaces found in that OpenAir text.",
+  "airspaceImportSkipped": "Skipped {count} invalid record(s).",
+  "@airspaceImportSkipped": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceMinimumVertices": "A polygon needs at least 3 vertices.",
+  "airspaceVertexInserted": "Inserted vertex V{index}.",
+  "@airspaceVertexInserted": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "airspaceVertexDeleted": "Deleted the selected vertex.",
+  "airspaceCircleCreated": "Circle airspace created. Drag the edge handle to resize it.",
+  "airspaceGeometryDone": "Geometry editing finished.",
+  "airspaceMapReset": "Map view reset.",
+  "airspaceNameRequired": "Enter an airspace name.",
+  "airspaceDefaultPolygonName": "New polygon airspace #{index}",
+  "@airspaceDefaultPolygonName": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "airspaceDefaultCircleName": "New circle airspace #{index}",
+  "@airspaceDefaultCircleName": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "airspaceCircleCenter": "Circle centre (WGS84)",
+  "airspaceLatitude": "Latitude",
+  "airspaceLongitude": "Longitude",
+  "airspaceMapSource": "Map source",
+  "airspaceMapSourceGrid": "Tactical grid (no basemap)"
 }

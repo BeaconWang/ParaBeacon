@@ -6307,4 +6307,353 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dashboardLayoutUsingAsTemplate =>
       'Used as the page layout template';
+
+  @override
+  String get airspaceEditor => 'Airspace editor';
+
+  @override
+  String get airspaceEditorSubtitle =>
+      'Draw, edit, and import or export airspace volumes';
+
+  @override
+  String airspaceEditorSummary(int total, int active) {
+    return '$total volumes · $active enabled';
+  }
+
+  @override
+  String get airspaceEditorEmptySummary => 'No volumes yet';
+
+  @override
+  String get airspaceTabMap => 'Map';
+
+  @override
+  String get airspaceTabLibrary => 'Library';
+
+  @override
+  String get airspaceTabIo => 'Import/export';
+
+  @override
+  String get airspaceMapTitle => 'Airspace drawing and editing map';
+
+  @override
+  String airspaceMapActiveStats(int active, int total) {
+    return '$active of $total enabled';
+  }
+
+  @override
+  String airspaceMapScale(String value) {
+    return 'Scale $value km';
+  }
+
+  @override
+  String get airspaceDrawPolygonTitle => 'Drawing polygon airspace';
+
+  @override
+  String airspaceDrawPolygonMeta(int count, String area) {
+    return '$count points · $area km²';
+  }
+
+  @override
+  String get airspaceDrawCircleTitle => 'Circle airspace mode';
+
+  @override
+  String get airspaceDrawCircleMeta =>
+      'Tap anywhere on the map to place the centre';
+
+  @override
+  String get airspaceUndo => 'Undo';
+
+  @override
+  String get airspaceFinishDrawing => 'Finish drawing';
+
+  @override
+  String get airspaceGeometryEdit => 'Geometry';
+
+  @override
+  String get airspacePropertiesAndVertices => 'Properties / vertices';
+
+  @override
+  String airspacePolygonMetrics(String area, String perimeter) {
+    return '$area km² · perimeter $perimeter km';
+  }
+
+  @override
+  String get airspaceNudgeNorth => 'Move north (lat +0.0005°)';
+
+  @override
+  String get airspaceNudgeSouth => 'Move south (lat −0.0005°)';
+
+  @override
+  String get airspaceNudgeWest => 'Move west (lon −0.0005°)';
+
+  @override
+  String get airspaceNudgeEast => 'Move east (lon +0.0005°)';
+
+  @override
+  String get airspaceDeleteVertex => 'Delete point';
+
+  @override
+  String get airspaceToolSelect => 'Select / edit';
+
+  @override
+  String get airspaceToolPolygon => 'Draw polygon';
+
+  @override
+  String get airspaceToolCircle => 'Draw circle';
+
+  @override
+  String get airspaceZoomIn => 'Zoom in';
+
+  @override
+  String get airspaceZoomOut => 'Zoom out';
+
+  @override
+  String get airspaceZoomReset => 'Reset view';
+
+  @override
+  String get airspaceDrawerTitle => 'Airspace properties and vertices';
+
+  @override
+  String get airspaceDuplicate => 'Duplicate';
+
+  @override
+  String get airspacePropertiesTab => 'Properties';
+
+  @override
+  String airspaceVerticesTab(int count) {
+    return 'Vertices ($count)';
+  }
+
+  @override
+  String get airspaceNameLabel => 'Airspace name (AN)';
+
+  @override
+  String get airspaceEnabled => 'Enabled';
+
+  @override
+  String get airspaceClassLabel => 'Class (AC)';
+
+  @override
+  String get airspaceClassCtr => 'CTR control';
+
+  @override
+  String get airspaceClassTma => 'TMA terminal';
+
+  @override
+  String get airspaceClassRestricted => 'R restricted';
+
+  @override
+  String get airspaceClassProhibited => 'P prohibited';
+
+  @override
+  String get airspaceClassDanger => 'D danger';
+
+  @override
+  String get airspaceClassGunnery => 'Q gunnery';
+
+  @override
+  String get airspaceClassGliding => 'G gliding';
+
+  @override
+  String get airspaceAltitudeBand => 'Altitude band (AL / AH)';
+
+  @override
+  String get airspaceMeters => 'Metres (m)';
+
+  @override
+  String get airspaceFeet => 'Feet (ft)';
+
+  @override
+  String get airspaceLowerLimit => 'Lower (AL)';
+
+  @override
+  String get airspaceUpperLimit => 'Upper (AH)';
+
+  @override
+  String get airspaceCircleRadiusLabel => 'Circle radius (DC)';
+
+  @override
+  String get airspaceFrequency => 'Frequency (MHz)';
+
+  @override
+  String get airspaceNote => 'Remark';
+
+  @override
+  String get airspaceVertexSequence => 'WGS84 vertices (latitude / longitude)';
+
+  @override
+  String get airspaceInsertVertex => 'Insert vertex';
+
+  @override
+  String get airspaceSaveChanges => 'Save changes';
+
+  @override
+  String get airspaceLibraryTitle => 'Airspace library';
+
+  @override
+  String get airspaceLibrarySubtitle =>
+      'Search, filter, duplicate, and batch enable volumes';
+
+  @override
+  String get airspaceBatchOperations => 'Batch';
+
+  @override
+  String get airspaceExitBatch => 'Exit batch';
+
+  @override
+  String get airspaceNew => 'New';
+
+  @override
+  String airspaceSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get airspaceBatchEnable => 'Enable';
+
+  @override
+  String get airspaceBatchDisable => 'Disable';
+
+  @override
+  String get airspaceExportSelected => 'Export selected';
+
+  @override
+  String get airspaceSearchHint => 'Search name, class, or frequency…';
+
+  @override
+  String get airspaceFilterAll => 'All';
+
+  @override
+  String get airspaceFilterCtrTma => 'CTR / TMA';
+
+  @override
+  String get airspaceFilterRpd => 'R / P / D';
+
+  @override
+  String get airspaceFilterGq => 'G / Q';
+
+  @override
+  String get airspaceEmptyLibrary =>
+      'No airspaces yet. Tap New and draw your first volume on the map.';
+
+  @override
+  String get airspaceNoMatches => 'No airspaces match your search.';
+
+  @override
+  String get airspaceLocateVertices => 'Locate';
+
+  @override
+  String get airspaceIoTitle => 'OpenAir / GeoJSON';
+
+  @override
+  String get airspaceIoSubtitle =>
+      'Generate standard airspace text, or parse an OpenAir snippet into the editor';
+
+  @override
+  String get airspaceCopyCode => 'Copy';
+
+  @override
+  String get airspaceImportTitle => 'Parse OpenAir text';
+
+  @override
+  String get airspaceFillSample => 'Insert sample';
+
+  @override
+  String get airspaceParseImport => 'Parse and add to map';
+
+  @override
+  String get airspaceImportHint =>
+      'Paste OpenAir code (AC / AN / AL / AH / DP)…';
+
+  @override
+  String get airspaceSampleOpenAir =>
+      '* Example data only — replace it with your own\nAC D\nAN Example danger area\nAL SFC\nAH 1200m AMSL\nDP 46.5200 N 6.6300 E\nDP 46.5200 N 6.6500 E\nDP 46.5100 N 6.6500 E\nDP 46.5100 N 6.6300 E';
+
+  @override
+  String airspaceSaved(String name) {
+    return 'Saved \"$name\".';
+  }
+
+  @override
+  String airspaceCreated(String name) {
+    return 'Created \"$name\".';
+  }
+
+  @override
+  String airspaceDeleted(String name) {
+    return 'Deleted \"$name\".';
+  }
+
+  @override
+  String airspaceDuplicated(String name) {
+    return 'Duplicated \"$name\".';
+  }
+
+  @override
+  String airspaceCopiedCode(String format) {
+    return 'Copied $format code.';
+  }
+
+  @override
+  String airspaceImported(int count) {
+    return 'Imported $count airspaces.';
+  }
+
+  @override
+  String get airspaceImportNone =>
+      'No usable airspaces found in that OpenAir text.';
+
+  @override
+  String airspaceImportSkipped(int count) {
+    return 'Skipped $count invalid record(s).';
+  }
+
+  @override
+  String get airspaceMinimumVertices => 'A polygon needs at least 3 vertices.';
+
+  @override
+  String airspaceVertexInserted(int index) {
+    return 'Inserted vertex V$index.';
+  }
+
+  @override
+  String get airspaceVertexDeleted => 'Deleted the selected vertex.';
+
+  @override
+  String get airspaceCircleCreated =>
+      'Circle airspace created. Drag the edge handle to resize it.';
+
+  @override
+  String get airspaceGeometryDone => 'Geometry editing finished.';
+
+  @override
+  String get airspaceMapReset => 'Map view reset.';
+
+  @override
+  String get airspaceNameRequired => 'Enter an airspace name.';
+
+  @override
+  String airspaceDefaultPolygonName(int index) {
+    return 'New polygon airspace #$index';
+  }
+
+  @override
+  String airspaceDefaultCircleName(int index) {
+    return 'New circle airspace #$index';
+  }
+
+  @override
+  String get airspaceCircleCenter => 'Circle centre (WGS84)';
+
+  @override
+  String get airspaceLatitude => 'Latitude';
+
+  @override
+  String get airspaceLongitude => 'Longitude';
+
+  @override
+  String get airspaceMapSource => 'Map source';
+
+  @override
+  String get airspaceMapSourceGrid => 'Tactical grid (no basemap)';
 }

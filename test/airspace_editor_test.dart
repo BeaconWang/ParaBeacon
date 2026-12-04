@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:parabeacon/controls/airspace_editor_sheet.dart';
+import 'package:parabeacon/controls/airspace_overlay.dart';
 import 'package:parabeacon/controls/app_notice.dart';
 import 'package:parabeacon/data/airspace_editor_formats.dart';
 import 'package:parabeacon/data/airspace_editor_store.dart';
@@ -28,6 +30,18 @@ AirspaceEntry _square({
       AirspacePoint(latitude: 46.50, longitude: 6.60),
     ],
     ceilingM: 2000,
+  )!;
+}
+
+AirspaceEntry _circle({String name = 'Test circle', bool active = true}) {
+  return AirspaceEntry.create(
+    name: name,
+    airspaceClass: AirspaceClass.restricted,
+    shape: AirspaceShape.circle,
+    active: active,
+    center: const AirspacePoint(latitude: 46.52, longitude: 6.63),
+    radiusKm: 2.5,
+    ceilingM: 1200,
   )!;
 }
 
@@ -251,6 +265,58 @@ DP 46.5 N 6.7 E
       await store.remove(entry.id);
       expect(store.entries, isEmpty);
       expect(store.entryById(entry.id), isNull);
+    });
+  });
+
+  group('Airspace map overlay', () {
+    test('only enabled entries become shapes, with class colours', () {
+      final polygons = buildEditorAirspacePolygons(
+        entries: [
+          _square(),
+          _circle(),
+          _square(name: 'Off', active: false),
+        ],
+      );
+      expect(polygons, hasLength(1));
+      expect(polygons.single.points, hasLength(4));
+      expect(
+        polygons.single.borderColor,
+        airspaceClassColor(AirspaceClass.ctr),
+      );
+
+      final circles = buildEditorAirspaceCircles(
+        entries: [
+          _square(),
+          _circle(),
+          _circle(name: 'Off', active: false),
+        ],
+      );
+      expect(circles, hasLength(1));
+      expect(circles.single.radius, 2500);
+      expect(circles.single.useRadiusInMeter, isTrue);
+      expect(
+        circles.single.borderColor,
+        airspaceClassColor(AirspaceClass.restricted),
+      );
+    });
+
+    test('applies the tile-coordinate shift to vertices and centres', () {
+      LatLng shift(LatLng point) =>
+          LatLng(point.latitude + 0.01, point.longitude + 0.02);
+
+      final polygon = buildEditorAirspacePolygons(
+        entries: [_square()],
+        shift: shift,
+      ).single;
+      expect(polygon.points.first.latitude, closeTo(46.52, 1e-9));
+      expect(polygon.points.first.longitude, closeTo(6.62, 1e-9));
+
+      final circle = buildEditorAirspaceCircles(
+        entries: [_circle()],
+        shift: shift,
+      ).single;
+      expect(circle.point.latitude, closeTo(46.53, 1e-9));
+      expect(circle.point.longitude, closeTo(6.65, 1e-9));
     });
   });
 

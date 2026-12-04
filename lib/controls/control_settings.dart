@@ -1302,6 +1302,9 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       label: 'Display map scale',
       defaultValue: true,
     ),
+    // Master switch for every airspace drawn on the map: the OpenAir file and
+    // the pilot's own airspace-editor library alike. Off means the overlay is
+    // not built at all, so the map stays cheap on large datasets.
     ControlSetting.toggle(
       key: 'showAirspace',
       label: 'Show airspace',
@@ -1314,6 +1317,8 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       min: 0.0,
       max: 60.0,
       divisions: 60,
+      // Nothing to count while the overlay is hidden.
+      visibleWhenKey: 'showAirspace',
     ),
     ControlSetting.toggle(
       key: 'showLegend',

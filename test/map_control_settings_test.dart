@@ -470,6 +470,21 @@ void main() {
       expect(find.widgetWithText(Tab, tab), findsOneWidget, reason: tab);
     }
 
+    // "Show airspace" is the master switch for the whole airspace overlay (the
+    // OpenAir file plus the pilot's editor library), so its count slider only
+    // makes sense while the overlay is on.
+    await reveal('Show airspace', tab: 'Layers');
+    expect(control.boolSetting('showAirspace'), isTrue);
+    expect(find.text('Nearest airspaces to plot'), findsOneWidget);
+    await tester.tap(find.text('Show airspace'));
+    await tester.pumpAndSettle();
+    expect(control.boolSetting('showAirspace'), isFalse);
+    expect(find.text('Nearest airspaces to plot'), findsNothing);
+    await tester.tap(find.text('Show airspace'));
+    await tester.pumpAndSettle();
+    expect(control.boolSetting('showAirspace'), isTrue);
+    expect(find.text('Nearest airspaces to plot'), findsOneWidget);
+
     // The thermal tab holds the assist-mode selector (off / zoom / bubbles)
     // and an independent detection switch.
     await reveal('Thermal action sound', tab: 'Thermal assistant');

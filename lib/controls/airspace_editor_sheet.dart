@@ -14,6 +14,7 @@ import '../data/map_tile_cache.dart';
 import '../data/map_view_source_settings.dart';
 import '../data/offline_tiles_service.dart';
 import '../l10n/app_localizations.dart';
+import 'airspace_overlay.dart';
 import 'app_notice.dart';
 import 'map_control.dart' show MapTileSource, MapTileSources;
 import 'sheet_notice_host.dart';
@@ -1517,7 +1518,7 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
   Widget _buildLibraryCard(AirspaceEntry entry) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final accent = _airspaceColor(entry.airspaceClass);
+    final accent = airspaceClassColor(entry.airspaceClass);
     final checked = _batchSelected.contains(entry.id);
     final geoInfo = entry.isCircle
         ? 'R=${entry.radiusKm.toStringAsFixed(1)} km'
@@ -1916,16 +1917,6 @@ class _MiniButton extends StatelessWidget {
     return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
-
-Color _airspaceColor(AirspaceClass airspaceClass) => switch (airspaceClass) {
-  AirspaceClass.ctr => const Color(0xFF38BDF8),
-  AirspaceClass.tma => const Color(0xFF818CF8),
-  AirspaceClass.restricted => const Color(0xFFEF4444),
-  AirspaceClass.prohibited => const Color(0xFFF43F5E),
-  AirspaceClass.danger => const Color(0xFFF59E0B),
-  AirspaceClass.gunnery => const Color(0xFFFB923C),
-  AirspaceClass.gliding => const Color(0xFF10B981),
-};
 
 String _airspaceClassLabel(
   AirspaceClass airspaceClass,
@@ -2613,7 +2604,7 @@ class _AirspaceMapPainter extends CustomPainter {
   void _paintEntries(Canvas canvas, Size canvasSize) {
     for (final entry in entries) {
       if (!entry.active) continue;
-      final color = _airspaceColor(entry.airspaceClass);
+      final color = airspaceClassColor(entry.airspaceClass);
       final selected = entry.id == selectedId;
       final path = Path();
       if (entry.isCircle) {
@@ -3103,12 +3094,12 @@ class _AirspaceEditorDrawerState extends State<_AirspaceEditorDrawer> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: _airspaceColor(
+                    color: airspaceClassColor(
                       _airspaceClass,
                     ).withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: _airspaceColor(
+                      color: airspaceClassColor(
                         _airspaceClass,
                       ).withValues(alpha: 0.5),
                     ),
@@ -3117,7 +3108,7 @@ class _AirspaceEditorDrawerState extends State<_AirspaceEditorDrawer> {
                     _airspaceClass.code,
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: _airspaceColor(_airspaceClass),
+                      color: airspaceClassColor(_airspaceClass),
                     ),
                   ),
                 ),
@@ -3269,7 +3260,7 @@ class _AirspaceEditorDrawerState extends State<_AirspaceEditorDrawer> {
                 label: Text(_airspaceClassLabel(kind, l10n)),
                 selected: _airspaceClass == kind,
                 onSelected: (_) => setState(() => _airspaceClass = kind),
-                selectedColor: _airspaceColor(kind).withValues(alpha: 0.22),
+                selectedColor: airspaceClassColor(kind).withValues(alpha: 0.22),
                 labelStyle: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: _airspaceClass == kind
                       ? FontWeight.w700

@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../audio/vario_audio_service.dart';
 import '../audio/vario_sound_settings.dart';
+import '../data/airspace_editor_store.dart';
 import '../data/airspace_store.dart';
 import '../data/competition/competition_task.dart';
 import '../data/competition/competition_task_server_service.dart';
@@ -36,6 +37,7 @@ import '../data/wind_estimator.dart';
 import '../data/xcontest_live_tracking_service.dart';
 import '../live/peer_location_interpolator.dart';
 import '../l10n/app_localizations.dart';
+import 'airspace_overlay.dart';
 import 'decimal_places.dart';
 import 'live_pilot_map_marker.dart';
 import 'thermal_assist.dart';
@@ -326,7 +328,9 @@ class MapControl extends StatefulWidget {
   /// Play a chime when the assistant detects a strong climb.
   final bool thermalActionSound;
 
-  /// Draw airspace polygons (only visible when airspace data is loaded).
+  /// Draw airspace volumes: the OpenAir file *and* the pilot's own
+  /// airspace-editor library. Toggled by the control's "Show airspace" setting;
+  /// when false no airspace layer is built at all.
   final bool showAirspace;
 
   /// Maximum number of airspaces to plot, chosen as the *nearest N* to the
@@ -622,6 +626,11 @@ class _MapControlState extends State<MapControl> {
     LandingPointStore.instance.addListener(_onExternalChange);
     TakeoffReference.instance.addListener(_onExternalChange);
     CompetitionTaskStore.instance.addListener(_onExternalChange);
+    // Airspaces come from two sources: the OpenAir file loaded at startup and
+    // the pilot's own library from the airspace editor. Repaint when either
+    // changes so newly drawn or enabled volumes appear without user action.
+    AirspaceStore.instance.addListener(_onExternalChange);
+    AirspaceEditorStore.instance.addListener(_onExternalChange);
     unawaited(CompetitionTaskStore.instance.load());
     CompetitionTaskServerService.currentTaskOwnerId.addListener(
       _onCurrentTaskOwnerChanged,
@@ -934,6 +943,8 @@ class _MapControlState extends State<MapControl> {
     _serverPilotRequestId++;
     _tileResetCtrl.close();
     _airspaceSub?.cancel();
+    AirspaceStore.instance.removeListener(_onExternalChange);
+    AirspaceEditorStore.instance.removeListener(_onExternalChange);
     OfflineTilesService.instance.revision.removeListener(_onExternalChange);
     FlightRecorder.instance.removeListener(_onExternalChange);
     LandingPointStore.instance.removeListener(_onExternalChange);
@@ -1641,8 +1652,8 @@ class _MapControlState extends State<MapControl> {
                   ),
 
                 // Airspace polygons (below track/markers so labels stay legible).
-                if (widget.showAirspace)
-                  PolygonLayer(polygons: _buildAirspacePolygons()),
+                // Covers both the OpenAir file and the pilot's editor library.
+                ..._buildAirspaceLayers(),
 
                 // Competition task: show its cylinders and turnpoint markers,
                 // plus a single live-optimized route from the current position
@@ -2517,14 +2528,30 @@ class _MapControlState extends State<MapControl> {
     ];
   }
 
+  /// Airspace overlays: OpenAir polygons plus the pilot's editor library
+  /// (polygons and circles). Hidden entirely when the control's
+  /// "Show airspace" toggle is off.
+  List<Widget> _buildAirspaceLayers() {
+    if (!widget.showAirspace) return const [];
+    final circles = buildEditorAirspaceCircles(
+      entries: AirspaceEditorStore.instance.entries,
+      shift: (point) => _shift(point, widget.tileSource),
+    );
+    return [
+      PolygonLayer(polygons: _buildAirspacePolygons()),
+      if (circles.isNotEmpty) CircleLayer(circles: circles),
+    ];
+  }
+
   /// Builds altitude-aware airspace polygons (feature 19).
   ///
   /// Plots the *nearest N* airspaces (N == [MapControl.airspaceCount]) rather
   /// than an arbitrary file slice, so the volumes the pilot is approaching are
-  /// always drawn even when the dataset is large.
+  /// always drawn even when the dataset is large. Volumes from the airspace
+  /// editor are always included (they are few and deliberately placed) so a
+  /// freshly drawn airspace shows up on the map by default.
   List<Polygon> _buildAirspacePolygons() {
     final airspaces = AirspaceStore.instance.nearest(widget.airspaceCount);
-    if (airspaces.isEmpty) return const [];
     final out = <Polygon>[];
     for (final a in airspaces) {
       if (a.polygon.length < 3) continue;
@@ -2540,6 +2567,12 @@ class _MapControlState extends State<MapControl> {
         ),
       );
     }
+    out.addAll(
+      buildEditorAirspacePolygons(
+        entries: AirspaceEditorStore.instance.entries,
+        shift: (point) => _shift(point, widget.tileSource),
+      ),
+    );
     return out;
   }
 

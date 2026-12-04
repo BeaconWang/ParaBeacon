@@ -320,6 +320,45 @@ DP 46.5 N 6.7 E
     });
   });
 
+  group('sameAirspaceVolume', () {
+    test('matches identical volumes regardless of ids and name case', () {
+      final saved = _square();
+      final reimported = _square(name: '  TEST square  ');
+
+      expect(reimported.id, isNot(saved.id));
+      expect(sameAirspaceVolume(saved, reimported), isTrue);
+      expect(sameAirspaceVolume(_circle(), _circle()), isTrue);
+    });
+
+    test('separates class, name, geometry, and shape', () {
+      final saved = _square();
+
+      expect(
+        sameAirspaceVolume(
+          saved,
+          _square(airspaceClass: AirspaceClass.restricted),
+        ),
+        isFalse,
+      );
+      expect(sameAirspaceVolume(saved, _square(name: 'Other')), isFalse);
+      expect(sameAirspaceVolume(saved, _circle()), isFalse);
+
+      final moved = AirspaceEntry.create(
+        name: 'Test square',
+        airspaceClass: AirspaceClass.ctr,
+        shape: AirspaceShape.polygon,
+        points: const [
+          AirspacePoint(latitude: 46.52, longitude: 6.60),
+          AirspacePoint(latitude: 46.52, longitude: 6.61),
+          AirspacePoint(latitude: 46.51, longitude: 6.61),
+          AirspacePoint(latitude: 46.51, longitude: 6.60),
+        ],
+        ceilingM: 2000,
+      )!;
+      expect(sameAirspaceVolume(saved, moved), isFalse);
+    });
+  });
+
   group('AirspaceEditorSheet', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -437,6 +476,39 @@ DP 46.5 N 6.7 E
 
       AppNotice.clear();
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('offers applying the library from the ParaBeacon server', (
+      tester,
+    ) async {
+      // Tall enough that every card of the Import/export tab is built.
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await AirspaceEditorStore.instance.load();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AirspaceEditorSheet(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Import/export'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ParaBeacon Server'), findsOneWidget);
+      expect(
+        find.textContaining('Download the airspace file ParaBeacon Server'),
+        findsOneWidget,
+      );
+      expect(find.text('Apply from server'), findsOneWidget);
+
+      AppNotice.clear();
+      await tester.pump(const Duration(milliseconds: 100));
     });
   });
 

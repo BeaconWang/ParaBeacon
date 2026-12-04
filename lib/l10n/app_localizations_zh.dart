@@ -6340,6 +6340,37 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get airspaceServerTitle => 'ParaBeacon 服务器';
+
+  @override
+  String get airspaceServerSubtitle => '下载 ParaBeacon 服务器当前发布的空域文件并加入本机空域库';
+
+  @override
+  String get airspaceServerApply => '从服务器应用';
+
+  @override
+  String get airspaceServerApplying => '正在从 ParaBeacon 服务器下载空域文件…';
+
+  @override
+  String airspaceServerApplied(int count) {
+    return '已从 ParaBeacon 服务器应用 $count 个空域';
+  }
+
+  @override
+  String get airspaceServerEmpty => '服务器上的空域文件没有可用空域';
+
+  @override
+  String get airspaceServerNothingNew => '本地空域库已包含服务器文件中的全部空域';
+
+  @override
+  String get airspaceServerNoFile => 'ParaBeacon 服务器尚未发布空域文件';
+
+  @override
+  String airspaceServerFailed(String error) {
+    return 'ParaBeacon 服务器请求失败：$error';
+  }
+
+  @override
   String get airspaceMinimumVertices => '多边形至少需要 3 个顶点';
 
   @override

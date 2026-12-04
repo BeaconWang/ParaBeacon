@@ -6609,6 +6609,42 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get airspaceServerTitle => 'ParaBeacon Server';
+
+  @override
+  String get airspaceServerSubtitle =>
+      'Download the airspace file ParaBeacon Server currently publishes and add its volumes to this library';
+
+  @override
+  String get airspaceServerApply => 'Apply from server';
+
+  @override
+  String get airspaceServerApplying =>
+      'Downloading the airspace file from ParaBeacon Server…';
+
+  @override
+  String airspaceServerApplied(int count) {
+    return 'Applied $count airspaces from ParaBeacon Server.';
+  }
+
+  @override
+  String get airspaceServerEmpty =>
+      'The airspace file on ParaBeacon Server has no usable volumes.';
+
+  @override
+  String get airspaceServerNothingNew =>
+      'Your library already has every airspace in the server file.';
+
+  @override
+  String get airspaceServerNoFile =>
+      'ParaBeacon Server has not published an airspace file yet.';
+
+  @override
+  String airspaceServerFailed(String error) {
+    return 'ParaBeacon Server request failed: $error';
+  }
+
+  @override
   String get airspaceMinimumVertices => 'A polygon needs at least 3 vertices.';
 
   @override

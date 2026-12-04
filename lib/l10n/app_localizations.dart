@@ -12032,6 +12032,60 @@ abstract class AppLocalizations {
   /// **'Skipped {count} invalid record(s).'**
   String airspaceImportSkipped(int count);
 
+  /// No description provided for @airspaceServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server'**
+  String get airspaceServerTitle;
+
+  /// No description provided for @airspaceServerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the airspace file ParaBeacon Server currently publishes and add its volumes to this library'**
+  String get airspaceServerSubtitle;
+
+  /// No description provided for @airspaceServerApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply from server'**
+  String get airspaceServerApply;
+
+  /// No description provided for @airspaceServerApplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the airspace file from ParaBeacon Server…'**
+  String get airspaceServerApplying;
+
+  /// No description provided for @airspaceServerApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {count} airspaces from ParaBeacon Server.'**
+  String airspaceServerApplied(int count);
+
+  /// No description provided for @airspaceServerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The airspace file on ParaBeacon Server has no usable volumes.'**
+  String get airspaceServerEmpty;
+
+  /// No description provided for @airspaceServerNothingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library already has every airspace in the server file.'**
+  String get airspaceServerNothingNew;
+
+  /// No description provided for @airspaceServerNoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server has not published an airspace file yet.'**
+  String get airspaceServerNoFile;
+
+  /// No description provided for @airspaceServerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'ParaBeacon Server request failed: {error}'**
+  String airspaceServerFailed(String error);
+
   /// No description provided for @airspaceMinimumVertices.
   ///
   /// In en, this message translates to:

@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../data/airspace_editor_formats.dart';
 import '../data/airspace_editor_store.dart';
+import '../data/airspace_server_sync_service.dart';
 import '../data/flight_data_provider.dart';
 import '../data/gcj02.dart';
 import '../data/map_tile_cache.dart';
@@ -76,6 +77,7 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
   _LibraryFilter _filter = _LibraryFilter.all;
   bool _geojson = false;
   List<String> _exportIds = const [];
+  bool _applyingFromServer = false;
   bool _centerResolved = false;
   late String _sourceId;
 
@@ -605,6 +607,63 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
     _notify(l10n.airspaceImported(result.entries.length));
     if (result.skipped > 0) {
       _notify(l10n.airspaceImportSkipped(result.skipped));
+    }
+  }
+
+  /// Downloads the airspace file ParaBeacon Server currently publishes and adds
+  /// the volumes the local library does not have yet.
+  ///
+  /// The endpoint needs no account. Applying never overwrites local edits:
+  /// parser ids are regenerated on every download, so volumes are compared by
+  /// name, class and geometry instead.
+  Future<void> _applyFromServer() async {
+    if (_applyingFromServer) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _applyingFromServer = true);
+    try {
+      _notify(l10n.airspaceServerApplying);
+      final remote = await AirspaceServerSyncService.instance
+          .fetchCurrentLibrary();
+      if (!mounted) return;
+      if (remote == null) {
+        _notify(l10n.airspaceServerNoFile);
+        return;
+      }
+      if (remote.isEmpty) {
+        _notify(l10n.airspaceServerEmpty);
+        return;
+      }
+      final applied = <AirspaceEntry>[];
+      for (final entry in remote.entries) {
+        if (_entries.length + applied.length >=
+            AirspaceEditorStore.maxEntries) {
+          break;
+        }
+        final duplicate = _entries.any(
+          (saved) => sameAirspaceVolume(saved, entry),
+        );
+        if (duplicate) continue;
+        applied.add(entry);
+      }
+      if (applied.isEmpty) {
+        _notify(l10n.airspaceServerNothingNew);
+        return;
+      }
+      setState(() {
+        _entries.insertAll(0, applied);
+        _selectedId = applied.first.id;
+        _selectedVertex = 0;
+        _tool = _MapTool.select;
+        _tabIndex = 0;
+        _draft.clear();
+      });
+      unawaited(_persist());
+      _notify(l10n.airspaceServerApplied(applied.length));
+    } catch (error) {
+      if (!mounted) return;
+      _notify(l10n.airspaceServerFailed('$error'));
+    } finally {
+      if (mounted) setState(() => _applyingFromServer = false);
     }
   }
 
@@ -1823,6 +1882,57 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
                 onPressed: _importFromText,
                 icon: const Icon(Icons.add_location_alt_outlined, size: 18),
                 label: Text(l10n.airspaceParseImport),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.cloud_download_outlined,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.airspaceServerTitle,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.airspaceServerSubtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.tonalIcon(
+                onPressed: _applyingFromServer ? null : _applyFromServer,
+                icon: _applyingFromServer
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_outlined, size: 18),
+                label: Text(l10n.airspaceServerApply),
               ),
             ],
           ),

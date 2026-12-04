@@ -2678,6 +2678,25 @@
       "count": { "type": "int" }
     }
   },
+  "airspaceServerTitle": "ParaBeacon Server",
+  "airspaceServerSubtitle": "Download the airspace file ParaBeacon Server currently publishes and add its volumes to this library",
+  "airspaceServerApply": "Apply from server",
+  "airspaceServerApplying": "Downloading the airspace file from ParaBeacon Server…",
+  "airspaceServerApplied": "Applied {count} airspaces from ParaBeacon Server.",
+  "@airspaceServerApplied": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "airspaceServerEmpty": "The airspace file on ParaBeacon Server has no usable volumes.",
+  "airspaceServerNothingNew": "Your library already has every airspace in the server file.",
+  "airspaceServerNoFile": "ParaBeacon Server has not published an airspace file yet.",
+  "airspaceServerFailed": "ParaBeacon Server request failed: {error}",
+  "@airspaceServerFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
   "airspaceMinimumVertices": "A polygon needs at least 3 vertices.",
   "airspaceVertexInserted": "Inserted vertex V{index}.",
   "@airspaceVertexInserted": {

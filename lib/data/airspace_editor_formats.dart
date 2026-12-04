@@ -120,6 +120,10 @@ class AirspaceEditorFormats {
   /// Records that cannot form a usable volume (fewer than three `DP` points and
   /// no `V`/`DC` circle) are counted in [AirspaceOpenAirImportResult.skipped]
   /// rather than aborting the whole import.
+  ///
+  /// Parsing always mints new ids, so re-importing the same document yields
+  /// entries that are equal in content but not by id; compare them with
+  /// [sameAirspaceVolume] when de-duplicating.
   static AirspaceOpenAirImportResult parseOpenAir(String content) {
     final entries = <AirspaceEntry>[];
     var skipped = 0;
@@ -334,3 +338,37 @@ class AirspaceOpenAirImportResult {
 
   bool get isEmpty => entries.isEmpty;
 }
+
+/// True when [a] and [b] describe the same volume.
+///
+/// Ids are deliberately ignored: both the OpenAir parser and the server
+/// download mint fresh ids, so "already in my library" has to be decided from
+/// the content. Class and name must match (names are compared case-insensitively
+/// after trimming) and the geometry must agree within roughly ten centimetres,
+/// or one metre of radius for circles.
+bool sameAirspaceVolume(AirspaceEntry a, AirspaceEntry b) {
+  if (a.airspaceClass != b.airspaceClass) return false;
+  if (a.name.trim().toLowerCase() != b.name.trim().toLowerCase()) return false;
+  if (a.isCircle || b.isCircle) {
+    if (!a.isCircle || !b.isCircle) return false;
+    final centerA = a.center;
+    final centerB = b.center;
+    if (centerA == null || centerB == null) return false;
+    return _nearCoordinate(centerA.latitude, centerB.latitude) &&
+        _nearCoordinate(centerA.longitude, centerB.longitude) &&
+        (a.radiusKm - b.radiusKm).abs() < 0.001;
+  }
+  if (a.points.length != b.points.length) return false;
+  for (var index = 0; index < a.points.length; index++) {
+    if (!_nearCoordinate(a.points[index].latitude, b.points[index].latitude) ||
+        !_nearCoordinate(
+          a.points[index].longitude,
+          b.points[index].longitude,
+        )) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _nearCoordinate(double a, double b) => (a - b).abs() < 1e-6;

@@ -1806,6 +1806,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoDeleteShortFlightsSubtitle => '删除飞行时长短于所选时间的已完成记录';
 
   @override
+  String get lowBatteryProtection => '低电量飞行保护';
+
+  @override
+  String get lowBatteryProtectionSubtitle => '电量低于 15% 时提醒，低于 5% 时自动保存并停止记录';
+
+  @override
   String get shortFlightThreshold => '保留记录的最短飞行时长';
 
   @override
@@ -4121,6 +4127,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get flightsImportLibrary => '导入库（.pbflights.zip）';
+
+  @override
+  String get flightRecoveryTitle => '发现中断的飞行记录';
+
+  @override
+  String get flightRecoveryBody => '记录未正常落地结束，这段飞行还没有进入飞行记录。要恢复吗？';
+
+  @override
+  String get flightRecoveryRestore => '恢复';
+
+  @override
+  String get flightRecoveryDiscard => '丢弃';
+
+  @override
+  String get flightRecoveryFromServer => '从服务器找回';
+
+  @override
+  String flightRecoveryRestored(int count) {
+    return '已恢复 $count 段中断的飞行。';
+  }
+
+  @override
+  String get flightRecoveryDiscarded => '已丢弃中断的飞行记录。';
+
+  @override
+  String flightRecoveryMulti(int count) {
+    return '$count 段中断的飞行';
+  }
+
+  @override
+  String flightBatteryWarning(int level) {
+    return '设备电量仅剩 $level%，请接入充电宝以继续记录。';
+  }
+
+  @override
+  String get flightBatteryCriticalTitle => '电量极低';
+
+  @override
+  String flightBatteryCriticalBody(int level) {
+    return '设备电量仅剩 $level%，已停止记录并保存本次飞行。';
+  }
+
+  @override
+  String flightBatteryCriticalBackup(String path) {
+    return '已写入安全备份：\n$path';
+  }
 
   @override
   String get flightsImportParaBeaconServer => '从 ParaBeacon Server 同步';

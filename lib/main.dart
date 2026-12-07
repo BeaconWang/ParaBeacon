@@ -13,6 +13,7 @@ import 'controls/announcement_caption_overlay.dart';
 import 'controls/app_notice.dart';
 import 'controls/app_update_progress_overlay.dart';
 import 'controls/chat_incoming_message_overlay.dart';
+import 'controls/flight_recovery_dialog.dart';
 import 'controls/map_picker_sheet.dart' show MapPickerDefaults;
 import 'controls/position_sharing_dialog.dart';
 import 'dash_grid_page.dart';
@@ -27,9 +28,11 @@ import 'data/color_palette_settings.dart';
 import 'data/debug_settings.dart';
 import 'data/device_battery_service.dart';
 import 'data/display_settings.dart';
+import 'data/flight_battery_guard.dart';
 import 'data/flight_data_provider.dart';
 import 'data/flight_data_transformer.dart';
 import 'data/flight_details_settings.dart';
+import 'data/flight_log_sync_service.dart';
 import 'data/flight_recorder.dart';
 import 'data/flight_state.dart';
 import 'data/parabeacon_account_service.dart';
@@ -260,6 +263,12 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // level indicator on the Status Line widget.
     DeviceBatteryService.instance.init();
 
+    // Protect a recording from a device that is about to power off: warn below
+    // 15%, and stop + save the flight below 5% (see FlightBatteryGuard).
+    unawaited(
+      FlightBatteryGuard.instance.init(onAlert: _onFlightBatteryAlert),
+    );
+
     // Start streaming the real device GPS into the unified data source. On
     // mobile this requests the location permission on first launch and then
     // continuously feeds position updates into the "other" raw tier — so the
@@ -326,8 +335,10 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     _takeoffTaskSub = _flightRecorder.transitions.listen(_onFlightTransition);
     // Restore previously-saved flight summaries so the Flights sheet
     // shows past flights across app restarts (best-effort; failures are
-    // silent so a corrupt on-disk log doesn't block startup).
-    FlightRecorder.instance.loadPersisted();
+    // silent so a corrupt on-disk log doesn't block startup). Once the log is
+    // in memory, look for recordings left behind by an app or device shutdown
+    // during a flight (dead battery, crash, OS kill) and offer to restore them.
+    unawaited(_restoreFlightLogAndCheckRecovery());
 
     // Load airspace data if the pilot has dropped an OpenAir file; failure is
     // best-effort and leaves the map without airspace overlays.
@@ -744,6 +755,123 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     });
   }
 
+  /// Restores the persisted flight log, then offers any recording that the
+  /// crash-safe journal salvaged from an interrupted flight.
+  Future<void> _restoreFlightLogAndCheckRecovery() async {
+    await _flightRecorder.loadPersisted();
+    if (!mounted) return;
+    final interrupted = await _flightRecorder.recoverInterrupted();
+    if (!mounted || interrupted.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _navigatorKey.currentContext;
+      if (!mounted || context == null) return;
+      unawaited(_showFlightRecoveryPrompt(context, interrupted));
+    });
+  }
+
+  Future<void> _showFlightRecoveryPrompt(
+    BuildContext context,
+    List<InterruptedFlight> interrupted,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final choice = await showFlightRecoveryDialog(
+      context,
+      flights: interrupted,
+    );
+    if (!mounted || choice == null) return;
+
+    if (choice == FlightRecoveryChoice.discard) {
+      await _flightRecorder.discardInterrupted(interrupted);
+      AppNotice.show(l10n.flightRecoveryDiscarded);
+      return;
+    }
+
+    final restored = _flightRecorder.restoreInterrupted(interrupted);
+    if (restored > 0) {
+      AppNotice.show(l10n.flightRecoveryRestored(restored));
+    }
+
+    if (choice == FlightRecoveryChoice.restoreAndSyncServer) {
+      // The local recording is already safe at this point; anything the server
+      // holds but this device never wrote (an older, previously synced flight)
+      // is pulled in as a best-effort second step.
+      AppNotice.show(l10n.flightsImportingParaBeaconServer);
+      try {
+        final result = await FlightLogSyncService.instance.importTracks();
+        if (!mounted) return;
+        AppNotice.show(
+          l10n.flightsImportParaBeaconServerResult(
+            result.added,
+            result.skipped,
+            result.failed,
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+        AppNotice.show(l10n.flightsParaBeaconServerFailed('$error'));
+      }
+    }
+  }
+
+  void _onFlightBatteryAlert(
+    FlightBatteryAlert alert,
+    FlightTrack? savedTrack,
+  ) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _navigatorKey.currentContext;
+      if (!mounted || context == null) return;
+      final l10n = AppLocalizations.of(context);
+      final level = DeviceBatteryService.instance.level ?? 0;
+      switch (alert) {
+        case FlightBatteryAlert.warning:
+          AppNotice.show(
+            l10n.flightBatteryWarning(level),
+            duration: const Duration(seconds: 10),
+          );
+          unawaited(
+            VarioAudioService.instance.playChime().catchError((Object _) {}),
+          );
+        case FlightBatteryAlert.critical:
+          unawaited(_showBatteryCriticalPrompt(context, l10n, level));
+      }
+    });
+  }
+
+  Future<void> _showBatteryCriticalPrompt(
+    BuildContext context,
+    AppLocalizations l10n,
+    int level,
+  ) {
+    final backupPath = FlightBatteryGuard.instance.lastSafetyExportPath;
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.battery_alert_outlined),
+        title: Text(l10n.flightBatteryCriticalTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.flightBatteryCriticalBody(level)),
+            if (backupPath != null) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                l10n.flightBatteryCriticalBackup(backupPath),
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.done),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _checkForAppUpdateAfter(Future<void> startupPrompt) async {
     await startupPrompt;
     final updater = AppUpdateService.instance;
@@ -956,6 +1084,15 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     SessionMetricsService.instance.onLifecycleStateChanged(state);
     _gpsBridge.onAppLifecycleStateChanged(state);
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      // Leaving the foreground is the last chance to persist the in-progress
+      // recording: an orderly shutdown ("battery empty") gives the app this
+      // callback and then kills the process without resuming it.
+      unawaited(_flightRecorder.flushToDisk());
+    }
     if (state == AppLifecycleState.resumed) {
       XContestFlightUploadService.instance.onAppResumed();
       _maintainChatPresence();

@@ -1339,6 +1339,23 @@ class _DashGridPageState extends State<DashGridPage> {
                             },
                           ),
                         ),
+                      const Divider(height: 24),
+                      // A phone that dies mid-flight used to take the whole
+                      // recording with it; this guards the last few percent.
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        secondary: Icon(
+                          Icons.battery_alert_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.lowBatteryProtection),
+                        subtitle: Text(l10n.lowBatteryProtectionSubtitle),
+                        value: settings.lowBatteryProtection,
+                        onChanged: (enabled) {
+                          settings.setLowBatteryProtection(enabled);
+                          setSheetState(() {});
+                        },
+                      ),
                     ],
                   ),
                 ),

@@ -65,6 +65,11 @@ class DeviceBatteryService extends ChangeNotifier {
     );
   }
 
+  /// Re-reads the battery level immediately instead of waiting for the next
+  /// poll. Used while a flight is being recorded, where a 30-second stale
+  /// reading is too slow to react to a dying battery.
+  Future<void> refreshNow() => _refreshLevel();
+
   Future<void> _refreshLevel() async {
     try {
       final value = await _battery.batteryLevel;

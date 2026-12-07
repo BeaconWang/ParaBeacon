@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'aircraft_settings.dart';
 import 'auto_flight_detector.dart';
 import 'flight_data.dart';
+import 'flight_journal.dart';
 import 'flight_merge.dart';
 import 'flight_state.dart';
 import 'flight_store.dart';
@@ -819,6 +820,26 @@ class FlightTransition {
   final FlightTrack? track;
 }
 
+/// A recording recovered from the crash-safe journal after the app (or the
+/// whole device) stopped mid-flight. Recovered tracks are not in the flight log
+/// until [FlightRecorder.restoreInterrupted] is called.
+class InterruptedFlight {
+  const InterruptedFlight({required this.track, required this.lastSampleTime});
+
+  /// The recording rebuilt from the journal, with its per-sample data intact.
+  final FlightTrack track;
+
+  /// Timestamp of the last point that made it to disk.
+  final DateTime? lastSampleTime;
+
+  DateTime get startTime => track.startTime;
+  DateTime? get endTime => track.endTime;
+  Duration get duration => track.duration;
+  double get distanceM => track.distanceM;
+  int get pointCount => track.pointCount;
+  String get localId => track.localId;
+}
+
 class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
   FlightRecorder._();
   static final FlightRecorder instance = FlightRecorder._();
@@ -861,12 +882,29 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
 
   FlightSample? _lastStored;
 
+  /// Crash-safe journal for the recording currently in progress, so a dead
+  /// battery (or a killed app) can't take the whole flight with it.
+  FlightJournal _journal = FlightJournal.instance;
+
+  /// Swaps the journal out (tests only): the default one writes into the
+  /// platform's application-support directory.
+  @visibleForTesting
+  void useJournalForTesting(FlightJournal journal) => _journal = journal;
+
+  /// Recordings recovered from the journal that are waiting for the pilot's
+  /// decision (restore or discard).
+  List<InterruptedFlight> _interrupted = const [];
+
   /// The most recently completed track (available after landing/stop).
   FlightTrack? _lastCompleted;
   FlightTrack? get lastCompletedTrack => _lastCompleted;
 
   /// All completed flight records, newest first. Backs the Flights screen.
   final List<FlightTrack> _tracks = [];
+
+  /// Whether the persisted log has been read into [_tracks] yet. Writing the
+  /// library before that would replace the stored flights with an empty list.
+  bool _tracksLoaded = false;
   List<FlightTrack> get tracks => List.unmodifiable(_tracks);
 
   /// Removes a completed track from the log.
@@ -1125,12 +1163,141 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
   /// replaces the in-memory one.
   Future<void> loadPersisted() async {
     final loaded = await FlightStore.instance.load();
+    _tracksLoaded = true;
     if (loaded.isEmpty) return;
     _tracks
       ..clear()
       ..addAll(loaded);
     _lastCompleted = _tracks.first;
     notifyListeners();
+  }
+
+  /// Pushes the in-progress recording to disk right now.
+  ///
+  /// Called when the app is backgrounded: the process may be killed before it
+  /// runs again (an orderly shutdown when the battery runs out, for example), so
+  /// everything that is still only in memory needs to reach the journal.
+  Future<void> flushToDisk() async {
+    await _journal.flush();
+    // Never write the flight library before it was read: an empty in-memory
+    // list would otherwise replace the user's whole log on disk.
+    if (_tracksLoaded) await FlightStore.instance.flush(_tracks);
+  }
+
+  /// Stops and saves the current recording immediately instead of waiting for
+  /// an automatic landing, then flushes the flight log to disk.
+  ///
+  /// Used by the low-battery guard so the flight is durable before the device
+  /// powers off. Returns the recording that was stopped, or null when nothing
+  /// was being recorded.
+  Future<FlightTrack?> emergencyStopAndSave() async {
+    final track = _current;
+    await _journal.flush();
+    if (track != null) {
+      final fs = _flightState;
+      // Stopping the flight state is what completes the recording (see
+      // [_onFlightStateChanged]), so the track is logged exactly once.
+      if (fs != null && fs.isFlying) {
+        fs.stop();
+      } else {
+        _finishRecording();
+      }
+    }
+    if (_tracksLoaded) await FlightStore.instance.flush(_tracks);
+    return track;
+  }
+
+  /// Recordings recovered from the journal that are waiting for a decision.
+  List<InterruptedFlight> get interruptedFlights =>
+      List<InterruptedFlight>.unmodifiable(_interrupted);
+
+  /// Scans the crash-safe journal for flights that were interrupted by a crash,
+  /// a killed process or a power-off.
+  ///
+  /// Call after [loadPersisted] so recordings that were already saved (the
+  /// journal delete may simply not have run yet) are recognised and skipped.
+  Future<List<InterruptedFlight>> recoverInterrupted() async {
+    final found = await _journal.recoverable();
+    final pending = <InterruptedFlight>[];
+    for (final journaled in found) {
+      final track = FlightTrack.fromJson(journaled.trackJson);
+      if (track == null) continue;
+      if (_isLogged(track)) {
+        await _journal.discard(journaled.localId);
+        continue;
+      }
+      track.endTime = journaled.lastSampleTime ?? track.lastRecordedTime;
+      pending.add(
+        InterruptedFlight(
+          track: track,
+          lastSampleTime: journaled.lastSampleTime,
+        ),
+      );
+    }
+    _interrupted = List<InterruptedFlight>.unmodifiable(pending);
+    if (pending.isNotEmpty) notifyListeners();
+    return pending;
+  }
+
+  /// Adds recovered recordings to the flight log (newest first) and removes
+  /// their journals. Returns how many flights were actually added.
+  int restoreInterrupted([Iterable<InterruptedFlight>? flights]) {
+    final picked = (flights ?? _interrupted).toList();
+    if (picked.isEmpty) return 0;
+    var added = 0;
+    for (final flight in picked) {
+      final track = flight.track;
+      if (_isLogged(track)) {
+        unawaited(_journal.discard(track.localId));
+        continue;
+      }
+      // The app never saw the landing, so this was not an automatic end.
+      track.startedAutomatically = null;
+      track.endedAutomatically = false;
+      _tracks.add(track);
+      added++;
+      unawaited(_journal.discard(track.localId));
+    }
+    if (added > 0) {
+      _tracks.sort((a, b) => b.startTime.compareTo(a.startTime));
+      _lastCompleted = _tracks.first;
+      FlightStore.instance.save(_tracks);
+    }
+    _interrupted = _interrupted
+        .where((flight) => !picked.contains(flight))
+        .toList(growable: false);
+    notifyListeners();
+    return added;
+  }
+
+  /// Deletes the recovered recordings (and their journals) without logging them.
+  Future<void> discardInterrupted([
+    Iterable<InterruptedFlight>? flights,
+  ]) async {
+    final picked = (flights ?? _interrupted).toList();
+    if (picked.isEmpty) return;
+    for (final flight in picked) {
+      await _journal.discard(flight.localId);
+    }
+    _interrupted = _interrupted
+        .where((flight) => !picked.contains(flight))
+        .toList(growable: false);
+    notifyListeners();
+  }
+
+  /// Whether [track] (recovered from a journal) is already in the flight log.
+  bool _isLogged(FlightTrack track) {
+    for (final existing in _tracks) {
+      if (existing.localId == track.localId) return true;
+      final startDelta = existing.startTime
+          .difference(track.startTime)
+          .inSeconds
+          .abs();
+      if (startDelta <= 5 && existing.pointCount == track.pointCount) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// The in-progress track, or null when not recording.
@@ -1272,6 +1439,10 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
       _quickRelaunchAt = null;
       _lastCompleted = _tracks.isNotEmpty ? _tracks.first : null;
       FlightStore.instance.save(_tracks);
+      // Rewrite the journal with every sample kept in memory so the resumed
+      // flight stays protected from the start of the recording, not just from
+      // the touch-and-go.
+      unawaited(_journal.begin(relaunchTrack));
       return true;
     }
 
@@ -1295,6 +1466,7 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
       ..startedAutomatically = automaticTakeoff
       ..endedAutomatically = false;
     _lastStored = null;
+    unawaited(_journal.begin(_current!));
     return false;
   }
 
@@ -1305,6 +1477,9 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
     _current = null;
     _lastStored = null;
     if (t == null) return false;
+    // The flight is over (recorded or discarded): its journal is no longer
+    // needed for crash recovery.
+    unawaited(_journal.finish(t.localId));
     t.endedAutomatically = automaticLanding;
     if (t.samples.isNotEmpty) {
       t.startTime = t.firstRecordedTime;
@@ -1367,6 +1542,8 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
     final sample = FlightSample(time: now, data: data);
     track.add(sample);
     _lastStored = sample;
+    // Mirror the point into the crash-safe journal (buffered, no per-sample IO).
+    _journal.append(sample);
     notifyListeners();
   }
 

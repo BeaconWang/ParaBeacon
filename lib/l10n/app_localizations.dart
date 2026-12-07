@@ -3602,6 +3602,18 @@ abstract class AppLocalizations {
   /// **'Remove completed flight records shorter than the selected duration'**
   String get autoDeleteShortFlightsSubtitle;
 
+  /// No description provided for @lowBatteryProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-battery protection'**
+  String get lowBatteryProtection;
+
+  /// No description provided for @lowBatteryProtectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn when the device battery drops below 15% and save the flight automatically below 5%'**
+  String get lowBatteryProtectionSubtitle;
+
   /// No description provided for @shortFlightThreshold.
   ///
   /// In en, this message translates to:
@@ -8053,6 +8065,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import library (.pbflights.zip)'**
   String get flightsImportLibrary;
+
+  /// No description provided for @flightRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted flight found'**
+  String get flightRecoveryTitle;
+
+  /// No description provided for @flightRecoveryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped without a landing, so this flight never reached the flight log. Restore it?'**
+  String get flightRecoveryBody;
+
+  /// No description provided for @flightRecoveryRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get flightRecoveryRestore;
+
+  /// No description provided for @flightRecoveryDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get flightRecoveryDiscard;
+
+  /// No description provided for @flightRecoveryFromServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from server'**
+  String get flightRecoveryFromServer;
+
+  /// No description provided for @flightRecoveryRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {count} interrupted flights.'**
+  String flightRecoveryRestored(int count);
+
+  /// No description provided for @flightRecoveryDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted flight discarded.'**
+  String get flightRecoveryDiscarded;
+
+  /// No description provided for @flightRecoveryMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} interrupted flights'**
+  String flightRecoveryMulti(int count);
+
+  /// No description provided for @flightBatteryWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery at {level}%. Connect a charger to keep recording.'**
+  String flightBatteryWarning(int level);
+
+  /// No description provided for @flightBatteryCriticalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery critically low'**
+  String get flightBatteryCriticalTitle;
+
+  /// No description provided for @flightBatteryCriticalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery at {level}%. Recording was stopped and the flight saved.'**
+  String flightBatteryCriticalBody(int level);
+
+  /// No description provided for @flightBatteryCriticalBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'A safety copy was written to:\n{path}'**
+  String flightBatteryCriticalBackup(String path);
 
   /// No description provided for @flightsImportParaBeaconServer.
   ///

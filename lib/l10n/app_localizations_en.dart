@@ -1911,6 +1911,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Remove completed flight records shorter than the selected duration';
 
   @override
+  String get lowBatteryProtection => 'Low-battery protection';
+
+  @override
+  String get lowBatteryProtectionSubtitle =>
+      'Warn when the device battery drops below 15% and save the flight automatically below 5%';
+
+  @override
   String get shortFlightThreshold => 'Minimum duration to keep';
 
   @override
@@ -4311,6 +4318,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get flightsImportLibrary => 'Import library (.pbflights.zip)';
+
+  @override
+  String get flightRecoveryTitle => 'Interrupted flight found';
+
+  @override
+  String get flightRecoveryBody =>
+      'Recording stopped without a landing, so this flight never reached the flight log. Restore it?';
+
+  @override
+  String get flightRecoveryRestore => 'Restore';
+
+  @override
+  String get flightRecoveryDiscard => 'Discard';
+
+  @override
+  String get flightRecoveryFromServer => 'Restore from server';
+
+  @override
+  String flightRecoveryRestored(int count) {
+    return 'Restored $count interrupted flights.';
+  }
+
+  @override
+  String get flightRecoveryDiscarded => 'Interrupted flight discarded.';
+
+  @override
+  String flightRecoveryMulti(int count) {
+    return '$count interrupted flights';
+  }
+
+  @override
+  String flightBatteryWarning(int level) {
+    return 'Device battery at $level%. Connect a charger to keep recording.';
+  }
+
+  @override
+  String get flightBatteryCriticalTitle => 'Battery critically low';
+
+  @override
+  String flightBatteryCriticalBody(int level) {
+    return 'Device battery at $level%. Recording was stopped and the flight saved.';
+  }
+
+  @override
+  String flightBatteryCriticalBackup(String path) {
+    return 'A safety copy was written to:\n$path';
+  }
 
   @override
   String get flightsImportParaBeaconServer => 'Sync From ParaBeacon Server';

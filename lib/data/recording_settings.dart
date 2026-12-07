@@ -46,6 +46,7 @@ class RecordingSettings extends ChangeNotifier {
   static const _kAutoDeleteShortFlights = 'pb.recording.autoDeleteShortFlights';
   static const _kShortFlightThresholdSeconds =
       'pb.recording.shortFlightThresholdSeconds';
+  static const _kLowBatteryProtection = 'pb.recording.lowBatteryProtection';
 
   /// Supported automatic-deletion thresholds, in seconds.
   static const List<int> shortFlightThresholdOptions = [30, 60, 120, 300];
@@ -56,6 +57,7 @@ class RecordingSettings extends ChangeNotifier {
   RecordingDetail _detail = RecordingDetail.full;
   bool _autoDeleteShortFlights = true;
   int _shortFlightThresholdSeconds = defaultShortFlightThresholdSeconds;
+  bool _lowBatteryProtection = true;
 
   /// The active recording interval mode. Defaults to
   /// [RecordingIntervalMode.fixed1s] (one point every second).
@@ -76,6 +78,10 @@ class RecordingSettings extends ChangeNotifier {
   /// Minimum duration to keep a completed flight when short-flight cleanup is
   /// enabled. Defaults to two minutes.
   int get shortFlightThresholdSeconds => _shortFlightThresholdSeconds;
+
+  /// Whether the app warns about a low device battery during a flight and
+  /// stops + saves the recording before the device dies. Defaults to on.
+  bool get lowBatteryProtection => _lowBatteryProtection;
 
   bool _loaded = false;
   bool get isLoaded => _loaded;
@@ -102,6 +108,8 @@ class RecordingSettings extends ChangeNotifier {
           shortFlightThresholdOptions.contains(storedThreshold)) {
         _shortFlightThresholdSeconds = storedThreshold;
       }
+      _lowBatteryProtection =
+          sp.getBool(_kLowBatteryProtection) ?? _lowBatteryProtection;
     } catch (_) {
       // Storage unavailable: keep defaults.
     }
@@ -140,6 +148,14 @@ class RecordingSettings extends ChangeNotifier {
     }
     _shortFlightThresholdSeconds = seconds;
     _persistInt(_kShortFlightThresholdSeconds, seconds);
+    notifyListeners();
+  }
+
+  /// Enables or disables the low-battery flight protection and persists it.
+  void setLowBatteryProtection(bool enabled) {
+    if (_lowBatteryProtection == enabled) return;
+    _lowBatteryProtection = enabled;
+    _persistBool(_kLowBatteryProtection, enabled);
     notifyListeners();
   }
 

@@ -565,11 +565,17 @@ class _FlightsSheetState extends State<_FlightsSheet> {
             spacing: 12,
             runSpacing: 2,
             children: [
-              _statusChip(
-                theme: theme,
-                icon: _xcontestStatusIcon(track.xcontestUploadStatus),
-                label: _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
-                color: _xcontestStatusColor(theme, track.xcontestUploadStatus),
+              Tooltip(
+                message: 'XContest',
+                child: _statusChip(
+                  theme: theme,
+                  icon: _xcontestServiceIcon,
+                  label: _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
+                  color: _xcontestStatusColor(
+                    theme,
+                    track.xcontestUploadStatus,
+                  ),
+                ),
               ),
               _serverStatusChip(theme, l10n, track),
             ],
@@ -626,15 +632,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       l10n.xcontestUploadStatusAlreadyUploaded,
   };
 
-  IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>
-      switch (status) {
-        XContestFlightUploadStatus.notUploaded => Icons.cloud_upload_outlined,
-        XContestFlightUploadStatus.uploading => Icons.sync,
-        XContestFlightUploadStatus.uploadedPrivate => Icons.cloud_done_outlined,
-        XContestFlightUploadStatus.uploadedPublic => Icons.public,
-        XContestFlightUploadStatus.failed => Icons.error_outline,
-        XContestFlightUploadStatus.alreadyUploaded => Icons.cloud_done_outlined,
-      };
+  // Each status chip is labelled by its service, so the glyph identifies the
+  // service and the text/colour carry the state: a trophy for the XContest
+  // competition and a rack for ParaBeacon Server.
+  static const IconData _xcontestServiceIcon = Icons.emoji_events_outlined;
+  static const IconData _paraBeaconServiceIcon = Icons.dns_outlined;
 
   Color _xcontestStatusColor(
     ThemeData theme,
@@ -682,15 +684,6 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     ParaBeaconFlightSyncStatus.failed => l10n.paraBeaconSyncStatusFailed,
   };
 
-  IconData _serverStatusIcon(ParaBeaconFlightSyncStatus status) =>
-      switch (status) {
-        ParaBeaconFlightSyncStatus.unknown => Icons.help_outline,
-        ParaBeaconFlightSyncStatus.notSynced => Icons.cloud_upload_outlined,
-        ParaBeaconFlightSyncStatus.syncing => Icons.sync,
-        ParaBeaconFlightSyncStatus.synced => Icons.cloud_done_outlined,
-        ParaBeaconFlightSyncStatus.failed => Icons.cloud_off_outlined,
-      };
-
   Color _serverStatusColor(
     ThemeData theme,
     ParaBeaconFlightSyncStatus status,
@@ -722,7 +715,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_serverStatusIcon(status), size: 14, color: color),
+              Icon(_paraBeaconServiceIcon, size: 14, color: color),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(

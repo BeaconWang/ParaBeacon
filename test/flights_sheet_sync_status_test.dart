@@ -48,6 +48,10 @@ void main() {
       find.byTooltip('Refresh ParaBeacon Server status'),
       findsNWidgets(2),
     );
+    // The two chips are told apart by their service glyph.
+    expect(find.byIcon(Icons.emoji_events_outlined), findsNWidgets(2));
+    expect(find.byIcon(Icons.dns_outlined), findsNWidgets(2));
+    expect(find.byTooltip('XContest'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 

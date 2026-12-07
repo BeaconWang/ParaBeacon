@@ -4687,6 +4687,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightExportShareCard => '分享卡片';
 
   @override
+  String get flightDetailServerUpload => '上传到 ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploading => '上传中…';
+
+  @override
+  String get flightDetailServerUploaded => '已在 ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploadDone => '已将该飞行记录上传到 ParaBeacon Server。';
+
+  @override
+  String get flightDetailServerUploadUnsupported =>
+      '此 ParaBeacon Server 不支持单条飞行上传。';
+
+  @override
   String get flightShareCardNoTrack => '无航迹';
 
   @override
@@ -6487,27 +6503,4 @@ class AppLocalizationsZh extends AppLocalizations {
   String get airspaceNameRequired => '请输入空域名称';
 
   @override
-  String airspaceDefaultPolygonName(int index) {
-    return '新建多边形空域 #$index';
-  }
-
-  @override
-  String airspaceDefaultCircleName(int index) {
-    return '新建圆形空域 #$index';
-  }
-
-  @override
-  String get airspaceCircleCenter => '圆心坐标 (WGS84)';
-
-  @override
-  String get airspaceLatitude => '纬度';
-
-  @override
-  String get airspaceLongitude => '经度';
-
-  @override
-  String get airspaceMapSource => '地图源';
-
-  @override
-  String get airspaceMapSourceGrid => '战术网格（无底图）';
-}
+  Stri

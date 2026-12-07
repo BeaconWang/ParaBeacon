@@ -60,6 +60,7 @@ class FlightDetailsPage extends StatefulWidget {
     this.onReplay,
     this.onReplay3D,
     this.onUploadToXContest,
+    this.onUploadToParaBeaconServer,
     this.statsLoader = computeFlightDetailsStats,
   });
 
@@ -78,6 +79,10 @@ class FlightDetailsPage extends StatefulWidget {
   final VoidCallback? onReplay3D;
   final Future<void> Function()? onUploadToXContest;
 
+  /// Uploads this record to ParaBeacon Server. Null (or already synchronized)
+  /// leaves the action out.
+  final Future<void> Function()? onUploadToParaBeaconServer;
+
   /// Metric worker; injectable so widget tests can supply fixed stats.
   final Future<FlightDerivedStats> Function(FlightTrack track) statsLoader;
 
@@ -89,6 +94,7 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
   FlightDerivedStats? _stats;
   bool _statsLoading = false;
   bool _statsFailed = false;
+  bool _serverUploading = false;
 
   FlightTrack get _track => widget.track;
 
@@ -146,6 +152,17 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
     await upload();
     if (!mounted) return;
     setState(() {});
+  }
+
+  Future<void> _uploadToParaBeaconServer() async {
+    final upload = widget.onUploadToParaBeaconServer;
+    if (upload == null || _serverUploading) return;
+    setState(() => _serverUploading = true);
+    try {
+      await upload();
+    } finally {
+      if (mounted) setState(() => _serverUploading = false);
+    }
   }
 
   @override
@@ -1002,6 +1019,26 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             ),
           ],
         ),
+        if (widget.onUploadToParaBeaconServer != null) ...[
+          const SizedBox(height: 8),
+          _ActionButton(
+            label: _serverUploadLabel(l10n),
+            leading: Icon(
+              _track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.synced
+                  ? Icons.cloud_done_outlined
+                  : Icons.dns_outlined,
+              size: 15,
+            ),
+            palette: p,
+            soft: true,
+            fullWidth: true,
+            enabled:
+                !_serverUploading &&
+                _track.paraBeaconSyncStatus !=
+                    ParaBeaconFlightSyncStatus.synced,
+            onTap: _uploadToParaBeaconServer,
+          ),
+        ],
         const SizedBox(height: 8),
         _ActionButton(
           label: '🖼 ${l10n.flightExportShareCard}',
@@ -1012,6 +1049,17 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
         ),
       ],
     );
+  }
+
+  String _serverUploadLabel(AppLocalizations l10n) {
+    if (_serverUploading ||
+        _track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
+      return l10n.flightDetailServerUploading;
+    }
+    if (_track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.synced) {
+      return l10n.flightDetailServerUploaded;
+    }
+    return l10n.flightDetailServerUpload;
   }
 
   // ── Small building blocks ─────────────────────────────────────────────────
@@ -1408,6 +1456,7 @@ class _ActionButton extends StatelessWidget {
     required this.label,
     required this.palette,
     required this.onTap,
+    this.leading,
     this.filled = false,
     this.soft = false,
     this.fullWidth = false,
@@ -1417,6 +1466,9 @@ class _ActionButton extends StatelessWidget {
   final String label;
   final _FlightPalette palette;
   final Future<void> Function() onTap;
+
+  /// Optional glyph shown before [label], coloured like the label.
+  final Widget? leading;
   final bool filled;
   final bool soft;
   final bool fullWidth;
@@ -1455,15 +1507,29 @@ class _ActionButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: border,
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: foreground,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading != null) ...[
+                IconTheme(
+                  data: IconThemeData(color: foreground, size: 15),
+                  child: leading!,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: foreground,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

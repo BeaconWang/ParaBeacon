@@ -59,24 +59,29 @@ FlightDerivedStats _stats() => const FlightDerivedStats(
   threeTurnpointLegsM: [1140, 1340, 1460, 1760],
 );
 
-Widget _app(FlightTrack track, FlightDerivedStats stats, {ThemeData? theme}) =>
-    MaterialApp(
-      theme: theme,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: FlightDetailsPage(
-        track: track,
-        statsLoader: (_) async => stats,
-        onClose: () {},
-        onEditNames: () async {},
-        onEditAircraft: () async {},
-        onDeleteSamples: () async => false,
-        onExportGpx: () async {},
-        onExportIgc: () async {},
-        onExportPdf: () async {},
-        onShareCard: () async {},
-      ),
-    );
+Widget _app(
+  FlightTrack track,
+  FlightDerivedStats stats, {
+  ThemeData? theme,
+  Future<void> Function()? onUploadToParaBeaconServer,
+}) => MaterialApp(
+  theme: theme,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: FlightDetailsPage(
+    track: track,
+    statsLoader: (_) async => stats,
+    onClose: () {},
+    onEditNames: () async {},
+    onEditAircraft: () async {},
+    onDeleteSamples: () async => false,
+    onExportGpx: () async {},
+    onExportIgc: () async {},
+    onExportPdf: () async {},
+    onShareCard: () async {},
+    onUploadToParaBeaconServer: onUploadToParaBeaconServer,
+  ),
+);
 
 void main() {
   testWidgets('renders the redesigned route and scoring sections', (
@@ -131,6 +136,43 @@ void main() {
     expect(find.text('📄 IGC'), findsOneWidget);
     expect(find.text('📕 PDF'), findsOneWidget);
     expect(find.text('🖼 Share card'), findsOneWidget);
+    // No ParaBeacon Server action unless the caller provides one.
+    expect(find.text('Upload to ParaBeacon Server'), findsNothing);
+  });
+
+  testWidgets('uploads the record to ParaBeacon Server on request', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack();
+    var uploads = 0;
+    await tester.pumpWidget(
+      _app(
+        track,
+        _stats(),
+        onUploadToParaBeaconServer: () async {
+          uploads++;
+          track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final button = find.text('Upload to ParaBeacon Server');
+    expect(button, findsOneWidget);
+    expect(find.byIcon(Icons.dns_outlined), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(uploads, 1);
+    expect(find.text('On ParaBeacon Server'), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_done_outlined), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('takes its colours from the active theme preset', (tester) async {

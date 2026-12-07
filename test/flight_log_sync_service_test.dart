@@ -379,4 +379,90 @@ void main() {
 
     expect(await service.resolveStatuses([first]), isNull);
   });
+
+  test('uploads a single record without pruning the library', () async {
+    final requests = <http.Request>[];
+    final service = FlightLogSyncService(
+      client: MockClient((request) async {
+        requests.add(request);
+        final path = request.url.path;
+        if (request.method == 'GET' && path == '$endpoint/identities') {
+          return http.Response(
+            jsonEncode({
+              'flights': [identityOf(first)],
+              'next_cursor': '',
+            }),
+            200,
+          );
+        }
+        if (request.method == 'POST' && path == '$endpoint/syncs') {
+          expect(jsonDecode(request.body), {
+            'expected_count': 1,
+            'incremental': true,
+          });
+          return http.Response(jsonEncode({'sync_id': syncId}), 201);
+        }
+        if (request.method == 'PUT') {
+          expect(path, '$endpoint/syncs/$syncId/flights/0');
+          return http.Response(
+            jsonEncode({
+              'accepted': true,
+              'flight_index': 0,
+              'archive_id': '00000000-0000-4000-8000-000000000001',
+            }),
+            200,
+          );
+        }
+        expect(path, '$endpoint/syncs/$syncId/commit');
+        expect(jsonDecode(request.body), {'delete_identities': []});
+        return http.Response(jsonEncode({'synced': 1}), 200);
+      }),
+      authorizationHeaders: () async => headers(),
+      endpoint: Uri.https('test.example', endpoint),
+    );
+
+    await service.uploadTrack(second);
+
+    expect(requests.map((request) => request.method), [
+      'GET',
+      'POST',
+      'PUT',
+      'POST',
+    ]);
+  });
+
+  test('skips a single-record upload the server already holds', () async {
+    var requests = 0;
+    final service = FlightLogSyncService(
+      client: MockClient((request) async {
+        requests++;
+        return http.Response(
+          jsonEncode({
+            'flights': [identityOf(first)],
+            'next_cursor': '',
+          }),
+          200,
+        );
+      }),
+      authorizationHeaders: () async => headers(),
+      endpoint: Uri.https('test.example', endpoint),
+    );
+
+    await service.uploadTrack(first);
+
+    expect(requests, 1);
+  });
+
+  test('refuses a single-record upload when the server has no index', () {
+    final service = FlightLogSyncService(
+      client: MockClient((request) async => http.Response('not found', 404)),
+      authorizationHeaders: () async => headers(),
+      endpoint: Uri.https('test.example', endpoint),
+    );
+
+    expect(
+      () => service.uploadTrack(first),
+      throwsA(isA<FlightLogSingleUploadUnsupported>()),
+    );
+  });
 }

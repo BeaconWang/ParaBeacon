@@ -9052,6 +9052,36 @@ abstract class AppLocalizations {
   /// **'Share card'**
   String get flightExportShareCard;
 
+  /// No description provided for @flightDetailServerUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to ParaBeacon Server'**
+  String get flightDetailServerUpload;
+
+  /// No description provided for @flightDetailServerUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading…'**
+  String get flightDetailServerUploading;
+
+  /// No description provided for @flightDetailServerUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'On ParaBeacon Server'**
+  String get flightDetailServerUploaded;
+
+  /// No description provided for @flightDetailServerUploadDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight record uploaded to ParaBeacon Server.'**
+  String get flightDetailServerUploadDone;
+
+  /// No description provided for @flightDetailServerUploadUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This ParaBeacon Server does not accept single-flight uploads.'**
+  String get flightDetailServerUploadUnsupported;
+
   /// No description provided for @flightShareCardNoTrack.
   ///
   /// In en, this message translates to:
@@ -12352,9 +12382,4 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
-}
+    'AppLocalizations.delegate failed to load unsupported locale "$locale".

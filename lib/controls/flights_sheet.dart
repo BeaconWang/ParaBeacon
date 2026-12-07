@@ -745,6 +745,39 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     }
   }
 
+  /// Uploads one record on demand (from the flight details) without touching
+  /// the rest of the server library.
+  Future<void> _uploadToParaBeaconServer(FlightTrack track) async {
+    final l10n = AppLocalizations.of(context);
+    if (_syncInFlight ||
+        track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
+      return;
+    }
+    final previous = track.paraBeaconSyncStatus;
+    setState(
+      () => track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.syncing,
+    );
+    _recorder.persistAllTrackMeta();
+    try {
+      await _syncService.uploadTrack(track);
+      if (!mounted) return;
+      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
+      track.paraBeaconSyncedAt = DateTime.now().toUtc();
+      _snack(l10n.flightDetailServerUploadDone);
+    } on FlightLogSingleUploadUnsupported {
+      if (!mounted) return;
+      track.paraBeaconSyncStatus = previous;
+      _snack(l10n.flightDetailServerUploadUnsupported);
+    } catch (error) {
+      if (!mounted) return;
+      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.failed;
+      _snack(l10n.flightsParaBeaconServerFailed('$error'));
+    } finally {
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+    }
+  }
+
   void _replay(FlightTrack track) {
     showFlightReplaySheet(context, track);
   }
@@ -1736,6 +1769,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 }
               : null,
           onUploadToXContest: () => _uploadToXContest(track),
+          onUploadToParaBeaconServer: () => _uploadToParaBeaconServer(track),
         ),
       ),
     );

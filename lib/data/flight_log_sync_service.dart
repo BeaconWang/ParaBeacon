@@ -33,6 +33,16 @@ class FlightLogSyncResult {
   int get total => uploaded + alreadySynced;
 }
 
+/// Thrown when a server build cannot accept a single-record upload because it
+/// cannot report its flight index: the only transfer it understands replaces
+/// the whole library, which would drop every other record.
+class FlightLogSingleUploadUnsupported implements Exception {
+  const FlightLogSingleUploadUnsupported();
+
+  @override
+  String toString() => 'Single-flight upload is not supported by this server.';
+}
+
 class FlightLogServerImportResult {
   const FlightLogServerImportResult({
     required this.added,
@@ -183,6 +193,24 @@ class FlightLogSyncService {
       removed: stale.length,
       syncedLocalIds: {for (final track in unique.values) track.localId},
     );
+  }
+
+  /// Uploads exactly one record and leaves the rest of the server library
+  /// untouched, for the "upload this flight" action in the flight details.
+  ///
+  /// No-op when the server already holds the record. Throws
+  /// [FlightLogSingleUploadUnsupported] on a server that cannot report its
+  /// flight index.
+  Future<void> uploadTrack(FlightTrack track) async {
+    final identities = await _fetchServerIdentities();
+    if (identities == null) throw const FlightLogSingleUploadUnsupported();
+    if (identities.contains(_FlightIdentity.of(track))) return;
+    final syncId = await _beginSyncSession(1, incremental: true);
+    await _uploadFlightPackage(syncId, 0, track);
+    final synced = await _commitSyncSession(syncId, deleteIdentities: const []);
+    if (synced != 1) {
+      throw const FormatException('ParaBeacon Server sync count mismatch.');
+    }
   }
 
   /// Full-snapshot upload used when the server does not expose the identity

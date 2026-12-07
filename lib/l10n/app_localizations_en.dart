@@ -4894,6 +4894,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightExportShareCard => 'Share card';
 
   @override
+  String get flightDetailServerUpload => 'Upload to ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploading => 'Uploading…';
+
+  @override
+  String get flightDetailServerUploaded => 'On ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploadDone =>
+      'Flight record uploaded to ParaBeacon Server.';
+
+  @override
+  String get flightDetailServerUploadUnsupported =>
+      'This ParaBeacon Server does not accept single-flight uploads.';
+
+  @override
   String get flightShareCardNoTrack => 'No track';
 
   @override

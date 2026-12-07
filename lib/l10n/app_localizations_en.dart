@@ -4425,16 +4425,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paraBeaconSyncStatusFailed => 'Sync failed';
 
   @override
-  String get flightsRefreshServerStatus => 'Refresh ParaBeacon Server status';
-
-  @override
-  String get flightsServerStatusUnavailable =>
-      'This ParaBeacon Server cannot report flight sync status.';
-
-  @override
-  String get flightsRefreshingServerStatus => 'Checking ParaBeacon Server…';
-
-  @override
   String flightsParaBeaconServerFailed(String error) {
     return 'ParaBeacon Server transfer failed: $error';
   }

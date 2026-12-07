@@ -216,10 +216,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadService.instance.addListener(_onChanged);
     // Prime the geo settings for the site-name actions.
     GeoNameSettings.instance.load();
-    // Records carried over from before the account was linked have no known
-    // server state; resolve them once the list is on screen.
+    // Sync state is detected on entry: the list asks the server which records
+    // it already holds once it is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _resolveUnknownServerStatuses();
+      _refreshServerStatuses();
     });
   }
 
@@ -578,18 +578,6 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 icon: _paraBeaconServiceIcon,
                 label: _serverStatusLabel(l10n, track.paraBeaconSyncStatus),
                 color: _serverStatusColor(theme, track.paraBeaconSyncStatus),
-                tooltip: l10n.flightsRefreshServerStatus,
-                trailing: Icon(
-                  Icons.refresh,
-                  size: 12,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                onTap:
-                    track.paraBeaconSyncStatus ==
-                            ParaBeaconFlightSyncStatus.syncing ||
-                        _syncInFlight
-                    ? null
-                    : () => _refreshTrackStatus(track),
               ),
             ],
           ),
@@ -670,13 +658,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     required String label,
     required Color color,
     String? tooltip,
-    Widget? trailing,
-    VoidCallback? onTap,
   }) {
     // Both chips share these metrics (14px glyph, 4px gap, 2px vertical
     // padding) so their icons and labels line up whether they share a run or
     // wrap onto two lines.
-    Widget chip = Padding(
+    final chip = Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -690,19 +676,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: 4), trailing],
         ],
       ),
     );
-    if (onTap != null) {
-      chip = InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: chip,
-      );
-    }
-    if (tooltip != null) chip = Tooltip(message: tooltip, child: chip);
-    return chip;
+    if (tooltip == null) return chip;
+    return Tooltip(message: tooltip, child: chip);
   }
 
   String _serverStatusLabel(
@@ -727,54 +705,17 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     ParaBeaconFlightSyncStatus.failed => theme.colorScheme.error,
   };
 
-  /// Re-checks one record against the server library without uploading it.
-  Future<void> _refreshTrackStatus(FlightTrack track) async {
-    final l10n = AppLocalizations.of(context);
-    final previous = track.paraBeaconSyncStatus;
-    if (previous == ParaBeaconFlightSyncStatus.syncing) return;
-    setState(
-      () => track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.syncing,
-    );
-    _snack(l10n.flightsRefreshingServerStatus);
-    try {
-      final statuses = await _syncService.resolveStatuses([track]);
-      if (!mounted) return;
-      final status = statuses?[track.localId];
-      if (status == null) {
-        track.paraBeaconSyncStatus = previous;
-        _recorder.persistAllTrackMeta();
-        _snack(l10n.flightsServerStatusUnavailable);
-        return;
-      }
-      track.paraBeaconSyncStatus = status;
-      track.paraBeaconSyncedAt = status == ParaBeaconFlightSyncStatus.synced
-          ? DateTime.now().toUtc()
-          : null;
-      _recorder.persistAllTrackMeta();
-      await FlightStore.instance.flush(_recorder.tracks);
-    } catch (error) {
-      if (!mounted) return;
-      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.failed;
-      _recorder.persistAllTrackMeta();
-      await FlightStore.instance.flush(_recorder.tracks);
-      if (!mounted) return;
-      _snack(l10n.flightsParaBeaconServerFailed('$error'));
-    }
-  }
-
-  /// Resolves server state that is still unknown. Runs once per sheet open,
-  /// silently, so a fresh list settles without user interaction.
+  /// Detects which records the servers already hold. Runs once whenever the
+  /// record list is opened, silently, so the shown state is current without
+  /// the user asking for it.
   ///
-  /// The server index describes every record in one go, so when the check runs
-  /// it refreshes the whole list instead of only the unknown rows.
-  Future<void> _resolveUnknownServerStatuses() async {
+  /// The server index describes every record in one round trip, and XContest
+  /// reports each upload into the recorder, so a single check settles the
+  /// whole list.
+  Future<void> _refreshServerStatuses() async {
     if (_statusCheckInFlight || _syncInFlight) return;
     final tracks = _recorder.tracks;
-    final needsCheck = tracks.any(
-      (track) =>
-          track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.unknown,
-    );
-    if (!needsCheck) return;
+    if (tracks.isEmpty) return;
     _statusCheckInFlight = true;
     try {
       final statuses = await _syncService.resolveStatuses(tracks);
@@ -798,8 +739,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       _recorder.persistAllTrackMeta();
       await FlightStore.instance.flush(_recorder.tracks);
     } on Exception {
-      // Signed out or offline: the records stay unknown and the user can
-      // refresh any of them by hand.
+      // Signed out or offline: keep the stored statuses until the next open.
     } finally {
       _statusCheckInFlight = false;
     }

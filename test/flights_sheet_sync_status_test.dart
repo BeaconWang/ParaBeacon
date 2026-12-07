@@ -11,10 +11,10 @@ import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const identitiesEndpoint = '/api/v1/flight-logs/identities';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  const endpoint = '/api/v1/flight-logs/identities';
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -35,22 +35,15 @@ void main() {
       ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.notSynced;
     FlightRecorder.instance.importTracks([pending, synced]);
 
-    await _openFlights(
-      tester,
-      syncService: _service((request) async {
-        fail('known statuses must not hit the server');
-      }),
-    );
+    await _openFlights(tester, syncService: _indexService([synced]));
 
     expect(find.text('Synced'), findsOneWidget);
     expect(find.text('Not synced'), findsOneWidget);
-    expect(
-      find.byTooltip('Refresh ParaBeacon Server status'),
-      findsNWidgets(2),
-    );
-    // The two chips are told apart by their service glyph.
+    // The two chips are told apart by their service glyph, and neither offers a
+    // manual refresh.
     expect(find.byIcon(Icons.emoji_events_outlined), findsNWidgets(2));
     expect(find.byIcon(Icons.dns_outlined), findsNWidgets(2));
+    expect(find.byIcon(Icons.refresh), findsNothing);
     expect(find.byTooltip('XContest'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
@@ -61,12 +54,7 @@ void main() {
       ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
     FlightRecorder.instance.importTracks([track]);
 
-    await _openFlights(
-      tester,
-      syncService: _service((request) async {
-        fail('known statuses must not hit the server');
-      }),
-    );
+    await _openFlights(tester, syncService: _indexService([track]));
 
     final trophy = tester.getRect(find.byIcon(Icons.emoji_events_outlined));
     final rack = tester.getRect(find.byIcon(Icons.dns_outlined));
@@ -81,12 +69,7 @@ void main() {
       ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
     FlightRecorder.instance.importTracks([track]);
 
-    await _openFlights(
-      tester,
-      syncService: _service((request) async {
-        fail('known statuses must not hit the server');
-      }),
-    );
+    await _openFlights(tester, syncService: _indexService([track]));
 
     final trophy = tester.getRect(find.byIcon(Icons.emoji_events_outlined));
     final rack = tester.getRect(find.byIcon(Icons.dns_outlined));
@@ -96,81 +79,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('unknown records are resolved when the list opens', (
+  testWidgets('entering the list detects what the server holds', (
     tester,
   ) async {
     _useSurface(tester, 360);
     final stored = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy');
     final missing = _track(DateTime.utc(2026, 10, 20, 11), 'Chamonix');
-    FlightRecorder.instance.importTracks([missing, stored]);
-    expect(stored.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.unknown);
+    // A stale local answer is corrected too, not just the unknown ones.
+    final stale = _track(DateTime.utc(2026, 10, 21, 12), 'Verbier')
+      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
+    FlightRecorder.instance.importTracks([missing, stored, stale]);
     var identityRequests = 0;
 
     await _openFlights(
       tester,
-      syncService: _service((request) async {
-        expect(request.url.path, endpoint);
-        identityRequests++;
-        final server = [
-          {
-            'id': '00000000-0000-4000-8000-000000000002',
-            'started_at_ms': stored.startTime.toUtc().millisecondsSinceEpoch,
-            'point_count': stored.pointCount,
-          },
-        ];
-        return http.Response(
-          jsonEncode({'flights': server, 'next_cursor': ''}),
-          200,
-        );
-      }),
+      syncService: _indexService([stored], onRequest: () => identityRequests++),
     );
 
     expect(identityRequests, 1);
     expect(stored.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.synced);
     expect(missing.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.notSynced);
+    expect(stale.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.notSynced);
+    expect(stale.paraBeaconSyncedAt, isNull);
     expect(find.text('Synced'), findsOneWidget);
-    expect(find.text('Not synced'), findsOneWidget);
+    expect(find.text('Not synced'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tapping the server status re-checks that record', (
-    tester,
-  ) async {
+  testWidgets('a failed check keeps the stored sync state', (tester) async {
     _useSurface(tester, 360);
     final track = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy')
-      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.notSynced;
+      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
     FlightRecorder.instance.importTracks([track]);
-    var identityRequests = 0;
 
     await _openFlights(
       tester,
       syncService: _service((request) async {
-        identityRequests++;
-        final server = [
-          {
-            'id': '00000000-0000-4000-8000-000000000002',
-            'started_at_ms': track.startTime.toUtc().millisecondsSinceEpoch,
-            'point_count': track.pointCount,
-          },
-        ];
-        return http.Response(
-          jsonEncode({'flights': server, 'next_cursor': ''}),
-          200,
-        );
+        return http.Response('unavailable', 503);
       }),
     );
 
-    expect(find.text('Not synced'), findsOneWidget);
-    await tester.tap(find.byTooltip('Refresh ParaBeacon Server status'));
-    await tester.pumpAndSettle();
-
-    expect(identityRequests, 1);
     expect(track.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.synced);
     expect(find.text('Synced'), findsOneWidget);
     expect(tester.takeException(), isNull);
-
-    // Let the status snackbar and the debounced store write settle.
-    await tester.pump(const Duration(seconds: 5));
   });
 }
 
@@ -182,6 +133,29 @@ FlightLogSyncService _service(
     authorizationHeaders: () async => {'Authorization': 'Bearer test-token'},
     endpoint: Uri.https('test.example', '/api/v1/flight-logs'),
   );
+}
+
+/// Serves a flight index that contains exactly [serverTracks].
+FlightLogSyncService _indexService(
+  List<FlightTrack> serverTracks, {
+  VoidCallback? onRequest,
+}) {
+  return _service((request) async {
+    expect(request.url.path, identitiesEndpoint);
+    onRequest?.call();
+    final flights = [
+      for (final track in serverTracks)
+        {
+          'id': '00000000-0000-4000-8000-000000000002',
+          'started_at_ms': track.startTime.toUtc().millisecondsSinceEpoch,
+          'point_count': track.pointCount,
+        },
+    ];
+    return http.Response(
+      jsonEncode({'flights': flights, 'next_cursor': ''}),
+      200,
+    );
+  });
 }
 
 void _useSurface(WidgetTester tester, double width) {

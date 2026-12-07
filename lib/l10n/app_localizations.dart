@@ -8230,24 +8230,6 @@ abstract class AppLocalizations {
   /// **'Sync failed'**
   String get paraBeaconSyncStatusFailed;
 
-  /// No description provided for @flightsRefreshServerStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh ParaBeacon Server status'**
-  String get flightsRefreshServerStatus;
-
-  /// No description provided for @flightsServerStatusUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'This ParaBeacon Server cannot report flight sync status.'**
-  String get flightsServerStatusUnavailable;
-
-  /// No description provided for @flightsRefreshingServerStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking ParaBeacon Server…'**
-  String get flightsRefreshingServerStatus;
-
   /// No description provided for @flightsParaBeaconServerFailed.
   ///
   /// In en, this message translates to:

@@ -1799,13 +1799,13 @@ abstract class AppLocalizations {
   /// No description provided for @xcontestUploadStatusPrivate.
   ///
   /// In en, this message translates to:
-  /// **'Uploaded (Private)'**
+  /// **'Private'**
   String get xcontestUploadStatusPrivate;
 
   /// No description provided for @xcontestUploadStatusPublic.
   ///
   /// In en, this message translates to:
-  /// **'Uploaded (Public)'**
+  /// **'Public'**
   String get xcontestUploadStatusPublic;
 
   /// No description provided for @xcontestUploadStatusFailed.
@@ -1817,7 +1817,7 @@ abstract class AppLocalizations {
   /// No description provided for @xcontestUploadStatusAlreadyUploaded.
   ///
   /// In en, this message translates to:
-  /// **'Already on XContest'**
+  /// **'Uploaded'**
   String get xcontestUploadStatusAlreadyUploaded;
 
   /// No description provided for @xcontestUploadButton.
@@ -8203,31 +8203,31 @@ abstract class AppLocalizations {
   /// No description provided for @paraBeaconSyncStatusNotSynced.
   ///
   /// In en, this message translates to:
-  /// **'Not on ParaBeacon Server'**
+  /// **'Not synced'**
   String get paraBeaconSyncStatusNotSynced;
 
   /// No description provided for @paraBeaconSyncStatusUnknown.
   ///
   /// In en, this message translates to:
-  /// **'Server status unknown'**
+  /// **'Unknown'**
   String get paraBeaconSyncStatusUnknown;
 
   /// No description provided for @paraBeaconSyncStatusSyncing.
   ///
   /// In en, this message translates to:
-  /// **'Syncing to server'**
+  /// **'Syncing'**
   String get paraBeaconSyncStatusSyncing;
 
   /// No description provided for @paraBeaconSyncStatusSynced.
   ///
   /// In en, this message translates to:
-  /// **'On ParaBeacon Server'**
+  /// **'Synced'**
   String get paraBeaconSyncStatusSynced;
 
   /// No description provided for @paraBeaconSyncStatusFailed.
   ///
   /// In en, this message translates to:
-  /// **'Server sync failed'**
+  /// **'Sync failed'**
   String get paraBeaconSyncStatusFailed;
 
   /// No description provided for @flightsRefreshServerStatus.

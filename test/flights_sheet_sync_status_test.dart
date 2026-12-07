@@ -42,8 +42,8 @@ void main() {
       }),
     );
 
-    expect(find.text('On ParaBeacon Server'), findsOneWidget);
-    expect(find.text('Not on ParaBeacon Server'), findsOneWidget);
+    expect(find.text('Synced'), findsOneWidget);
+    expect(find.text('Not synced'), findsOneWidget);
     expect(
       find.byTooltip('Refresh ParaBeacon Server status'),
       findsNWidgets(2),
@@ -83,8 +83,8 @@ void main() {
     expect(identityRequests, 1);
     expect(stored.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.synced);
     expect(missing.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.notSynced);
-    expect(find.text('On ParaBeacon Server'), findsOneWidget);
-    expect(find.text('Not on ParaBeacon Server'), findsOneWidget);
+    expect(find.text('Synced'), findsOneWidget);
+    expect(find.text('Not synced'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -115,13 +115,13 @@ void main() {
       }),
     );
 
-    expect(find.text('Not on ParaBeacon Server'), findsOneWidget);
+    expect(find.text('Not synced'), findsOneWidget);
     await tester.tap(find.byTooltip('Refresh ParaBeacon Server status'));
     await tester.pumpAndSettle();
 
     expect(identityRequests, 1);
     expect(track.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.synced);
-    expect(find.text('On ParaBeacon Server'), findsOneWidget);
+    expect(find.text('Synced'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // Let the status snackbar and the debounced store write settle.

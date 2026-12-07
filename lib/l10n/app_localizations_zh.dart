@@ -889,16 +889,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xcontestUploadStatusUploading => '上传中';
 
   @override
-  String get xcontestUploadStatusPrivate => '已上传（私有）';
+  String get xcontestUploadStatusPrivate => '私有';
 
   @override
-  String get xcontestUploadStatusPublic => '已上传（公开）';
+  String get xcontestUploadStatusPublic => '公开';
 
   @override
   String get xcontestUploadStatusFailed => '上传失败';
 
   @override
-  String get xcontestUploadStatusAlreadyUploaded => 'XContest 已有该飞行';
+  String get xcontestUploadStatusAlreadyUploaded => '已上传';
 
   @override
   String get xcontestUploadButton => '上传到 XContest';
@@ -4215,19 +4215,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightsSyncConfirmAction => '立即同步';
 
   @override
-  String get paraBeaconSyncStatusNotSynced => '未同步到服务器';
+  String get paraBeaconSyncStatusNotSynced => '未同步';
 
   @override
-  String get paraBeaconSyncStatusUnknown => '服务器状态未知';
+  String get paraBeaconSyncStatusUnknown => '未知';
 
   @override
-  String get paraBeaconSyncStatusSyncing => '正在同步';
+  String get paraBeaconSyncStatusSyncing => '同步中';
 
   @override
-  String get paraBeaconSyncStatusSynced => '已同步到服务器';
+  String get paraBeaconSyncStatusSynced => '已同步';
 
   @override
-  String get paraBeaconSyncStatusFailed => '同步到服务器失败';
+  String get paraBeaconSyncStatusFailed => '同步失败';
 
   @override
   String get flightsRefreshServerStatus => '刷新 ParaBeacon Server 同步状态';

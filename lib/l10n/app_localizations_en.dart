@@ -944,16 +944,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get xcontestUploadStatusUploading => 'Uploading';
 
   @override
-  String get xcontestUploadStatusPrivate => 'Uploaded (Private)';
+  String get xcontestUploadStatusPrivate => 'Private';
 
   @override
-  String get xcontestUploadStatusPublic => 'Uploaded (Public)';
+  String get xcontestUploadStatusPublic => 'Public';
 
   @override
   String get xcontestUploadStatusFailed => 'Upload failed';
 
   @override
-  String get xcontestUploadStatusAlreadyUploaded => 'Already on XContest';
+  String get xcontestUploadStatusAlreadyUploaded => 'Uploaded';
 
   @override
   String get xcontestUploadButton => 'Upload to XContest';
@@ -4410,19 +4410,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightsSyncConfirmAction => 'Sync now';
 
   @override
-  String get paraBeaconSyncStatusNotSynced => 'Not on ParaBeacon Server';
+  String get paraBeaconSyncStatusNotSynced => 'Not synced';
 
   @override
-  String get paraBeaconSyncStatusUnknown => 'Server status unknown';
+  String get paraBeaconSyncStatusUnknown => 'Unknown';
 
   @override
-  String get paraBeaconSyncStatusSyncing => 'Syncing to server';
+  String get paraBeaconSyncStatusSyncing => 'Syncing';
 
   @override
-  String get paraBeaconSyncStatusSynced => 'On ParaBeacon Server';
+  String get paraBeaconSyncStatusSynced => 'Synced';
 
   @override
-  String get paraBeaconSyncStatusFailed => 'Server sync failed';
+  String get paraBeaconSyncStatusFailed => 'Sync failed';
 
   @override
   String get flightsRefreshServerStatus => 'Refresh ParaBeacon Server status';

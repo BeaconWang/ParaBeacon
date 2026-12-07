@@ -540,8 +540,14 @@ class _MapControlState extends State<MapControl> {
   /// moves (calling [MapController.move] before the first frame throws).
   bool _ready = false;
 
-  /// Current map rotation in degrees (0 = north up). Tracked so we can show
-  /// a "reset north" affordance whenever the user has rotated the map.
+  /// Current map rotation in degrees (0 = north up), mirrored from
+  /// [MapCamera.rotation].
+  ///
+  /// Convention: a positive rotation turns the map content clockwise on screen
+  /// (flutter_map wraps every layer in `Transform.rotate(angle: rotationRad)`),
+  /// so a map bearing `b` is drawn at the screen angle `b + rotation`. Screen
+  /// fixed overlays that must keep pointing at a true bearing therefore have to
+  /// be rotated by `+rotation` too - not by `-rotation`.
   double _rotationDeg = 0.0;
 
   /// Current zoom level, mirrored from the camera so the readout and zoom
@@ -911,8 +917,9 @@ class _MapControlState extends State<MapControl> {
     // re-apply the heading rotation when entering it.
     if (oldWidget.trackUp != widget.trackUp) {
       if (!widget.trackUp && _ready) {
-        _map.rotate(0);
-        _rotationDeg = 0;
+        // "North up" must really be north up: clear any rotation left over from
+        // track-up or from a two-finger twist.
+        _snapToNorth();
       } else if (widget.trackUp) {
         final p = _lastWgs;
         if (p != null) _maybeFollow(p);
@@ -1027,8 +1034,10 @@ class _MapControlState extends State<MapControl> {
       if (!mounted || !_ready || !_follow) return;
       final shifted = _shift(pos, widget.tileSource);
       if (widget.trackUp) {
-        // flutter_map rotation is measured counter-clockwise, so to bring the
-        // heading (clockwise from north) to the top we rotate by -heading.
+        // A map bearing is drawn at screen angle `bearing + rotation`, so a
+        // positive camera rotation turns the map clockwise. To bring the
+        // heading (clockwise from north) to the top we need to turn the map
+        // the other way, i.e. rotate by -heading.
         _map.moveAndRotate(shifted, _map.camera.zoom, -_lastHeading);
       } else {
         _map.move(shifted, _map.camera.zoom);
@@ -1547,7 +1556,9 @@ class _MapControlState extends State<MapControl> {
               showSpeed: false,
             ),
             headingDegrees: pilot.headingDegrees,
-            screenRotationDegrees: _rotationDeg,
+            // The marker is already inside flutter_map's rotated layer, so the
+            // camera rotation must not be applied a second time here.
+            screenRotationDegrees: 0,
           ),
         ),
       for (final pilot in freshServerPilots)
@@ -1571,7 +1582,8 @@ class _MapControlState extends State<MapControl> {
               showSpeed: widget.showPilotSpeed,
             ),
             headingDegrees: _publicPilotCourse(pilot, publicPilotNow),
-            screenRotationDegrees: _rotationDeg,
+            // See the note above: the layer rotation is applied by flutter_map.
+            screenRotationDegrees: 0,
           ),
         ),
     ];
@@ -1598,6 +1610,18 @@ class _MapControlState extends State<MapControl> {
                 initialZoom: widget.initialZoom,
                 minZoom: 2,
                 maxZoom: src.maxZoom,
+                // "North up" is a promise: no two-finger twist may knock the
+                // map off north (a slight accidental rotation used to leave the
+                // north arrow pointing somewhere else). Track-up drives the
+                // rotation itself, so gestures stay free there.
+                interactionOptions: InteractionOptions(
+                  flags: widget.trackUp
+                      ? InteractiveFlag.all
+                      : InteractiveFlag.all & ~InteractiveFlag.rotate,
+                  cursorKeyboardRotationOptions: widget.trackUp
+                      ? const CursorKeyboardRotationOptions()
+                      : CursorKeyboardRotationOptions.disabled(),
+                ),
                 onTap: widget.onMapTap == null
                     ? null
                     : (tapPosition, point) =>
@@ -1628,6 +1652,12 @@ class _MapControlState extends State<MapControl> {
                 },
                 onMapReady: () {
                   _ready = true;
+                  // A map recreated while "North up" is selected must not
+                  // inherit a rotation from the previous camera.
+                  if (!widget.trackUp && _map.camera.rotation != 0) {
+                    _map.rotate(0);
+                    _rotationDeg = 0;
+                  }
                   final pendingZoom = _pendingConfiguredZoom;
                   _pendingConfiguredZoom = null;
                   if (pendingZoom != null) _applyConfiguredZoom(pendingZoom);
@@ -1707,10 +1737,11 @@ class _MapControlState extends State<MapControl> {
                         width: 40 * widget.pilotArrowCoef,
                         height: 40 * widget.pilotArrowCoef,
                         child: _HeadingMarker(
-                          // In track-up mode the map itself is rotated so the
-                          // heading points up; the arrow then stays fixed
-                          // pointing up (relative to the rotated map).
-                          heading: widget.trackUp ? 0 : heading,
+                          // Markers sit inside flutter_map's rotated layer, so
+                          // the bearing is expressed in map space: the layer
+                          // rotation already places it correctly on screen in
+                          // both north-up and track-up mode.
+                          heading: heading,
                           color: theme.colorScheme.primary,
                         ),
                       ),
@@ -1769,8 +1800,8 @@ class _MapControlState extends State<MapControl> {
               top: (hasFix && widget.showStatus) ? 34 : 8,
               child: _WindIndicator(
                 wind: _wind!,
-                // In track-up mode the arrow must be counter-rotated so it
-                // still points at the true wind direction on screen.
+                // On a rotated (track-up) map the arrow follows the camera
+                // rotation so it still points at the true wind direction.
                 mapRotationDeg: _rotationDeg,
                 color: theme.colorScheme.onSurfaceVariant,
                 background: theme.colorScheme.surface.withAlpha(180),
@@ -2012,10 +2043,15 @@ class _MapControlState extends State<MapControl> {
 
   /// Rotates the map back to north-up. No-op when the map isn't ready or is
   /// already aligned.
-  void _resetNorth() {
-    if (!_ready) return;
-    _map.rotate(0);
-    setState(() => _rotationDeg = 0);
+  void _resetNorth() => _snapToNorth();
+
+  /// Forces the camera back to 0° rotation, which is what "North up" means.
+  /// Safe to call before the map is ready: the camera is already unrotated.
+  void _snapToNorth() {
+    final cameraRotated = _ready && _map.camera.rotation != 0;
+    if (_rotationDeg == 0 && !cameraRotated) return;
+    if (_ready) _map.rotate(0);
+    if (_rotationDeg != 0) setState(() => _rotationDeg = 0);
   }
 
   // ── Overlay builders ───────────────────────────────────────────────────────
@@ -3291,10 +3327,14 @@ class _CompassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // flutter_map's camera rotation is measured counter-clockwise (positive
-    // rotates the tiles CCW). To keep the needle pointing at true north on
-    // screen we counter-rotate the icon by the same amount.
-    final iconAngleRad = -rotationDeg * math.pi / 180.0;
+    // A positive camera rotation turns the map clockwise, so north sits at the
+    // screen angle `+rotation`. The needle starts pointing up (north) and is
+    // rotated by that same angle - rotating it the other way made it point to
+    // the mirrored bearing instead of north.
+    final iconAngleRad = PilotCourse.screenRadians(
+      courseDegrees: 0,
+      mapRotationDegrees: rotationDeg,
+    );
     return Tooltip(
       message: 'Reset north',
       child: Material(
@@ -3321,9 +3361,9 @@ class _CompassButton extends StatelessWidget {
 }
 
 /// A small, non-interactive North indicator: an upward arrow labelled "N",
-/// counter-rotated by the current map rotation so it always points at true
-/// north. Useful when the map is track-up. Ported from XCTrack's "Display
-/// North direction" option.
+/// rotated by the current map rotation so it always points at true north.
+/// Useful when the map is track-up. Ported from XCTrack's "Display North
+/// direction" option.
 class _NorthIndicator extends StatelessWidget {
   final double rotationDeg;
   final Color color;
@@ -3337,31 +3377,36 @@ class _NorthIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Camera rotation is counter-clockwise; counter-rotate to keep N up.
-    final angle = -rotationDeg * math.pi / 180.0;
+    // The map is drawn rotated clockwise by `rotationDeg`, so true north sits
+    // at that same screen angle. Rotating the arrow by `+rotationDeg` keeps it
+    // on north (negating the angle mirrored it to the wrong bearing).
+    final angle = PilotCourse.screenRadians(
+      courseDegrees: 0,
+      mapRotationDegrees: rotationDeg,
+    );
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Transform.rotate(
-        angle: angle,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.navigation, size: 16, color: color),
-            Text(
-              'N',
-              style: TextStyle(
-                fontSize: 9,
-                height: 1.0,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: angle,
+            child: Icon(Icons.navigation, size: 16, color: color),
+          ),
+          Text(
+            'N',
+            style: TextStyle(
+              fontSize: 9,
+              height: 1.0,
+              fontWeight: FontWeight.w700,
+              color: color,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -3513,11 +3558,15 @@ class _WindIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The arrow should point the way the wind blows *to* (from + 180°). Then
-    // counter-rotate by the map rotation (CCW) so it stays true on a rotated
-    // (track-up) map.
+    // The arrow should point the way the wind blows *to* (from + 180°), then
+    // follow the map rotation so it stays true on a rotated (track-up) map. A
+    // positive camera rotation turns the map clockwise, which moves a bearing
+    // on screen by `+rotation`, hence the addition.
     final blowToDeg = (wind.fromDirectionDeg + 180.0) % 360.0;
-    final angleRad = (blowToDeg - mapRotationDeg) * math.pi / 180.0;
+    final angleRad = PilotCourse.screenRadians(
+      courseDegrees: blowToDeg,
+      mapRotationDegrees: mapRotationDeg,
+    );
     final dim = wind.confident ? 1.0 : 0.55;
     return Opacity(
       opacity: dim,

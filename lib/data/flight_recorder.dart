@@ -100,6 +100,22 @@ enum XContestFlightUploadStatus {
   alreadyUploaded,
 }
 
+/// Whether a flight record is present in the signed-in ParaBeacon Server
+/// flight library.
+enum ParaBeaconFlightSyncStatus {
+  /// Not on the server yet (or the library was never synchronized).
+  notSynced,
+
+  /// An incremental sync is uploading this record right now.
+  syncing,
+
+  /// Confirmed on the server.
+  synced,
+
+  /// The last sync attempt for this record failed.
+  failed,
+}
+
 /// A completed or in-progress flight track: the ordered samples plus rolling
 /// statistics that are updated incrementally (O(1) per sample) rather than
 /// recomputed over the whole list.
@@ -162,6 +178,16 @@ class FlightTrack {
   DateTime? xcontestAutoUploadDueAt;
   DateTime? xcontestAutoUploadRetryAt;
   int xcontestAutoUploadAttempts = 0;
+
+  /// Whether this flight already exists in the signed-in account's ParaBeacon
+  /// Server flight library. The server identifies a record by its start time
+  /// and point count, so re-recording or trimming a flight makes it pending
+  /// again.
+  ParaBeaconFlightSyncStatus paraBeaconSyncStatus =
+      ParaBeaconFlightSyncStatus.notSynced;
+
+  /// When the flight was last confirmed on ParaBeacon Server.
+  DateTime? paraBeaconSyncedAt;
 
   /// Whether this flight was started by automatic take-off detection. Null is
   /// used only for synthetic debug tracks with independently randomized markers.
@@ -591,6 +617,9 @@ class FlightTrack {
         ),
       if (includeLocalState && xcontestAutoUploadAttempts > 0)
         'xcontestAutoUploadAttempts': xcontestAutoUploadAttempts,
+      if (includeLocalState) 'paraBeaconSyncStatus': paraBeaconSyncStatus.name,
+      if (includeLocalState && paraBeaconSyncedAt != null)
+        'paraBeaconSyncedAt': flightTimestampMilliseconds(paraBeaconSyncedAt!),
       'endTime': endTime == null ? null : flightTimestampMilliseconds(endTime!),
       'distanceM': _distanceM,
       'maxAltitude': _maxAltitude == double.negativeInfinity
@@ -656,6 +685,12 @@ class FlightTrack {
     );
     xcontestAutoUploadAttempts =
         (json['xcontestAutoUploadAttempts'] as num?)?.toInt() ?? 0;
+    final paraBeaconStatusName = json['paraBeaconSyncStatus'] as String?;
+    paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.values.firstWhere(
+      (status) => status.name == paraBeaconStatusName,
+      orElse: () => ParaBeaconFlightSyncStatus.notSynced,
+    );
+    paraBeaconSyncedAt = parseFlightTimestamp(json['paraBeaconSyncedAt']);
     startedAutomatically = json['startedAutomatically'] as bool?;
     endedAutomatically = json['endedAutomatically'] as bool?;
     aircraftFaiClass = json['aircraftFaiClass'] as String?;
@@ -1077,6 +1112,13 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
   /// No-op if the track isn't in the log.
   void persistTrackMeta(FlightTrack track) {
     if (!_tracks.contains(track)) return;
+    FlightStore.instance.save(_tracks);
+    notifyListeners();
+  }
+
+  /// Persists local-only metadata that was updated across many tracks at once
+  /// (e.g. ParaBeacon Server sync status) and notifies listeners.
+  void persistAllTrackMeta() {
     FlightStore.instance.save(_tracks);
     notifyListeners();
   }

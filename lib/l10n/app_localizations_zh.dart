@@ -4196,19 +4196,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightsSyncingParaBeaconServer => '正在与 ParaBeacon Server 同步飞行记录…';
 
   @override
-  String flightsSyncParaBeaconServerResult(int synced) {
-    return '已与 ParaBeacon Server 同步 $synced 条飞行记录。';
+  String flightsSyncParaBeaconServerResult(
+    int uploaded,
+    int upToDate,
+    int removed,
+  ) {
+    return '已上传 $uploaded 条新记录 · $upToDate 条已在服务器上 · 删除 $removed 条服务器多余记录。';
   }
 
   @override
-  String get flightsSyncConfirmTitle => '替换服务器上的飞行记录？';
+  String get flightsSyncConfirmTitle => '同步飞行记录到 ParaBeacon Server？';
 
   @override
   String get flightsSyncConfirmMessage =>
-      '服务器上的记录将与此设备上的记录保持一致。此设备上不存在的服务器记录将被删除。如果此设备没有记录，服务器上的全部飞行记录都会被清除。';
+      '只上传服务器上还没有的飞行记录，已同步的记录不会重复上传；此设备上已不存在的服务器记录会被删除。';
 
   @override
-  String get flightsSyncConfirmAction => '同步并替换';
+  String get flightsSyncConfirmAction => '立即同步';
+
+  @override
+  String get paraBeaconSyncStatusNotSynced => '未同步到服务器';
+
+  @override
+  String get paraBeaconSyncStatusSyncing => '正在同步';
+
+  @override
+  String get paraBeaconSyncStatusSynced => '已同步到服务器';
+
+  @override
+  String get paraBeaconSyncStatusFailed => '同步到服务器失败';
 
   @override
   String flightsParaBeaconServerFailed(String error) {

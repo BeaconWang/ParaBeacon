@@ -15,6 +15,7 @@ import '../data/flight_recorder.dart';
 import '../data/landing_point_flight_import.dart';
 import '../data/flight_report_service.dart';
 import '../data/flight_share_card_service.dart';
+import '../data/flight_store.dart';
 import '../data/geo_name_settings.dart';
 import '../data/igc_import_service.dart';
 import '../data/xcontest_auth_service.dart';
@@ -541,25 +542,21 @@ class _FlightsSheetState extends State<_FlightsSheet> {
             ),
           ),
           const SizedBox(height: 2),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 2,
             children: [
-              Icon(
-                _xcontestStatusIcon(track.xcontestUploadStatus),
-                size: 14,
+              _statusChip(
+                theme: theme,
+                icon: _xcontestStatusIcon(track.xcontestUploadStatus),
+                label: _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
                 color: _xcontestStatusColor(theme, track.xcontestUploadStatus),
               ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: _xcontestStatusColor(
-                      theme,
-                      track.xcontestUploadStatus,
-                    ),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+              _statusChip(
+                theme: theme,
+                icon: _serverStatusIcon(track.paraBeaconSyncStatus),
+                label: _serverStatusLabel(l10n, track.paraBeaconSyncStatus),
+                color: _serverStatusColor(theme, track.paraBeaconSyncStatus),
               ),
             ],
           ),
@@ -636,6 +633,56 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadStatus.uploadedPublic => theme.colorScheme.primary,
     XContestFlightUploadStatus.failed => theme.colorScheme.error,
     XContestFlightUploadStatus.alreadyUploaded => theme.colorScheme.primary,
+  };
+
+  Widget _statusChip({
+    required ThemeData theme,
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _serverStatusLabel(
+    AppLocalizations l10n,
+    ParaBeaconFlightSyncStatus status,
+  ) => switch (status) {
+    ParaBeaconFlightSyncStatus.notSynced => l10n.paraBeaconSyncStatusNotSynced,
+    ParaBeaconFlightSyncStatus.syncing => l10n.paraBeaconSyncStatusSyncing,
+    ParaBeaconFlightSyncStatus.synced => l10n.paraBeaconSyncStatusSynced,
+    ParaBeaconFlightSyncStatus.failed => l10n.paraBeaconSyncStatusFailed,
+  };
+
+  IconData _serverStatusIcon(ParaBeaconFlightSyncStatus status) =>
+      switch (status) {
+        ParaBeaconFlightSyncStatus.notSynced => Icons.cloud_upload_outlined,
+        ParaBeaconFlightSyncStatus.syncing => Icons.sync,
+        ParaBeaconFlightSyncStatus.synced => Icons.cloud_done_outlined,
+        ParaBeaconFlightSyncStatus.failed => Icons.cloud_off_outlined,
+      };
+
+  Color _serverStatusColor(
+    ThemeData theme,
+    ParaBeaconFlightSyncStatus status,
+  ) => switch (status) {
+    ParaBeaconFlightSyncStatus.notSynced => theme.colorScheme.onSurfaceVariant,
+    ParaBeaconFlightSyncStatus.syncing => theme.colorScheme.primary,
+    ParaBeaconFlightSyncStatus.synced => theme.colorScheme.primary,
+    ParaBeaconFlightSyncStatus.failed => theme.colorScheme.error,
   };
 
   void _replay(FlightTrack track) {
@@ -1322,13 +1369,46 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     if (confirmed != true || !mounted) return;
 
     _snack(l10n.flightsSyncingParaBeaconServer);
+    // Tracks already confirmed on the server keep their status; everything else
+    // shows as in-flight until the transfer settles.
+    final attempted = <FlightTrack>[
+      for (final track in _recorder.tracks)
+        if (track.paraBeaconSyncStatus != ParaBeaconFlightSyncStatus.synced)
+          track,
+    ];
+    for (final track in attempted) {
+      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.syncing;
+    }
+    _recorder.persistAllTrackMeta();
     try {
       final result = await FlightLogSyncService.instance.syncTracks(
         _recorder.tracks,
       );
       if (!mounted) return;
-      _snack(l10n.flightsSyncParaBeaconServerResult(result.synced));
+      final syncedAt = DateTime.now().toUtc();
+      for (final track in _recorder.tracks) {
+        if (!result.syncedLocalIds.contains(track.localId)) continue;
+        track
+          ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced
+          ..paraBeaconSyncedAt = syncedAt;
+      }
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+      if (!mounted) return;
+      _snack(
+        l10n.flightsSyncParaBeaconServerResult(
+          result.uploaded,
+          result.alreadySynced,
+          result.removed,
+        ),
+      );
     } catch (error) {
+      if (!mounted) return;
+      for (final track in attempted) {
+        track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.failed;
+      }
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
       if (!mounted) return;
       _snack(l10n.flightsParaBeaconServerFailed('$error'));
     }

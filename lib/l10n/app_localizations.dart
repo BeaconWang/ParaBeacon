@@ -8175,26 +8175,54 @@ abstract class AppLocalizations {
   /// No description provided for @flightsSyncParaBeaconServerResult.
   ///
   /// In en, this message translates to:
-  /// **'Synchronized {synced} flight records with ParaBeacon Server.'**
-  String flightsSyncParaBeaconServerResult(int synced);
+  /// **'Uploaded {uploaded} new flight records · {upToDate} already on the server · removed {removed} stale server records.'**
+  String flightsSyncParaBeaconServerResult(
+    int uploaded,
+    int upToDate,
+    int removed,
+  );
 
   /// No description provided for @flightsSyncConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Replace server flight records?'**
+  /// **'Sync flight records to ParaBeacon Server?'**
   String get flightsSyncConfirmTitle;
 
   /// No description provided for @flightsSyncConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This makes the server match the flight records on this device. Server records not present here will be deleted. If this device has no records, all server flight records will be cleared.'**
+  /// **'Only flight records the server does not have yet are uploaded, so already synchronized flights are not sent again. Server records that no longer exist on this device are removed.'**
   String get flightsSyncConfirmMessage;
 
   /// No description provided for @flightsSyncConfirmAction.
   ///
   /// In en, this message translates to:
-  /// **'Sync and replace'**
+  /// **'Sync now'**
   String get flightsSyncConfirmAction;
+
+  /// No description provided for @paraBeaconSyncStatusNotSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on ParaBeacon Server'**
+  String get paraBeaconSyncStatusNotSynced;
+
+  /// No description provided for @paraBeaconSyncStatusSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing to server'**
+  String get paraBeaconSyncStatusSyncing;
+
+  /// No description provided for @paraBeaconSyncStatusSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'On ParaBeacon Server'**
+  String get paraBeaconSyncStatusSynced;
+
+  /// No description provided for @paraBeaconSyncStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Server sync failed'**
+  String get paraBeaconSyncStatusFailed;
 
   /// No description provided for @flightsParaBeaconServerFailed.
   ///

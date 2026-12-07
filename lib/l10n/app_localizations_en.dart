@@ -4390,19 +4390,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'Synchronizing flight records with ParaBeacon Server…';
 
   @override
-  String flightsSyncParaBeaconServerResult(int synced) {
-    return 'Synchronized $synced flight records with ParaBeacon Server.';
+  String flightsSyncParaBeaconServerResult(
+    int uploaded,
+    int upToDate,
+    int removed,
+  ) {
+    return 'Uploaded $uploaded new flight records · $upToDate already on the server · removed $removed stale server records.';
   }
 
   @override
-  String get flightsSyncConfirmTitle => 'Replace server flight records?';
+  String get flightsSyncConfirmTitle =>
+      'Sync flight records to ParaBeacon Server?';
 
   @override
   String get flightsSyncConfirmMessage =>
-      'This makes the server match the flight records on this device. Server records not present here will be deleted. If this device has no records, all server flight records will be cleared.';
+      'Only flight records the server does not have yet are uploaded, so already synchronized flights are not sent again. Server records that no longer exist on this device are removed.';
 
   @override
-  String get flightsSyncConfirmAction => 'Sync and replace';
+  String get flightsSyncConfirmAction => 'Sync now';
+
+  @override
+  String get paraBeaconSyncStatusNotSynced => 'Not on ParaBeacon Server';
+
+  @override
+  String get paraBeaconSyncStatusSyncing => 'Syncing to server';
+
+  @override
+  String get paraBeaconSyncStatusSynced => 'On ParaBeacon Server';
+
+  @override
+  String get paraBeaconSyncStatusFailed => 'Server sync failed';
 
   @override
   String flightsParaBeaconServerFailed(String error) {

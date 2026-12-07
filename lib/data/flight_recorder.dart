@@ -263,10 +263,14 @@ class FlightTrack {
     return [for (final item in json) ?FlightDataGap.fromJson(item)];
   }
 
-  /// Builds one track from chronologically ordered, non-overlapping [ordered]
-  /// tracks that all carry samples. The time between consecutive tracks is
-  /// recorded as a [FlightDataGap]; statistics are rebuilt from the samples
-  /// and never span a gap. Validation is the caller's responsibility (see
+  /// Builds one track from chronologically ordered [ordered] tracks that all
+  /// carry samples. An overlap no longer than
+  /// [FlightMergeValidator.maxOverlap] is tolerated (see that constant): the
+  /// later track then repeats the previous track's final fix, so those
+  /// duplicated leading samples are dropped and the merged track stays
+  /// chronological. The time between consecutive tracks is recorded as a
+  /// [FlightDataGap]; statistics are rebuilt from the samples and never span a
+  /// gap. Validation is the caller's responsibility (see
   /// `FlightMergeValidator`).
   factory FlightTrack.merge(List<FlightTrack> ordered) {
     if (ordered.length < 2 || ordered.any((t) => !t.hasSamples)) {
@@ -279,6 +283,24 @@ class FlightTrack {
       ..endedAutomatically = last.endedAutomatically
       ..takeoffSite = first.takeoffSite
       ..landingSite = last.landingSite;
+
+    // Drop the leading samples of a track that are not after the last kept
+    // sample of the previous one (duplicated boundary fix). At least two
+    // samples of every track are retained so a short record is never lost.
+    final kept = <List<FlightSample>>[];
+    DateTime? cursor;
+    for (final track in ordered) {
+      final samples = track.samples;
+      var from = 0;
+      while (cursor != null &&
+          samples.length - from > 2 &&
+          !samples[from].time.isAfter(cursor)) {
+        from++;
+      }
+      final slice = from == 0 ? samples : samples.sublist(from);
+      kept.add(slice);
+      cursor = slice.last.time;
+    }
 
     T? pick<T>(T? Function(FlightTrack t) read) {
       for (final track in ordered) {
@@ -303,16 +325,15 @@ class FlightTrack {
       ..pilotName = pick((t) => t.pilotName);
 
     // Gaps must be known before samples are folded so stats skip them.
+    // A tolerated overlap leaves no gap at the boundary.
     merged._setDataGaps([
       for (final track in ordered) ...track._dataGaps,
-      for (var i = 1; i < ordered.length; i++)
-        FlightDataGap(
-          start: ordered[i - 1].samples.last.time,
-          end: ordered[i].samples.first.time,
-        ),
+      for (var i = 1; i < kept.length; i++)
+        if (kept[i].first.time.isAfter(kept[i - 1].last.time))
+          FlightDataGap(start: kept[i - 1].last.time, end: kept[i].first.time),
     ]);
-    for (final track in ordered) {
-      for (final sample in track.samples) {
+    for (final samples in kept) {
+      for (final sample in samples) {
         merged.add(sample);
       }
     }

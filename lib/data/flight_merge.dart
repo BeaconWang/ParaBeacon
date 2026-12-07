@@ -21,7 +21,8 @@ enum FlightMergeIssueKind {
   /// compared.
   noFix,
 
-  /// Two consecutive flights overlap in time.
+  /// Two consecutive flights overlap in time by more than
+  /// [FlightMergeValidator.maxOverlap].
   overlap,
 
   /// The time between a landing and the next takeoff is too long.
@@ -86,7 +87,9 @@ class FlightMergeCheck {
 ///
 /// Flights are sorted by their first sample; every consecutive pair
 /// (previous → next) must satisfy all pair rules. All failures are reported,
-/// not just the first one, so the user sees every reason at once.
+/// not just the first one, so the user sees every reason at once. An overlap
+/// no longer than [maxOverlap] is tolerated: it is treated as a duplicated
+/// boundary sample rather than a real conflict.
 class FlightMergeValidator {
   FlightMergeValidator._();
 
@@ -97,6 +100,16 @@ class FlightMergeValidator {
   /// Largest allowed distance between the last valid fix of a flight and the
   /// first valid fix of the next one.
   static const double maxDistanceM = 3000.0;
+
+  /// Longest tolerated overlap between a landing and the next takeoff.
+  ///
+  /// Automatic take-off detection starts the new record at the transition
+  /// sample, which can repeat the fix the previous (manually ended) record
+  /// already stored — with a timestamp that lands a fraction of a second
+  /// inside it. Such a duplicated boundary sample is not a real overlap: the
+  /// merge drops those leading samples (see [FlightTrack.merge]). Anything
+  /// longer means the two records really do cover the same time.
+  static const Duration maxOverlap = Duration(seconds: 2);
 
   /// Validates [tracks]. [recording] is the in-progress track (if any) and
   /// [isLogged] reports whether a track is still in the flight log.
@@ -155,7 +168,10 @@ class FlightMergeValidator {
       final landing = previous.samples.last.time;
       final takeoff = next.samples.first.time;
       final gap = takeoff.difference(landing);
-      if (gap.isNegative || gap == Duration.zero) {
+      // A small negative gap (or an exactly shared timestamp) is a duplicated
+      // boundary sample, not a real overlap; drop the duplicates instead of
+      // refusing the merge.
+      if (gap.isNegative && -gap > maxOverlap) {
         issues.add(
           FlightMergeIssue(
             kind: FlightMergeIssueKind.overlap,

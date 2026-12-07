@@ -82,6 +82,11 @@ String formatGapDuration(Duration d) {
   final s = d.inSeconds % 60;
   if (h > 0) return '${h}h ${m.toString().padLeft(2, '0')}m';
   if (m > 0) return '${m}m ${s.toString().padLeft(2, '0')}s';
+  // Sub-second spans (e.g. a flight boundary off by a few hundred ms) must not
+  // be rendered as "0s", which reads like no gap/overlap at all.
+  if (d < const Duration(seconds: 1)) {
+    return '${(d.inMilliseconds / 1000).toStringAsFixed(1)}s';
+  }
   return '${s}s';
 }
 

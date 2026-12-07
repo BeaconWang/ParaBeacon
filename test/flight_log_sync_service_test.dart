@@ -345,4 +345,38 @@ void main() {
       expect(requests, hasLength(3));
     },
   );
+
+  test('resolves each record against the server index', () async {
+    final service = FlightLogSyncService(
+      client: MockClient((request) async {
+        expect(request.url.path, '$endpoint/identities');
+        return http.Response(
+          jsonEncode({
+            'flights': [identityOf(first)],
+            'next_cursor': '',
+          }),
+          200,
+        );
+      }),
+      authorizationHeaders: () async => headers(),
+      endpoint: Uri.https('test.example', endpoint),
+    );
+
+    final statuses = await service.resolveStatuses([first, second]);
+
+    expect(statuses, {
+      first.localId: ParaBeaconFlightSyncStatus.synced,
+      second.localId: ParaBeaconFlightSyncStatus.notSynced,
+    });
+  });
+
+  test('leaves the status unresolved when the server has no index', () async {
+    final service = FlightLogSyncService(
+      client: MockClient((request) async => http.Response('not found', 404)),
+      authorizationHeaders: () async => headers(),
+      endpoint: Uri.https('test.example', endpoint),
+    );
+
+    expect(await service.resolveStatuses([first]), isNull);
+  });
 }

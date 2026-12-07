@@ -4413,6 +4413,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paraBeaconSyncStatusNotSynced => 'Not on ParaBeacon Server';
 
   @override
+  String get paraBeaconSyncStatusUnknown => 'Server status unknown';
+
+  @override
   String get paraBeaconSyncStatusSyncing => 'Syncing to server';
 
   @override
@@ -4420,6 +4423,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paraBeaconSyncStatusFailed => 'Server sync failed';
+
+  @override
+  String get flightsRefreshServerStatus => 'Refresh ParaBeacon Server status';
+
+  @override
+  String get flightsServerStatusUnavailable =>
+      'This ParaBeacon Server cannot report flight sync status.';
+
+  @override
+  String get flightsRefreshingServerStatus => 'Checking ParaBeacon Server…';
 
   @override
   String flightsParaBeaconServerFailed(String error) {

@@ -4218,6 +4218,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get paraBeaconSyncStatusNotSynced => '未同步到服务器';
 
   @override
+  String get paraBeaconSyncStatusUnknown => '服务器状态未知';
+
+  @override
   String get paraBeaconSyncStatusSyncing => '正在同步';
 
   @override
@@ -4225,6 +4228,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get paraBeaconSyncStatusFailed => '同步到服务器失败';
+
+  @override
+  String get flightsRefreshServerStatus => '刷新 ParaBeacon Server 同步状态';
+
+  @override
+  String get flightsServerStatusUnavailable =>
+      '此 ParaBeacon Server 无法查询飞行同步状态。';
+
+  @override
+  String get flightsRefreshingServerStatus => '正在检查 ParaBeacon Server…';
 
   @override
   String flightsParaBeaconServerFailed(String error) {

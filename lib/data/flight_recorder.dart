@@ -103,16 +103,21 @@ enum XContestFlightUploadStatus {
 /// Whether a flight record is present in the signed-in ParaBeacon Server
 /// flight library.
 enum ParaBeaconFlightSyncStatus {
-  /// Not on the server yet (or the library was never synchronized).
+  /// The server has not been asked about this record yet (for example a record
+  /// captured or imported before the account was linked). The flight list
+  /// resolves these on open.
+  unknown,
+
+  /// Checked against the server: the record is not there yet.
   notSynced,
 
-  /// An incremental sync is uploading this record right now.
+  /// A synchronization or status check is running for this record.
   syncing,
 
   /// Confirmed on the server.
   synced,
 
-  /// The last sync attempt for this record failed.
+  /// The last sync or status check for this record failed.
   failed,
 }
 
@@ -182,9 +187,10 @@ class FlightTrack {
   /// Whether this flight already exists in the signed-in account's ParaBeacon
   /// Server flight library. The server identifies a record by its start time
   /// and point count, so re-recording or trimming a flight makes it pending
-  /// again.
+  /// again. New records start as [ParaBeaconFlightSyncStatus.unknown] until the
+  /// flight list checks them against the server.
   ParaBeaconFlightSyncStatus paraBeaconSyncStatus =
-      ParaBeaconFlightSyncStatus.notSynced;
+      ParaBeaconFlightSyncStatus.unknown;
 
   /// When the flight was last confirmed on ParaBeacon Server.
   DateTime? paraBeaconSyncedAt;
@@ -688,7 +694,7 @@ class FlightTrack {
     final paraBeaconStatusName = json['paraBeaconSyncStatus'] as String?;
     paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.values.firstWhere(
       (status) => status.name == paraBeaconStatusName,
-      orElse: () => ParaBeaconFlightSyncStatus.notSynced,
+      orElse: () => ParaBeaconFlightSyncStatus.unknown,
     );
     paraBeaconSyncedAt = parseFlightTimestamp(json['paraBeaconSyncedAt']);
     startedAutomatically = json['startedAutomatically'] as bool?;

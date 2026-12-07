@@ -56,7 +56,13 @@ enum _IgcPickMode {
 enum _ExportDestination { downloads, share }
 
 /// Opens the Flights screen (all recorded flights) as a full-screen sheet.
-Future<void> showFlightsSheet(BuildContext context) {
+///
+/// [syncService] overrides the ParaBeacon Server sync service (tests inject a
+/// fake client); production callers leave it unset.
+Future<void> showFlightsSheet(
+  BuildContext context, {
+  FlightLogSyncService? syncService,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -64,7 +70,8 @@ Future<void> showFlightsSheet(BuildContext context) {
     // Background driven by the theme's bottomSheetTheme (see other sheets).
     shape: const RoundedRectangleBorder(),
     constraints: const BoxConstraints.expand(),
-    builder: (context) => ScaffoldMessenger(child: const _FlightsSheet()),
+    builder: (context) =>
+        ScaffoldMessenger(child: _FlightsSheet(syncService: syncService)),
   );
 }
 
@@ -181,7 +188,9 @@ String _formatPickerDuration(Duration duration) {
 }
 
 class _FlightsSheet extends StatefulWidget {
-  const _FlightsSheet();
+  const _FlightsSheet({this.syncService});
+
+  final FlightLogSyncService? syncService;
 
   @override
   State<_FlightsSheet> createState() => _FlightsSheetState();
@@ -191,6 +200,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   final FlightRecorder _recorder = FlightRecorder.instance;
   final Set<FlightTrack> _selectedTracks = <FlightTrack>{};
   bool _selectionMode = false;
+  bool _syncInFlight = false;
+  bool _statusCheckInFlight = false;
+
+  FlightLogSyncService get _syncService =>
+      widget.syncService ?? FlightLogSyncService.instance;
 
   @override
   void initState() {
@@ -202,6 +216,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadService.instance.addListener(_onChanged);
     // Prime the geo settings for the site-name actions.
     GeoNameSettings.instance.load();
+    // Records carried over from before the account was linked have no known
+    // server state; resolve them once the list is on screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _resolveUnknownServerStatuses();
+    });
   }
 
   @override
@@ -552,12 +571,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 label: _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
                 color: _xcontestStatusColor(theme, track.xcontestUploadStatus),
               ),
-              _statusChip(
-                theme: theme,
-                icon: _serverStatusIcon(track.paraBeaconSyncStatus),
-                label: _serverStatusLabel(l10n, track.paraBeaconSyncStatus),
-                color: _serverStatusColor(theme, track.paraBeaconSyncStatus),
-              ),
+              _serverStatusChip(theme, l10n, track),
             ],
           ),
         ],
@@ -661,6 +675,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     AppLocalizations l10n,
     ParaBeaconFlightSyncStatus status,
   ) => switch (status) {
+    ParaBeaconFlightSyncStatus.unknown => l10n.paraBeaconSyncStatusUnknown,
     ParaBeaconFlightSyncStatus.notSynced => l10n.paraBeaconSyncStatusNotSynced,
     ParaBeaconFlightSyncStatus.syncing => l10n.paraBeaconSyncStatusSyncing,
     ParaBeaconFlightSyncStatus.synced => l10n.paraBeaconSyncStatusSynced,
@@ -669,6 +684,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   IconData _serverStatusIcon(ParaBeaconFlightSyncStatus status) =>
       switch (status) {
+        ParaBeaconFlightSyncStatus.unknown => Icons.help_outline,
         ParaBeaconFlightSyncStatus.notSynced => Icons.cloud_upload_outlined,
         ParaBeaconFlightSyncStatus.syncing => Icons.sync,
         ParaBeaconFlightSyncStatus.synced => Icons.cloud_done_outlined,
@@ -679,11 +695,132 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     ThemeData theme,
     ParaBeaconFlightSyncStatus status,
   ) => switch (status) {
+    ParaBeaconFlightSyncStatus.unknown => theme.colorScheme.onSurfaceVariant,
     ParaBeaconFlightSyncStatus.notSynced => theme.colorScheme.onSurfaceVariant,
     ParaBeaconFlightSyncStatus.syncing => theme.colorScheme.primary,
     ParaBeaconFlightSyncStatus.synced => theme.colorScheme.primary,
     ParaBeaconFlightSyncStatus.failed => theme.colorScheme.error,
   };
+
+  /// The server status chip doubles as the manual refresh control for that
+  /// record, so a stale answer can be re-checked without leaving the list.
+  Widget _serverStatusChip(
+    ThemeData theme,
+    AppLocalizations l10n,
+    FlightTrack track,
+  ) {
+    final status = track.paraBeaconSyncStatus;
+    final busy = status == ParaBeaconFlightSyncStatus.syncing;
+    final color = _serverStatusColor(theme, status);
+    return Tooltip(
+      message: l10n.flightsRefreshServerStatus,
+      child: InkWell(
+        onTap: busy || _syncInFlight ? null : () => _refreshTrackStatus(track),
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_serverStatusIcon(status), size: 14, color: color),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  _serverStatusLabel(l10n, status),
+                  style: theme.textTheme.bodySmall?.copyWith(color: color),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.refresh,
+                size: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Re-checks one record against the server library without uploading it.
+  Future<void> _refreshTrackStatus(FlightTrack track) async {
+    final l10n = AppLocalizations.of(context);
+    final previous = track.paraBeaconSyncStatus;
+    if (previous == ParaBeaconFlightSyncStatus.syncing) return;
+    setState(
+      () => track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.syncing,
+    );
+    _snack(l10n.flightsRefreshingServerStatus);
+    try {
+      final statuses = await _syncService.resolveStatuses([track]);
+      if (!mounted) return;
+      final status = statuses?[track.localId];
+      if (status == null) {
+        track.paraBeaconSyncStatus = previous;
+        _recorder.persistAllTrackMeta();
+        _snack(l10n.flightsServerStatusUnavailable);
+        return;
+      }
+      track.paraBeaconSyncStatus = status;
+      track.paraBeaconSyncedAt = status == ParaBeaconFlightSyncStatus.synced
+          ? DateTime.now().toUtc()
+          : null;
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+    } catch (error) {
+      if (!mounted) return;
+      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.failed;
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+      if (!mounted) return;
+      _snack(l10n.flightsParaBeaconServerFailed('$error'));
+    }
+  }
+
+  /// Resolves server state that is still unknown. Runs once per sheet open,
+  /// silently, so a fresh list settles without user interaction.
+  ///
+  /// The server index describes every record in one go, so when the check runs
+  /// it refreshes the whole list instead of only the unknown rows.
+  Future<void> _resolveUnknownServerStatuses() async {
+    if (_statusCheckInFlight || _syncInFlight) return;
+    final tracks = _recorder.tracks;
+    final needsCheck = tracks.any(
+      (track) =>
+          track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.unknown,
+    );
+    if (!needsCheck) return;
+    _statusCheckInFlight = true;
+    try {
+      final statuses = await _syncService.resolveStatuses(tracks);
+      if (!mounted || statuses == null) return;
+      final resolvedAt = DateTime.now().toUtc();
+      var changed = false;
+      for (final track in tracks) {
+        final status = statuses[track.localId];
+        if (status == null ||
+            track.paraBeaconSyncStatus == status ||
+            track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
+          continue;
+        }
+        track.paraBeaconSyncStatus = status;
+        track.paraBeaconSyncedAt = status == ParaBeaconFlightSyncStatus.synced
+            ? resolvedAt
+            : null;
+        changed = true;
+      }
+      if (!changed) return;
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+    } on Exception {
+      // Signed out or offline: the records stay unknown and the user can
+      // refresh any of them by hand.
+    } finally {
+      _statusCheckInFlight = false;
+    }
+  }
 
   void _replay(FlightTrack track) {
     showFlightReplaySheet(context, track);
@@ -1366,8 +1503,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || _syncInFlight) return;
 
+    _syncInFlight = true;
     _snack(l10n.flightsSyncingParaBeaconServer);
     // Tracks already confirmed on the server keep their status; everything else
     // shows as in-flight until the transfer settles.
@@ -1381,9 +1519,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     }
     _recorder.persistAllTrackMeta();
     try {
-      final result = await FlightLogSyncService.instance.syncTracks(
-        _recorder.tracks,
-      );
+      final result = await _syncService.syncTracks(_recorder.tracks);
       if (!mounted) return;
       final syncedAt = DateTime.now().toUtc();
       for (final track in _recorder.tracks) {
@@ -1411,6 +1547,8 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       await FlightStore.instance.flush(_recorder.tracks);
       if (!mounted) return;
       _snack(l10n.flightsParaBeaconServerFailed('$error'));
+    } finally {
+      _syncInFlight = false;
     }
   }
 
@@ -1587,7 +1725,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     final l10n = AppLocalizations.of(context);
     _snack(l10n.flightsImportingParaBeaconServer);
     try {
-      final result = await FlightLogSyncService.instance.importTracks();
+      final result = await _syncService.importTracks();
       if (!mounted) return;
       _snack(
         l10n.flightsImportParaBeaconServerResult(

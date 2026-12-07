@@ -1,13 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:parabeacon/controls/flights_sheet.dart';
 import 'package:parabeacon/data/flight_data.dart';
+import 'package:parabeacon/data/flight_log_sync_service.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  const endpoint = '/api/v1/flight-logs/identities';
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -21,42 +28,145 @@ void main() {
   testWidgets('flight list shows the ParaBeacon Server sync state', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-
+    _usePhoneSurface(tester);
     final synced = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy')
-      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced
-      ..takeoffSite = 'Annecy'
-      ..landingSite = 'Doussard';
+      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
     final pending = _track(DateTime.utc(2026, 10, 20, 11), 'Chamonix')
-      ..takeoffSite = 'Chamonix'
-      ..landingSite = 'Les Saisies'
       ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.notSynced;
     FlightRecorder.instance.importTracks([pending, synced]);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => showFlightsSheet(context),
-              child: const Text('Flights'),
-            ),
-          ),
-        ),
-      ),
+    await _openFlights(
+      tester,
+      syncService: _service((request) async {
+        fail('known statuses must not hit the server');
+      }),
     );
 
-    await tester.tap(find.text('Flights'));
-    await tester.pumpAndSettle();
+    expect(find.text('On ParaBeacon Server'), findsOneWidget);
+    expect(find.text('Not on ParaBeacon Server'), findsOneWidget);
+    expect(
+      find.byTooltip('Refresh ParaBeacon Server status'),
+      findsNWidgets(2),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
+  testWidgets('unknown records are resolved when the list opens', (
+    tester,
+  ) async {
+    _usePhoneSurface(tester);
+    final stored = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy');
+    final missing = _track(DateTime.utc(2026, 10, 20, 11), 'Chamonix');
+    FlightRecorder.instance.importTracks([missing, stored]);
+    expect(stored.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.unknown);
+    var identityRequests = 0;
+
+    await _openFlights(
+      tester,
+      syncService: _service((request) async {
+        expect(request.url.path, endpoint);
+        identityRequests++;
+        final server = [
+          {
+            'id': '00000000-0000-4000-8000-000000000002',
+            'started_at_ms': stored.startTime.toUtc().millisecondsSinceEpoch,
+            'point_count': stored.pointCount,
+          },
+        ];
+        return http.Response(
+          jsonEncode({'flights': server, 'next_cursor': ''}),
+          200,
+        );
+      }),
+    );
+
+    expect(identityRequests, 1);
+    expect(stored.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.synced);
+    expect(missing.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.notSynced);
     expect(find.text('On ParaBeacon Server'), findsOneWidget);
     expect(find.text('Not on ParaBeacon Server'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('tapping the server status re-checks that record', (
+    tester,
+  ) async {
+    _usePhoneSurface(tester);
+    final track = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy')
+      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.notSynced;
+    FlightRecorder.instance.importTracks([track]);
+    var identityRequests = 0;
+
+    await _openFlights(
+      tester,
+      syncService: _service((request) async {
+        identityRequests++;
+        final server = [
+          {
+            'id': '00000000-0000-4000-8000-000000000002',
+            'started_at_ms': track.startTime.toUtc().millisecondsSinceEpoch,
+            'point_count': track.pointCount,
+          },
+        ];
+        return http.Response(
+          jsonEncode({'flights': server, 'next_cursor': ''}),
+          200,
+        );
+      }),
+    );
+
+    expect(find.text('Not on ParaBeacon Server'), findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh ParaBeacon Server status'));
+    await tester.pumpAndSettle();
+
+    expect(identityRequests, 1);
+    expect(track.paraBeaconSyncStatus, ParaBeaconFlightSyncStatus.synced);
+    expect(find.text('On ParaBeacon Server'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Let the status snackbar and the debounced store write settle.
+    await tester.pump(const Duration(seconds: 5));
+  });
+}
+
+FlightLogSyncService _service(
+  Future<http.Response> Function(http.Request request) handler,
+) {
+  return FlightLogSyncService(
+    client: MockClient(handler),
+    authorizationHeaders: () async => {'Authorization': 'Bearer test-token'},
+    endpoint: Uri.https('test.example', '/api/v1/flight-logs'),
+  );
+}
+
+void _usePhoneSurface(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3.0;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> _openFlights(
+  WidgetTester tester, {
+  required FlightLogSyncService syncService,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () =>
+                showFlightsSheet(context, syncService: syncService),
+            child: const Text('Flights'),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  await tester.tap(find.text('Flights'));
+  await tester.pumpAndSettle();
 }
 
 FlightTrack _track(DateTime start, String site) {

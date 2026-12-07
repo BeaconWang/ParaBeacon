@@ -222,6 +222,25 @@ class FlightLogSyncService {
     );
   }
 
+  /// Checks [tracks] against the server library without uploading anything.
+  ///
+  /// Returns `localId → status` for every track, or null when the server
+  /// cannot report the flight index at all (older server build). Throws when
+  /// the request itself fails, so callers can surface the failure.
+  Future<Map<String, ParaBeaconFlightSyncStatus>?> resolveStatuses(
+    List<FlightTrack> tracks,
+  ) async {
+    if (tracks.isEmpty) return const {};
+    final identities = await _fetchServerIdentities();
+    if (identities == null) return null;
+    return {
+      for (final track in tracks)
+        track.localId: identities.contains(_FlightIdentity.of(track))
+            ? ParaBeaconFlightSyncStatus.synced
+            : ParaBeaconFlightSyncStatus.notSynced,
+    };
+  }
+
   /// Fetches the server's stored flight identities, or null when the server
   /// does not support the lightweight listing.
   Future<Set<_FlightIdentity>?> _fetchServerIdentities() async {

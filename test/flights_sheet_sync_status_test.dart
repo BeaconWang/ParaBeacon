@@ -28,7 +28,7 @@ void main() {
   testWidgets('flight list shows the ParaBeacon Server sync state', (
     tester,
   ) async {
-    _usePhoneSurface(tester);
+    _useSurface(tester, 360);
     final synced = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy')
       ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
     final pending = _track(DateTime.utc(2026, 10, 20, 11), 'Chamonix')
@@ -55,10 +55,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('wrapped status chips share one leading edge', (tester) async {
+    _useSurface(tester, 360);
+    final track = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy')
+      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
+    FlightRecorder.instance.importTracks([track]);
+
+    await _openFlights(
+      tester,
+      syncService: _service((request) async {
+        fail('known statuses must not hit the server');
+      }),
+    );
+
+    final trophy = tester.getRect(find.byIcon(Icons.emoji_events_outlined));
+    final rack = tester.getRect(find.byIcon(Icons.dns_outlined));
+    expect(rack.left, moreOrLessEquals(trophy.left));
+    expect(rack.height, moreOrLessEquals(trophy.height));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chips on one row share a baseline', (tester) async {
+    _useSurface(tester, 1200);
+    final track = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy')
+      ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
+    FlightRecorder.instance.importTracks([track]);
+
+    await _openFlights(
+      tester,
+      syncService: _service((request) async {
+        fail('known statuses must not hit the server');
+      }),
+    );
+
+    final trophy = tester.getRect(find.byIcon(Icons.emoji_events_outlined));
+    final rack = tester.getRect(find.byIcon(Icons.dns_outlined));
+    expect(rack.top, moreOrLessEquals(trophy.top));
+    expect(rack.center.dy, moreOrLessEquals(trophy.center.dy));
+    expect(rack.height, moreOrLessEquals(trophy.height));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('unknown records are resolved when the list opens', (
     tester,
   ) async {
-    _usePhoneSurface(tester);
+    _useSurface(tester, 360);
     final stored = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy');
     final missing = _track(DateTime.utc(2026, 10, 20, 11), 'Chamonix');
     FlightRecorder.instance.importTracks([missing, stored]);
@@ -95,7 +136,7 @@ void main() {
   testWidgets('tapping the server status re-checks that record', (
     tester,
   ) async {
-    _usePhoneSurface(tester);
+    _useSurface(tester, 360);
     final track = _track(DateTime.utc(2026, 10, 19, 10), 'Annecy')
       ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.notSynced;
     FlightRecorder.instance.importTracks([track]);
@@ -143,8 +184,8 @@ FlightLogSyncService _service(
   );
 }
 
-void _usePhoneSurface(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2340);
+void _useSurface(WidgetTester tester, double width) {
+  tester.view.physicalSize = Size(width * 3, 780 * 3);
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
 }

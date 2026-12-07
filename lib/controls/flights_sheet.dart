@@ -564,20 +564,33 @@ class _FlightsSheetState extends State<_FlightsSheet> {
           Wrap(
             spacing: 12,
             runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Tooltip(
-                message: 'XContest',
-                child: _statusChip(
-                  theme: theme,
-                  icon: _xcontestServiceIcon,
-                  label: _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
-                  color: _xcontestStatusColor(
-                    theme,
-                    track.xcontestUploadStatus,
-                  ),
-                ),
+              _statusChip(
+                theme,
+                icon: _xcontestServiceIcon,
+                label: _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
+                color: _xcontestStatusColor(theme, track.xcontestUploadStatus),
+                tooltip: 'XContest',
               ),
-              _serverStatusChip(theme, l10n, track),
+              _statusChip(
+                theme,
+                icon: _paraBeaconServiceIcon,
+                label: _serverStatusLabel(l10n, track.paraBeaconSyncStatus),
+                color: _serverStatusColor(theme, track.paraBeaconSyncStatus),
+                tooltip: l10n.flightsRefreshServerStatus,
+                trailing: Icon(
+                  Icons.refresh,
+                  size: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                onTap:
+                    track.paraBeaconSyncStatus ==
+                            ParaBeaconFlightSyncStatus.syncing ||
+                        _syncInFlight
+                    ? null
+                    : () => _refreshTrackStatus(track),
+              ),
             ],
           ),
         ],
@@ -651,26 +664,45 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadStatus.alreadyUploaded => theme.colorScheme.primary,
   };
 
-  Widget _statusChip({
-    required ThemeData theme,
+  Widget _statusChip(
+    ThemeData theme, {
     required IconData icon,
     required String label,
     required Color color,
+    String? tooltip,
+    Widget? trailing,
+    VoidCallback? onTap,
   }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(color: color),
-            overflow: TextOverflow.ellipsis,
+    // Both chips share these metrics (14px glyph, 4px gap, 2px vertical
+    // padding) so their icons and labels line up whether they share a run or
+    // wrap onto two lines.
+    Widget chip = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(color: color),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-      ],
+          if (trailing != null) ...[const SizedBox(width: 4), trailing],
+        ],
+      ),
     );
+    if (onTap != null) {
+      chip = InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: chip,
+      );
+    }
+    if (tooltip != null) chip = Tooltip(message: tooltip, child: chip);
+    return chip;
   }
 
   String _serverStatusLabel(
@@ -694,48 +726,6 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     ParaBeaconFlightSyncStatus.synced => theme.colorScheme.primary,
     ParaBeaconFlightSyncStatus.failed => theme.colorScheme.error,
   };
-
-  /// The server status chip doubles as the manual refresh control for that
-  /// record, so a stale answer can be re-checked without leaving the list.
-  Widget _serverStatusChip(
-    ThemeData theme,
-    AppLocalizations l10n,
-    FlightTrack track,
-  ) {
-    final status = track.paraBeaconSyncStatus;
-    final busy = status == ParaBeaconFlightSyncStatus.syncing;
-    final color = _serverStatusColor(theme, status);
-    return Tooltip(
-      message: l10n.flightsRefreshServerStatus,
-      child: InkWell(
-        onTap: busy || _syncInFlight ? null : () => _refreshTrackStatus(track),
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(_paraBeaconServiceIcon, size: 14, color: color),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  _serverStatusLabel(l10n, status),
-                  style: theme.textTheme.bodySmall?.copyWith(color: color),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.refresh,
-                size: 12,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   /// Re-checks one record against the server library without uploading it.
   Future<void> _refreshTrackStatus(FlightTrack track) async {

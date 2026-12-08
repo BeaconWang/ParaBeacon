@@ -12,6 +12,19 @@ import 'airspace_editor_store.dart';
 class AirspaceEditorFormats {
   const AirspaceEditorFormats._();
 
+  // Compiled once: importing a national dataset parses ~10^5 coordinate lines,
+  // and building a RegExp per line dominates the import time.
+  static final RegExp _whitespacePattern = RegExp(r'\s+');
+  static final RegExp _lineBreakPattern = RegExp(r'[\r\n\t]+');
+  static final RegExp _numberPattern = RegExp(r'\d+(?:\.\d+)?');
+  static final RegExp _signedNumberPattern = RegExp(r'-?\d+(?:\.\d+)?');
+  static final RegExp _flightLevelPattern = RegExp(r'^FL\s*(\d+)');
+  static final RegExp _metersSuffixPattern = RegExp(r'\d\s*M(?![A-Z])');
+  static final RegExp _pointPattern = RegExp(
+    r'(\d+(?:[.:]\d+)*)\s*([NS])\s+(\d+(?:[.:]\d+)*)\s*([EW])',
+    caseSensitive: false,
+  );
+
   /// Renders the active volumes of [entries] as an OpenAir document.
   ///
   /// Inactive volumes are intentionally omitted (they are disabled in the
@@ -236,7 +249,7 @@ class AirspaceEditorFormats {
           if (point != null) center = point;
         case 'DC':
           final value = double.tryParse(
-            RegExp(r'\d+(?:\.\d+)?').firstMatch(rest)?.group(0) ?? '',
+            _numberPattern.firstMatch(rest)?.group(0) ?? '',
           );
           if (value != null && value > 0) radiusKm = value * 1.852;
         default:
@@ -259,12 +272,12 @@ class AirspaceEditorFormats {
   static String _coord(double value) => value.toStringAsFixed(5);
 
   static String _singleLine(String value) =>
-      value.replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim();
+      value.replaceAll(_lineBreakPattern, ' ').trim();
 
   static ({AirspaceAltitudeRef ref, double meters})? _parseAltitude(
     String raw,
   ) {
-    final token = raw.toUpperCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+    final token = raw.toUpperCase().replaceAll(_whitespacePattern, ' ').trim();
     if (token.isEmpty) return null;
     if (token.startsWith('GND')) {
       return (ref: AirspaceAltitudeRef.gnd, meters: 0.0);
@@ -275,7 +288,7 @@ class AirspaceEditorFormats {
     if (token.startsWith('UNL')) {
       return (ref: AirspaceAltitudeRef.unlimited, meters: 0.0);
     }
-    final flightLevel = RegExp(r'^FL\s*(\d+)').firstMatch(token);
+    final flightLevel = _flightLevelPattern.firstMatch(token);
     if (flightLevel != null) {
       final hundredsFeet = int.parse(flightLevel.group(1)!);
       return (
@@ -284,11 +297,11 @@ class AirspaceEditorFormats {
       );
     }
     final value = double.tryParse(
-      RegExp(r'-?\d+(?:\.\d+)?').firstMatch(token)?.group(0) ?? '',
+      _signedNumberPattern.firstMatch(token)?.group(0) ?? '',
     );
     if (value == null) return null;
     // OpenAir altitudes are feet unless a metres suffix is written explicitly.
-    final metersExplicit = RegExp(r'\d\s*M(?![A-Z])').hasMatch(token);
+    final metersExplicit = _metersSuffixPattern.hasMatch(token);
     final meters = metersExplicit ? value : value * 0.3048;
     final ref = token.contains('AGL')
         ? AirspaceAltitudeRef.agl
@@ -297,10 +310,7 @@ class AirspaceEditorFormats {
   }
 
   static AirspacePoint? _parsePoint(String raw) {
-    final match = RegExp(
-      r'(\d+(?:[.:]\d+)*)\s*([NS])\s+(\d+(?:[.:]\d+)*)\s*([EW])',
-      caseSensitive: false,
-    ).firstMatch(raw);
+    final match = _pointPattern.firstMatch(raw);
     if (match == null) return null;
     final latitude =
         _degrees(match.group(1)!) *

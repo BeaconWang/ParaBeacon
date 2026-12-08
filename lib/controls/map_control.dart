@@ -606,6 +606,15 @@ class _MapControlState extends State<MapControl> {
   List<AirspaceProximity> _airspaceProximity = const [];
   StreamSubscription<List<AirspaceProximity>>? _airspaceSub;
 
+  /// Memoised airspace layers plus the signature they were built from, so a
+  /// rebuild triggered by unrelated state does not re-plot the airspace set.
+  Object? _airspaceLayerSignature;
+  List<Widget> _airspaceLayerCache = const [];
+
+  /// Identity-keyed proximity lookup, rebuilt only when a new list arrives.
+  List<AirspaceProximity>? _airspaceProximityCacheKey;
+  Map<Airspace, AirspaceProximity> _airspaceProximityIndex = const {};
+
   /// Live vario thresholds used by the map legend. The track and gradient
   /// colors use the shared Vario bar palette.
   late VarioColorScale _varioScale = _buildVarioScale();
@@ -2567,31 +2576,86 @@ class _MapControlState extends State<MapControl> {
   /// Airspace overlays: OpenAir polygons plus the pilot's editor library
   /// (polygons and circles). Hidden entirely when the control's
   /// "Show airspace" toggle is off.
+  ///
+  /// The built layers are memoised on a cheap signature so unrelated rebuilds
+  /// (vario ticks, peer pilots, timers) do not rebuild thousands of polygons.
   List<Widget> _buildAirspaceLayers() {
-    if (!widget.showAirspace) return const [];
-    final circles = buildEditorAirspaceCircles(
-      entries: AirspaceEditorStore.instance.entries,
-      shift: (point) => _shift(point, widget.tileSource),
+    if (!widget.showAirspace) {
+      _airspaceLayerSignature = null;
+      _airspaceLayerCache = const [];
+      return const [];
+    }
+    final store = AirspaceStore.instance;
+    final editor = AirspaceEditorStore.instance;
+    final signature = (
+      store.revision,
+      store.positionToken,
+      editor.revision,
+      widget.airspaceCount,
+      widget.tileSource,
+      _offlineActive,
+      // A new proximity list means new boundary colours; the record compares
+      // lists by identity, so this invalidates exactly when it should.
+      _airspaceProximity,
     );
-    return [
-      PolygonLayer(polygons: _buildAirspacePolygons()),
+    if (signature == _airspaceLayerSignature) return _airspaceLayerCache;
+
+    final selection = _selectAirspacesToDraw();
+    final shift = (point) => _shift(point, widget.tileSource);
+    final circles = buildEditorAirspaceCircles(
+      entries: selection.editor,
+      shift: shift,
+    );
+    _airspaceLayerSignature = signature;
+    _airspaceLayerCache = [
+      PolygonLayer(polygons: _buildAirspacePolygons(selection)),
       if (circles.isNotEmpty) CircleLayer(circles: circles),
     ];
+    return _airspaceLayerCache;
+  }
+
+  /// Picks the bounded set of volumes the map actually draws.
+  ///
+  /// The *nearest N* volumes of each source are selected (N ==
+  /// [MapControl.airspaceCount]): a huge OpenAir file or a whole national
+  /// dataset imported into the editor library therefore costs at most `2 × N`
+  /// polygons per frame instead of one per stored volume. A small hand-drawn
+  /// library is always drawn in full, so a freshly created airspace shows up on
+  /// the map without the pilot having to fly near it.
+  ({List<Airspace> openAir, List<AirspaceEntry> editor})
+  _selectAirspacesToDraw() {
+    final count = widget.airspaceCount;
+    if (count <= 0) return (openAir: const [], editor: const []);
+    final wgs = _lastWgs;
+    final editorStore = AirspaceEditorStore.instance;
+    final editorTotal = editorStore.activeCount;
+    final editorBudget = editorTotal <= count ? editorTotal : count;
+    final selectedEditor = editorBudget <= 0
+        ? const <AirspaceEntry>[]
+        : editorStore.nearestActive(
+            editorBudget,
+            lat: wgs?.latitude,
+            lon: wgs?.longitude,
+          );
+    return (
+      openAir: AirspaceStore.instance.nearest(count),
+      editor: selectedEditor,
+    );
   }
 
   /// Builds altitude-aware airspace polygons (feature 19).
   ///
-  /// Plots the *nearest N* airspaces (N == [MapControl.airspaceCount]) rather
-  /// than an arbitrary file slice, so the volumes the pilot is approaching are
-  /// always drawn even when the dataset is large. Volumes from the airspace
-  /// editor are always included (they are few and deliberately placed) so a
-  /// freshly drawn airspace shows up on the map by default.
-  List<Polygon> _buildAirspacePolygons() {
-    final airspaces = AirspaceStore.instance.nearest(widget.airspaceCount);
+  /// Plots the selection produced by [_selectAirspacesToDraw] rather than an
+  /// arbitrary slice of the data, so the volumes the pilot is approaching are
+  /// always drawn even when the dataset is large.
+  List<Polygon> _buildAirspacePolygons(
+    ({List<Airspace> openAir, List<AirspaceEntry> editor}) selection,
+  ) {
+    final proximity = _proximityByAirspace();
     final out = <Polygon>[];
-    for (final a in airspaces) {
+    for (final a in selection.openAir) {
       if (a.polygon.length < 3) continue;
-      final color = _airspaceColor(a);
+      final color = _airspaceColor(a, proximity);
       out.add(
         Polygon(
           points: a.polygon
@@ -2605,26 +2669,31 @@ class _MapControlState extends State<MapControl> {
     }
     out.addAll(
       buildEditorAirspacePolygons(
-        entries: AirspaceEditorStore.instance.entries,
+        entries: selection.editor,
         shift: (point) => _shift(point, widget.tileSource),
       ),
     );
     return out;
   }
 
+  /// Proximity lookup keyed by airspace identity, rebuilt only when a new
+  /// proximity list arrives. [Airspace] does not override equality, so the map
+  /// keys on object identity — exactly the match the previous linear scan did.
+  Map<Airspace, AirspaceProximity> _proximityByAirspace() {
+    if (identical(_airspaceProximity, _airspaceProximityCacheKey)) {
+      return _airspaceProximityIndex;
+    }
+    _airspaceProximityCacheKey = _airspaceProximity;
+    _airspaceProximityIndex = {
+      for (final proximity in _airspaceProximity) proximity.airspace: proximity,
+    };
+    return _airspaceProximityIndex;
+  }
+
   /// Picks a boundary colour by proximity: inside = red, near = orange,
   /// else grey (bolder for high-severity classes).
-  Color _airspaceColor(Airspace a) {
-    // Match by identity: the proximity list holds the very same [Airspace]
-    // instances the store returns from `nearest`, so this is reliable even
-    // when two airspaces share a name.
-    AirspaceProximity? pr;
-    for (final p in _airspaceProximity) {
-      if (identical(p.airspace, a)) {
-        pr = p;
-        break;
-      }
-    }
+  Color _airspaceColor(Airspace a, Map<Airspace, AirspaceProximity> proximity) {
+    final pr = proximity[a];
     if (pr == null) {
       return a.severity == AirspaceSeverity.high
           ? const Color(0xFF9E9E9E)

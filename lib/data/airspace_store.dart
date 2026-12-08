@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+import 'airspace_index.dart' as geo;
 
 /// Severity tiers used to prioritise which airspaces are drawn and how boldly.
 enum AirspaceSeverity {
@@ -113,6 +116,22 @@ class Airspace {
   /// how large the airspace is on the map.
   double get diagonalM => math.sqrt(widthM * widthM + heightM * heightM);
 
+  /// Cheap lower-bound distance (meters) from a position to this airspace's
+  /// bounding box; 0 when the position is inside the box.
+  ///
+  /// Used to rank volumes without walking their polygons, so selecting the
+  /// "nearest N" of a multi-thousand-volume dataset stays cheap.
+  double boundingBoxDistanceM(double lat, double lon, {double? mPerDegLon}) =>
+      geo.boundingBoxDistanceM(
+        lat,
+        lon,
+        minLat: minLat,
+        maxLat: maxLat,
+        minLon: minLon,
+        maxLon: maxLon,
+        mPerDegLon: mPerDegLon,
+      );
+
   /// Whether [altMslM] falls inside this airspace's vertical band.
   bool containsAltitude(double altMslM) {
     if (floorM != null && altMslM < floorM!) return false;
@@ -154,66 +173,102 @@ class AirspaceProximity {
 /// The store also computes [proximityStream]: on each [updatePosition] it
 /// derives per-airspace horizontal/vertical distance so the Map control can
 /// colour boundaries (inside = red, near = orange, far = grey).
+///
+/// ## Scaling to national datasets
+///
+/// A full OpenAir dataset holds thousands of volumes, so nothing here walks
+/// every polygon on every frame/sample:
+///
+/// * a uniform lat/lon grid ([geo.BoundingBoxGrid]) keeps the exact
+///   vertex-by-vertex distance to the *local* neighbourhood only — everything
+///   else is ranked by a cheap bounding-box distance;
+/// * [nearest] is memoised per requested count until the position or the
+///   dataset changes;
+/// * [proximityStream] only carries volumes near the aircraft, which is all the
+///   map can draw anyway.
 class AirspaceStore extends ChangeNotifier {
   AirspaceStore._();
   static final AirspaceStore instance = AirspaceStore._();
 
+  /// Bucket size of the spatial index (0.25° ≈ 28 km).
+  static const double _cellDeg = 0.25;
+
+  /// Exact-distance candidates to aim for, so sparse areas still get real
+  /// polygon distances around the aircraft. Matches the map's maximum draw
+  /// count (60) with slack, so every volume it plots has a proximity colour.
+  static const int _minCandidates = 64;
+
+  /// Maximum bucket radius to expand to while collecting candidates
+  /// (8 cells ≈ 2° ≈ 220 km).
+  static const int _maxQueryRadius = 8;
+
+  /// Hard ceiling on vertex-by-vertex distance computations per fix, so even a
+  /// dataset with hundreds of volumes packed into one bucket stays cheap.
+  static const int _maxExactCandidates = 256;
+
   final List<Airspace> _all = [];
-  List<Airspace> get all => List.unmodifiable(_all);
+  UnmodifiableListView<Airspace>? _allView;
+
+  /// Every loaded volume, as a live read-only view. A defensive copy per call
+  /// would be far too expensive to build on every map frame.
+  List<Airspace> get all => _allView ??= UnmodifiableListView<Airspace>(_all);
+
   bool get isEmpty => _all.isEmpty;
 
+  /// Bumped whenever the dataset is replaced.
+  int get revision => _revision;
+  int _revision = 0;
+
+  /// Bumped on every accepted position change. Monotonic, so the map can use
+  /// it in a cheap repaint signature.
+  int get positionToken => _positionToken;
+  int _positionToken = 0;
+
+  /// Spatial index over the volumes' bounding boxes.
+  final geo.BoundingBoxGrid _grid = geo.BoundingBoxGrid(cellDeg: _cellDeg);
+
+  /// Per-volume ranking metric, in metres: the exact polygon distance for the
+  /// volumes listed in [_nearIndices], the bounding-box lower bound otherwise.
+  /// Mixing the two is safe — an exact distance is never larger than its box
+  /// bound, and the nearest volumes are the ones that get the exact value.
+  List<double> _metric = const [];
+
+  /// Indices with an exact distance, closest first.
+  final List<int> _nearIndices = [];
+
+  /// Memoised [nearest] results, keyed by the requested count.
+  final Map<int, List<Airspace>> _nearestCache = {};
+
   /// Returns up to [maxCount] airspaces nearest to the last known position,
-  /// sorted by horizontal distance (penetrating / closest first).
+  /// sorted by closeness (penetrating / closest first).
   ///
   /// This is the selection the Map control draws: rather than an arbitrary
   /// slice of the file, it plots the *nearest N* airspaces so the ones the
   /// pilot is actually approaching are always visible even when the dataset
   /// holds thousands of volumes.
   ///
-  /// Distance ranking reuses the exact polygon distances computed by
-  /// [updatePosition] when available; before any fix is processed it falls
-  /// back to each airspace's bounding-box centre distance from the last
-  /// position, and finally to load order so the layer is never silently empty.
+  /// The result is cached until the position or the dataset changes, so the
+  /// map can ask for it on every rebuild without paying for a sort each time.
   List<Airspace> nearest(int maxCount) {
     if (maxCount <= 0 || _all.isEmpty) return const [];
     final count = math.min(maxCount, _all.length);
-
-    List<double> metric;
-    if (_horizontalDistances.length == _all.length) {
-      metric = [
-        for (final d in _horizontalDistances) d ?? double.infinity,
-      ];
-    } else if (_lastPositionLat != null && _lastPositionLon != null) {
-      final lat = _lastPositionLat!;
-      final lon = _lastPositionLon!;
-      metric = [
-        for (final a in _all) _approxDistanceM(lat, lon, a.centerLat, a.centerLon),
-      ];
-    } else {
-      // No position known yet: keep load order.
+    if (_metric.length != _all.length) {
+      // No position known yet: keep load order so the layer is never silently
+      // empty.
       return List<Airspace>.unmodifiable(_all.take(count));
     }
-
-    final order = List<int>.generate(_all.length, (i) => i)
-      ..sort((a, b) => metric[a].compareTo(metric[b]));
-    return List<Airspace>.unmodifiable([
-      for (var i = 0; i < count; i++) _all[order[i]],
+    final cached = _nearestCache[count];
+    if (cached != null) return cached;
+    final order = geo.selectNearestIndices(
+      length: _all.length,
+      count: count,
+      metric: (index) => _metric[index],
+    );
+    final result = List<Airspace>.unmodifiable([
+      for (final index in order) _all[index],
     ]);
-  }
-
-  /// Equirectangular great-circle approximation (meters) — adequate for the
-  /// short ranges relevant to airspace proximity ranking.
-  static double _approxDistanceM(
-    double lat1,
-    double lon1,
-    double lat2,
-    double lon2,
-  ) {
-    const mPerDegLat = 111320.0;
-    final mPerDegLon = mPerDegLat * math.cos(lat1 * math.pi / 180.0);
-    final dx = (lon2 - lon1) * mPerDegLon;
-    final dy = (lat2 - lat1) * mPerDegLat;
-    return math.sqrt(dx * dx + dy * dy);
+    _nearestCache[count] = result;
+    return result;
   }
 
   final StreamController<List<AirspaceProximity>> _proximity =
@@ -225,7 +280,6 @@ class AirspaceStore extends ChangeNotifier {
 
   double? _lastPositionLat;
   double? _lastPositionLon;
-  List<double?> _horizontalDistances = const [];
 
   bool _loaded = false;
 
@@ -252,43 +306,55 @@ class AirspaceStore extends ChangeNotifier {
     _all
       ..clear()
       ..addAll(parsed);
-    _lastPositionLat = null;
-    _lastPositionLon = null;
-    _horizontalDistances = const [];
+    _revision++;
+    _resetPositionState();
+    _grid.build(_all.length, (index) {
+      final a = _all[index];
+      return (a.minLat, a.maxLat, a.minLon, a.maxLon);
+    });
     notifyListeners();
   }
 
-  /// Recomputes proximity for [latMsl] at altitude [altMslM] and emits it.
+  /// Drops everything derived from the previous fix (distances, ranking).
+  void _resetPositionState() {
+    _lastPositionLat = null;
+    _lastPositionLon = null;
+    _metric = const [];
+    _nearIndices.clear();
+    _nearestCache.clear();
+  }
+
+  /// Recomputes proximity around ([lat], [lon]) at altitude [altMslM] and emits
+  /// it.
+  ///
+  /// Only volumes in the aircraft's neighbourhood are walked vertex-by-vertex;
+  /// the rest of the dataset is ranked by its bounding box. That keeps the cost
+  /// of a position sample proportional to the *local* traffic, not to the size
+  /// of the OpenAir file.
   void updatePosition(double lat, double lon, double altMslM) {
     if (_all.isEmpty) {
       if (_lastProximity.isNotEmpty) {
         _lastProximity = const [];
         _proximity.add(_lastProximity);
       }
-      _lastPositionLat = null;
-      _lastPositionLon = null;
-      _horizontalDistances = const [];
+      _resetPositionState();
       return;
     }
 
     if (_lastPositionLat != lat ||
         _lastPositionLon != lon ||
-        _horizontalDistances.length != _all.length) {
+        _metric.length != _all.length) {
       _lastPositionLat = lat;
       _lastPositionLon = lon;
-      _horizontalDistances = List<double?>.generate(_all.length, (index) {
-        final polygon = _all[index].polygon;
-        return polygon.length < 3
-            ? null
-            : _distanceToPolygonM(lat, lon, polygon);
-      }, growable: false);
+      _recomputeDistances(lat, lon);
+      _positionToken++;
+      _nearestCache.clear();
     }
 
     final out = <AirspaceProximity>[];
-    for (var i = 0; i < _all.length; i++) {
-      final a = _all[i];
-      final horiz = _horizontalDistances[i];
-      if (horiz == null) continue;
+    for (final index in _nearIndices) {
+      final a = _all[index];
+      final horiz = _metric[index];
       final insideHoriz = horiz <= 0;
       final withinBand = a.containsAltitude(altMslM);
       double vert;
@@ -324,6 +390,50 @@ class AirspaceStore extends ChangeNotifier {
     if (unchanged) return;
     _lastProximity = out;
     _proximity.add(out);
+  }
+
+  /// Rebuilds [_metric] for a new fix: a cheap bounding-box distance for every
+  /// volume plus the exact polygon distance for the local neighbourhood.
+  void _recomputeDistances(double lat, double lon) {
+    final count = _all.length;
+    final metric = List<double>.filled(count, double.infinity);
+    final lonScale = geo.metersPerDegLon(lat);
+    for (var i = 0; i < count; i++) {
+      metric[i] = _all[i].boundingBoxDistanceM(lat, lon, mPerDegLon: lonScale);
+    }
+
+    // Grow the search footprint until enough volumes are around us — a sparse
+    // dataset needs a wider net, a dense one is satisfied by the first ring.
+    var radius = 1;
+    List<int> candidates;
+    while (true) {
+      candidates = _grid.query(lat, lon, radius);
+      if (candidates.length >= _minCandidates ||
+          candidates.length >= count ||
+          radius >= _maxQueryRadius) {
+        break;
+      }
+      radius *= 2;
+    }
+
+    // Dense airspace (a big CTR cluster) can put far more volumes than we need
+    // in one footprint; walking the closest ones keeps the cost bounded.
+    var exact = candidates;
+    if (exact.length > _maxExactCandidates) {
+      exact = List<int>.of(candidates)
+        ..sort((a, b) => metric[a].compareTo(metric[b]));
+      exact = exact.sublist(0, _maxExactCandidates);
+    }
+
+    _nearIndices.clear();
+    for (final index in exact) {
+      final polygon = _all[index].polygon;
+      if (polygon.length < 3) continue;
+      metric[index] = _distanceToPolygonM(lat, lon, polygon);
+      _nearIndices.add(index);
+    }
+    _nearIndices.sort((a, b) => metric[a].compareTo(metric[b]));
+    _metric = metric;
   }
 
   @override
@@ -417,18 +527,27 @@ class AirspaceStore extends ChangeNotifier {
     return AirspaceSeverity.low;
   }
 
+  /// Compiled once: a national dataset has ~10^5 `DP` lines, so building a
+  /// RegExp per line would dominate the load time.
+  static final RegExp _flightLevelPattern = RegExp(r'FL\s*(\d+)');
+  static final RegExp _numberPattern = RegExp(r'(\d+(?:\.\d+)?)');
+  static final RegExp _coordinatePattern = RegExp(
+    r'([\d:.]+)\s*([NS])\s+([\d:.]+)\s*([EW])',
+    caseSensitive: false,
+  );
+
   /// Parses an OpenAir altitude token, e.g. `2500 MSL`, `FL65`, `1000 AGL`,
   /// `GND`, `UNL`/`UNLIM`. AGL is treated as MSL here (no DEM in this project).
   static double? _parseAltitudeM(String s) {
     final u = s.toUpperCase().trim();
     if (u.isEmpty || u == 'GND' || u == 'SFC' || u == '0') return null;
     if (u.startsWith('UNL')) return null;
-    final fl = RegExp(r'FL\s*(\d+)').firstMatch(u);
+    final fl = _flightLevelPattern.firstMatch(u);
     if (fl != null) {
       final hundredsFt = int.parse(fl.group(1)!) * 100;
       return hundredsFt * 0.3048;
     }
-    final num = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(u);
+    final num = _numberPattern.firstMatch(u);
     if (num == null) return null;
     final v = double.parse(num.group(1)!);
     // Bare numbers in OpenAir are feet unless "M" is present.
@@ -440,10 +559,7 @@ class AirspaceStore extends ChangeNotifier {
 
   /// Parses `DD:MM:SS N DDD:MM:SS E` (or decimal) → `[lat, lon]`.
   static List<double>? _parseCoord(String s) {
-    final m = RegExp(
-      r'([\d:.]+)\s*([NS])\s+([\d:.]+)\s*([EW])',
-      caseSensitive: false,
-    ).firstMatch(s);
+    final m = _coordinatePattern.firstMatch(s);
     if (m == null) return null;
     final lat = _dms(m.group(1)!) * (m.group(2)!.toUpperCase() == 'S' ? -1 : 1);
     final lon = _dms(m.group(3)!) * (m.group(4)!.toUpperCase() == 'W' ? -1 : 1);

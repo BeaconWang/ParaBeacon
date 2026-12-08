@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'audio/airspace_alert_audio.dart';
 import 'audio/altitude_announcement_bridge.dart';
 import 'audio/ble_sensor_announcement_bridge.dart';
 import 'audio/vario_audio_example.dart';
 import 'audio/vario_audio_service.dart';
 import 'audio/vario_sound_settings.dart';
+import 'controls/airspace_alert_banner.dart';
 import 'controls/announcement_caption_overlay.dart';
 import 'controls/app_notice.dart';
 import 'controls/app_update_progress_overlay.dart';
@@ -18,6 +20,8 @@ import 'controls/map_picker_sheet.dart' show MapPickerDefaults;
 import 'controls/position_sharing_dialog.dart';
 import 'dash_grid_page.dart';
 import 'data/aircraft_settings.dart';
+import 'data/airspace_alert_bridge.dart';
+import 'data/airspace_alert_store.dart';
 import 'data/airspace_editor_store.dart';
 import 'data/airspace_store.dart';
 import 'data/app_update_service.dart';
@@ -131,6 +135,12 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
   // the sound is always a function of the current vertical speed.
   late final VarioAudioBridge _varioAudio;
   late final AltitudeAnnouncementBridge _altitudeAnnouncements;
+
+  // Evaluates the shared telemetry feed against the loaded airspace volumes and
+  // publishes the tiered proximity/intrusion state consumed by the top warning
+  // banner, the map highlight and the alarm audio. Driven by ticks, so it works
+  // with device GPS, a BLE instrument, the simulator or replay.
+  late final AirspaceAlertBridge _airspaceAlerts;
 
   // Forwards a connected BLE sensor's readings into [_dataSource] so that,
   // whenever a real sensor is connected, its vertical speed drives the app
@@ -348,6 +358,13 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // library list and counts are correct before the sheet is opened.
     AirspaceEditorStore.instance.load();
 
+    // Bring up the airspace proximity/intrusion alerts. The bridge converts the
+    // loaded volumes (OpenAir file + editor library) once per revision and
+    // evaluates the shared telemetry feed on every sample; the store throttles
+    // and deduplicates what reaches the UI and the alarm audio.
+    _airspaceAlerts = AirspaceAlertBridge(source: _transformer)..attach();
+    AirspaceAlertAudioController.instance.attach(AirspaceAlertStore.instance);
+
     // Load the user's persisted Vario sound profile and apply it to the audio
     // engine (no-op beyond defaults on first launch).
     VarioSoundSettings.instance.load();
@@ -392,6 +409,8 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     _bleAnnouncements.dispose();
     _varioAudio.dispose();
     _altitudeAnnouncements.dispose();
+    _airspaceAlerts.dispose();
+    AirspaceAlertAudioController.instance.dispose();
     VerticalSpeedSettings.instance.removeListener(
       _onVerticalSpeedSettingsChanged,
     );
@@ -1187,6 +1206,10 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
                       const Positioned.fill(
                         child: AnnouncementCaptionOverlay(),
                       ),
+                      // Airspace proximity / intrusion warning. Renders nothing
+                      // while all tiers are clear, so it costs an empty box in
+                      // the normal case.
+                      const Positioned.fill(child: AirspaceAlertBanner()),
                     ],
                   ),
                 ),

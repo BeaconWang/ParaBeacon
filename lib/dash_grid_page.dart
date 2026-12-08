@@ -12,6 +12,7 @@ import 'controls/app_notice.dart';
 import 'controls/accounts_sheet.dart';
 import 'controls/about_sheet.dart';
 import 'controls/aircraft_settings_sheet.dart';
+import 'controls/airspace_alert_settings_sheet.dart';
 import 'controls/airspace_editor_sheet.dart';
 import 'controls/auto_flight_settings_sheet.dart';
 import 'controls/live_tracking_settings_sheet.dart';
@@ -37,6 +38,7 @@ import 'controls/other_settings_sheet.dart';
 import 'controls/landing_points_sheet.dart';
 import 'controls/map_picker_sheet.dart' show showMapPickerSheet;
 import 'data/aircraft_settings.dart';
+import 'data/airspace_alert_store.dart';
 import 'data/airspace_editor_store.dart';
 import 'data/dashboard_layout_remote_service.dart';
 import 'data/dashboard_layout_template_source.dart';
@@ -907,6 +909,39 @@ class _DashGridPageState extends State<DashGridPage> {
                                 ),
                                 onTap: () async {
                                   await showAirspaceEditorSheet(context);
+                                  setSheetState(() {});
+                                },
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          // Airspace proximity/intrusion alerts: thresholds,
+                          // alarm behaviour and the "silenced airspaces" list
+                          // (snoozes and dismiss-for-today), all reachable
+                          // without waiting for an alert to appear.
+                          AnimatedBuilder(
+                            animation: AirspaceAlertStore.instance,
+                            builder: (context, _) {
+                              final store = AirspaceAlertStore.instance;
+                              final silenced = store.silencedAirspaces().length;
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  Icons.shield_outlined,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                title: Text(l10n.airspaceAlertSettingsTitle),
+                                subtitle: Text(
+                                  silenced > 0
+                                      ? l10n.airspaceAlertSilencedHint(silenced)
+                                      : l10n.airspaceAlertSettingsEnabledSubtitle,
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right,
+                                  size: 20,
+                                ),
+                                onTap: () async {
+                                  await showAirspaceAlertSettingsSheet(context);
                                   setSheetState(() {});
                                 },
                               );

@@ -2771,5 +2771,110 @@
   "airspaceLatitude": "Latitude",
   "airspaceLongitude": "Longitude",
   "airspaceMapSource": "Map source",
-  "airspaceMapSourceGrid": "Tactical grid (no basemap)"
+  "airspaceMapSourceGrid": "Tactical grid (no basemap)",
+
+  "airspaceAlertApproaching": "Airspace nearby",
+  "airspaceAlertImminent": "Airspace entry imminent",
+  "airspaceAlertInside": "Inside airspace",
+  "airspaceAlertDistanceToBoundary": "{distance} to boundary",
+  "@airspaceAlertDistanceToBoundary": {
+    "placeholders": { "distance": { "type": "String" } }
+  },
+  "airspaceAlertAboveCeiling": "{distance} above ceiling",
+  "@airspaceAlertAboveCeiling": {
+    "placeholders": { "distance": { "type": "String" } }
+  },
+  "airspaceAlertBelowFloor": "{distance} below floor",
+  "@airspaceAlertBelowFloor": {
+    "placeholders": { "distance": { "type": "String" } }
+  },
+  "airspaceAlertWithinBand": "Within altitude band",
+  "airspaceAlertEntryIn": "Entry in {seconds}",
+  "@airspaceAlertEntryIn": {
+    "placeholders": { "seconds": { "type": "String" } }
+  },
+  "airspaceAlertNoEntryProjected": "No entry projected",
+  "airspaceAlertSnooze": "Snooze",
+  "airspaceAlertSnoozeFor": "Snooze {duration}",
+  "@airspaceAlertSnoozeFor": {
+    "placeholders": { "duration": { "type": "String" } }
+  },
+  "airspaceAlertDismissToday": "Dismiss for today",
+  "airspaceAlertRestore": "Restore",
+  "airspaceAlertRestoreAll": "Restore all",
+  "airspaceAlertDetailsTitle": "Airspace alert",
+  "airspaceAlertSectionAirspace": "Airspace",
+  "airspaceAlertSectionPosition": "Relative position",
+  "airspaceAlertHorizontalDistance": "Horizontal distance",
+  "airspaceAlertVerticalClearance": "Vertical clearance",
+  "airspaceAlertEntryTime": "Projected entry",
+  "airspaceAlertStatusClear": "No airspace alert",
+  "airspaceAlertClassCode": "Class {code}",
+  "@airspaceAlertClassCode": {
+    "placeholders": { "code": { "type": "String" } }
+  },
+  "airspaceAlertBand": "Band",
+  "airspaceAlertBandValue": "{floor} – {ceiling}",
+  "@airspaceAlertBandValue": {
+    "placeholders": {
+      "floor": { "type": "String" },
+      "ceiling": { "type": "String" }
+    }
+  },
+  "airspaceAlertActiveHours": "Active hours",
+  "airspaceAlertFrequencyLabel": "Frequency",
+  "airspaceAlertNoteLabel": "Note",
+  "airspaceAlertAltitudeReference": "Altitude reference",
+  "airspaceAlertRefAutomatic": "Automatic",
+  "airspaceAlertRefBarometric": "Barometric MSL",
+  "airspaceAlertRefGps": "GPS MSL",
+  "airspaceAlertRefMsl": "Effective MSL",
+  "airspaceAlertMuted": "Alarm muted",
+  "airspaceAlertSilencedHint": "{count} silenced",
+  "@airspaceAlertSilencedHint": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "airspaceAlertManageSilenced": "Manage silenced airspaces",
+  "airspaceAlertSilencedTitle": "Silenced airspaces",
+  "airspaceAlertSilencedEmpty": "No airspace alerts are silenced right now.",
+  "airspaceAlertSilencedSnoozed": "Snoozed until {time}",
+  "@airspaceAlertSilencedSnoozed": {
+    "placeholders": { "time": { "type": "String" } }
+  },
+  "airspaceAlertSilencedDismissed": "Dismissed until midnight",
+  "airspaceAlertSettingsTitle": "Airspace alerts",
+  "airspaceAlertSettingsEnabled": "Airspace proximity & intrusion alerts",
+  "airspaceAlertSettingsEnabledSubtitle": "Warn before entering an airspace, and while inside it.",
+  "airspaceAlertSettingsProximity": "Far proximity distance",
+  "airspaceAlertSettingsProximitySubtitle": "Show the advisory banner when a boundary is this close.",
+  "airspaceAlertSettingsVertical": "Altitude proximity band",
+  "airspaceAlertSettingsVerticalSubtitle": "Vertical clearance still counted as near the airspace band.",
+  "airspaceAlertSettingsImminent": "Imminent warning",
+  "airspaceAlertSettingsImminentSubtitle": "Escalate to an audio warning when entry is projected within this time.",
+  "airspaceAlertSettingsSnooze": "Snooze duration",
+  "airspaceAlertSettingsRepeat": "Intrusion alarm repeat interval",
+  "airspaceAlertSettingsMute": "Mute alarms",
+  "airspaceAlertSettingsMuteSubtitle": "Keep the banner but stop the audio.",
+  "airspaceAlertSettingsRespectVarioMute": "Follow vario mute",
+  "airspaceAlertSettingsRespectVarioMuteSubtitle": "Silence airspace audio while the vario is muted.",
+  "airspaceAlertSettingsDuck": "Lower vario while alarming",
+  "airspaceAlertSettingsDuckSubtitle": "Duck the climb tone so the intrusion alarm stays intelligible.",
+  "airspaceAlertSettingsAltitude": "Altitude reference",
+  "airspaceAlertSettingsAltitudeSubtitle": "Which altitude is compared with the airspace floor and ceiling (metres MSL).",
+  "airspaceAlertSettingsHideAbove": "Ignore airspaces above",
+  "airspaceAlertSettingsHideAboveSubtitle": "Volumes whose floor is higher are not evaluated.",
+  "airspaceAlertOff": "Off",
+  "airspaceAlertStatusNoFix": "Alerts paused — no GPS fix",
+  "airspaceAlertStatusPoorAccuracy": "Alerts paused — low GPS accuracy",
+  "airspaceAlertDisclaimer": "Airspace alerts are situational-awareness and navigation aids only. Accuracy depends on airspace data currency, the selected altitude reference, and GPS/sensor accuracy. They do not replace pilot see-and-avoid or legal airspace compliance.",
+  "airspaceAlertSurfaceFloor": "SFC",
+  "airspaceAlertUnlimitedCeiling": "UNL",
+  "airspaceAlertSecondsShort": "{count} s",
+  "@airspaceAlertSecondsShort": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "airspaceAlertMinutesShort": "{count} min",
+  "@airspaceAlertMinutesShort": {
+    "placeholders": { "count": { "type": "int" } }
+  }
 }

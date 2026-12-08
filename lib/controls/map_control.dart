@@ -8,6 +8,8 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../audio/vario_audio_service.dart';
 import '../audio/vario_sound_settings.dart';
+import '../data/airspace_alert/airspace_alert_engine.dart';
+import '../data/airspace_alert_store.dart';
 import '../data/airspace_editor_store.dart';
 import '../data/airspace_store.dart';
 import '../data/competition/competition_task.dart';
@@ -646,6 +648,9 @@ class _MapControlState extends State<MapControl> {
     // changes so newly drawn or enabled volumes appear without user action.
     AirspaceStore.instance.addListener(_onExternalChange);
     AirspaceEditorStore.instance.addListener(_onExternalChange);
+    // Highlight the volume that is currently triggering an airspace alert (the
+    // store publishes one deduplicated state per evaluation, not per fix).
+    AirspaceAlertStore.instance.addListener(_onExternalChange);
     unawaited(CompetitionTaskStore.instance.load());
     CompetitionTaskServerService.currentTaskOwnerId.addListener(
       _onCurrentTaskOwnerChanged,
@@ -961,6 +966,7 @@ class _MapControlState extends State<MapControl> {
     _airspaceSub?.cancel();
     AirspaceStore.instance.removeListener(_onExternalChange);
     AirspaceEditorStore.instance.removeListener(_onExternalChange);
+    AirspaceAlertStore.instance.removeListener(_onExternalChange);
     OfflineTilesService.instance.revision.removeListener(_onExternalChange);
     FlightRecorder.instance.removeListener(_onExternalChange);
     LandingPointStore.instance.removeListener(_onExternalChange);
@@ -2587,6 +2593,7 @@ class _MapControlState extends State<MapControl> {
     }
     final store = AirspaceStore.instance;
     final editor = AirspaceEditorStore.instance;
+    final alert = AirspaceAlertStore.instance.state;
     final signature = (
       store.revision,
       store.positionToken,
@@ -2597,6 +2604,9 @@ class _MapControlState extends State<MapControl> {
       // A new proximity list means new boundary colours; the record compares
       // lists by identity, so this invalidates exactly when it should.
       _airspaceProximity,
+      // AirspaceAlertState implements == on a rounded signature, so this only
+      // invalidates when the highlighted volume or tier actually changes.
+      alert,
     );
     if (signature == _airspaceLayerSignature) return _airspaceLayerCache;
 
@@ -2610,8 +2620,34 @@ class _MapControlState extends State<MapControl> {
     _airspaceLayerCache = [
       PolygonLayer(polygons: _buildAirspacePolygons(selection)),
       if (circles.isNotEmpty) CircleLayer(circles: circles),
+      ..._buildAirspaceAlertLayers(alert, shift),
     ];
     return _airspaceLayerCache;
+  }
+
+  /// Draws the volume that is currently triggering an airspace alert on top of
+  /// the regular airspace layer: amber while approaching, orange when entry is
+  /// imminent, solid red once the aircraft is inside the band.
+  List<Widget> _buildAirspaceAlertLayers(
+    AirspaceAlertState alert,
+    LatLng Function(LatLng point) shift,
+  ) {
+    final zone = alert.zone;
+    if (zone == null || !alert.tier.isAlert) return const [];
+    final polygons = buildAirspaceAlertPolygons(
+      zone: zone,
+      tier: alert.tier,
+      shift: shift,
+    );
+    final circles = buildAirspaceAlertCircles(
+      zone: zone,
+      tier: alert.tier,
+      shift: shift,
+    );
+    return [
+      if (polygons.isNotEmpty) PolygonLayer(polygons: polygons),
+      if (circles.isNotEmpty) CircleLayer(circles: circles),
+    ];
   }
 
   /// Picks the bounded set of volumes the map actually draws.

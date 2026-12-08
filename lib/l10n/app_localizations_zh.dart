@@ -6529,4 +6529,232 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get airspaceMapSourceGrid => '战术网格（无底图）';
+
+  @override
+  String get airspaceAlertApproaching => '附近有空域';
+
+  @override
+  String get airspaceAlertImminent => '即将进入空域';
+
+  @override
+  String get airspaceAlertInside => '已进入空域';
+
+  @override
+  String airspaceAlertDistanceToBoundary(String distance) {
+    return '距边界 $distance';
+  }
+
+  @override
+  String airspaceAlertAboveCeiling(String distance) {
+    return '高于上限 $distance';
+  }
+
+  @override
+  String airspaceAlertBelowFloor(String distance) {
+    return '低于下限 $distance';
+  }
+
+  @override
+  String get airspaceAlertWithinBand => '在高度范围内';
+
+  @override
+  String airspaceAlertEntryIn(String seconds) {
+    return '$seconds 后进入';
+  }
+
+  @override
+  String get airspaceAlertNoEntryProjected => '未预测到进入';
+
+  @override
+  String get airspaceAlertSnooze => '暂停提醒';
+
+  @override
+  String airspaceAlertSnoozeFor(String duration) {
+    return '暂停 $duration';
+  }
+
+  @override
+  String get airspaceAlertDismissToday => '今日不再提醒';
+
+  @override
+  String get airspaceAlertRestore => '恢复';
+
+  @override
+  String get airspaceAlertRestoreAll => '全部恢复';
+
+  @override
+  String get airspaceAlertDetailsTitle => '空域告警';
+
+  @override
+  String get airspaceAlertSectionAirspace => '空域';
+
+  @override
+  String get airspaceAlertSectionPosition => '相对位置';
+
+  @override
+  String get airspaceAlertHorizontalDistance => '水平距离';
+
+  @override
+  String get airspaceAlertVerticalClearance => '垂直间隔';
+
+  @override
+  String get airspaceAlertEntryTime => '预测进入';
+
+  @override
+  String get airspaceAlertStatusClear => '当前无空域告警';
+
+  @override
+  String airspaceAlertClassCode(String code) {
+    return '等级 $code';
+  }
+
+  @override
+  String get airspaceAlertBand => '高度范围';
+
+  @override
+  String airspaceAlertBandValue(String floor, String ceiling) {
+    return '$floor – $ceiling';
+  }
+
+  @override
+  String get airspaceAlertActiveHours => '生效时段';
+
+  @override
+  String get airspaceAlertFrequencyLabel => '频率';
+
+  @override
+  String get airspaceAlertNoteLabel => '备注';
+
+  @override
+  String get airspaceAlertAltitudeReference => '高度基准';
+
+  @override
+  String get airspaceAlertRefAutomatic => '自动';
+
+  @override
+  String get airspaceAlertRefBarometric => '气压高度 (MSL)';
+
+  @override
+  String get airspaceAlertRefGps => 'GPS 高度 (MSL)';
+
+  @override
+  String get airspaceAlertRefMsl => '有效 MSL 高度';
+
+  @override
+  String get airspaceAlertMuted => '告警已静音';
+
+  @override
+  String airspaceAlertSilencedHint(int count) {
+    return '已静默 $count 个';
+  }
+
+  @override
+  String get airspaceAlertManageSilenced => '管理已静默的空域';
+
+  @override
+  String get airspaceAlertSilencedTitle => '已静默的空域';
+
+  @override
+  String get airspaceAlertSilencedEmpty => '当前没有已静默的空域告警。';
+
+  @override
+  String airspaceAlertSilencedSnoozed(String time) {
+    return '暂停至 $time';
+  }
+
+  @override
+  String get airspaceAlertSilencedDismissed => '今日不再提醒（至零点）';
+
+  @override
+  String get airspaceAlertSettingsTitle => '空域告警';
+
+  @override
+  String get airspaceAlertSettingsEnabled => '空域接近与入侵告警';
+
+  @override
+  String get airspaceAlertSettingsEnabledSubtitle => '在进入空域前以及进入后发出提醒。';
+
+  @override
+  String get airspaceAlertSettingsProximity => '远距离接近阈值';
+
+  @override
+  String get airspaceAlertSettingsProximitySubtitle => '边界距离小于该值时显示提示横幅。';
+
+  @override
+  String get airspaceAlertSettingsVertical => '高度接近范围';
+
+  @override
+  String get airspaceAlertSettingsVerticalSubtitle => '仍视为接近空域高度范围的垂直间隔。';
+
+  @override
+  String get airspaceAlertSettingsImminent => '紧急提醒';
+
+  @override
+  String get airspaceAlertSettingsImminentSubtitle => '预测进入时间小于该值时升级为声音告警。';
+
+  @override
+  String get airspaceAlertSettingsSnooze => '暂停时长';
+
+  @override
+  String get airspaceAlertSettingsRepeat => '入侵告警重复间隔';
+
+  @override
+  String get airspaceAlertSettingsMute => '告警静音';
+
+  @override
+  String get airspaceAlertSettingsMuteSubtitle => '保留横幅但关闭声音。';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMute => '跟随气压计静音';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMuteSubtitle =>
+      '气压计静音时同时静默空域告警声音。';
+
+  @override
+  String get airspaceAlertSettingsDuck => '告警时降低气压计音量';
+
+  @override
+  String get airspaceAlertSettingsDuckSubtitle => '降低爬升音，使入侵告警更清晰。';
+
+  @override
+  String get airspaceAlertSettingsAltitude => '高度基准';
+
+  @override
+  String get airspaceAlertSettingsAltitudeSubtitle => '与空域下限/上限比较所用的高度（MSL 米）。';
+
+  @override
+  String get airspaceAlertSettingsHideAbove => '忽略高于此高度的空域';
+
+  @override
+  String get airspaceAlertSettingsHideAboveSubtitle => '下限高于该高度的空域不参与评估。';
+
+  @override
+  String get airspaceAlertOff => '关闭';
+
+  @override
+  String get airspaceAlertStatusNoFix => '告警已暂停 — 无 GPS 定位';
+
+  @override
+  String get airspaceAlertStatusPoorAccuracy => '告警已暂停 — GPS 精度不足';
+
+  @override
+  String get airspaceAlertDisclaimer =>
+      '空域告警仅用于态势感知与辅助导航。其准确性取决于空域数据的时效性、所选高度基准以及 GPS/传感器精度。它不能替代飞行员的目视避让与法定空域合规责任。';
+
+  @override
+  String get airspaceAlertSurfaceFloor => 'SFC';
+
+  @override
+  String get airspaceAlertUnlimitedCeiling => 'UNL';
+
+  @override
+  String airspaceAlertSecondsShort(int count) {
+    return '$count 秒';
+  }
+
+  @override
+  String airspaceAlertMinutesShort(int count) {
+    return '$count 分钟';
+  }
 }

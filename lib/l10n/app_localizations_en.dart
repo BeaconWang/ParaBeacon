@@ -6809,4 +6809,243 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get airspaceMapSourceGrid => 'Tactical grid (no basemap)';
+
+  @override
+  String get airspaceAlertApproaching => 'Airspace nearby';
+
+  @override
+  String get airspaceAlertImminent => 'Airspace entry imminent';
+
+  @override
+  String get airspaceAlertInside => 'Inside airspace';
+
+  @override
+  String airspaceAlertDistanceToBoundary(String distance) {
+    return '$distance to boundary';
+  }
+
+  @override
+  String airspaceAlertAboveCeiling(String distance) {
+    return '$distance above ceiling';
+  }
+
+  @override
+  String airspaceAlertBelowFloor(String distance) {
+    return '$distance below floor';
+  }
+
+  @override
+  String get airspaceAlertWithinBand => 'Within altitude band';
+
+  @override
+  String airspaceAlertEntryIn(String seconds) {
+    return 'Entry in $seconds';
+  }
+
+  @override
+  String get airspaceAlertNoEntryProjected => 'No entry projected';
+
+  @override
+  String get airspaceAlertSnooze => 'Snooze';
+
+  @override
+  String airspaceAlertSnoozeFor(String duration) {
+    return 'Snooze $duration';
+  }
+
+  @override
+  String get airspaceAlertDismissToday => 'Dismiss for today';
+
+  @override
+  String get airspaceAlertRestore => 'Restore';
+
+  @override
+  String get airspaceAlertRestoreAll => 'Restore all';
+
+  @override
+  String get airspaceAlertDetailsTitle => 'Airspace alert';
+
+  @override
+  String get airspaceAlertSectionAirspace => 'Airspace';
+
+  @override
+  String get airspaceAlertSectionPosition => 'Relative position';
+
+  @override
+  String get airspaceAlertHorizontalDistance => 'Horizontal distance';
+
+  @override
+  String get airspaceAlertVerticalClearance => 'Vertical clearance';
+
+  @override
+  String get airspaceAlertEntryTime => 'Projected entry';
+
+  @override
+  String get airspaceAlertStatusClear => 'No airspace alert';
+
+  @override
+  String airspaceAlertClassCode(String code) {
+    return 'Class $code';
+  }
+
+  @override
+  String get airspaceAlertBand => 'Band';
+
+  @override
+  String airspaceAlertBandValue(String floor, String ceiling) {
+    return '$floor – $ceiling';
+  }
+
+  @override
+  String get airspaceAlertActiveHours => 'Active hours';
+
+  @override
+  String get airspaceAlertFrequencyLabel => 'Frequency';
+
+  @override
+  String get airspaceAlertNoteLabel => 'Note';
+
+  @override
+  String get airspaceAlertAltitudeReference => 'Altitude reference';
+
+  @override
+  String get airspaceAlertRefAutomatic => 'Automatic';
+
+  @override
+  String get airspaceAlertRefBarometric => 'Barometric MSL';
+
+  @override
+  String get airspaceAlertRefGps => 'GPS MSL';
+
+  @override
+  String get airspaceAlertRefMsl => 'Effective MSL';
+
+  @override
+  String get airspaceAlertMuted => 'Alarm muted';
+
+  @override
+  String airspaceAlertSilencedHint(int count) {
+    return '$count silenced';
+  }
+
+  @override
+  String get airspaceAlertManageSilenced => 'Manage silenced airspaces';
+
+  @override
+  String get airspaceAlertSilencedTitle => 'Silenced airspaces';
+
+  @override
+  String get airspaceAlertSilencedEmpty =>
+      'No airspace alerts are silenced right now.';
+
+  @override
+  String airspaceAlertSilencedSnoozed(String time) {
+    return 'Snoozed until $time';
+  }
+
+  @override
+  String get airspaceAlertSilencedDismissed => 'Dismissed until midnight';
+
+  @override
+  String get airspaceAlertSettingsTitle => 'Airspace alerts';
+
+  @override
+  String get airspaceAlertSettingsEnabled =>
+      'Airspace proximity & intrusion alerts';
+
+  @override
+  String get airspaceAlertSettingsEnabledSubtitle =>
+      'Warn before entering an airspace, and while inside it.';
+
+  @override
+  String get airspaceAlertSettingsProximity => 'Far proximity distance';
+
+  @override
+  String get airspaceAlertSettingsProximitySubtitle =>
+      'Show the advisory banner when a boundary is this close.';
+
+  @override
+  String get airspaceAlertSettingsVertical => 'Altitude proximity band';
+
+  @override
+  String get airspaceAlertSettingsVerticalSubtitle =>
+      'Vertical clearance still counted as near the airspace band.';
+
+  @override
+  String get airspaceAlertSettingsImminent => 'Imminent warning';
+
+  @override
+  String get airspaceAlertSettingsImminentSubtitle =>
+      'Escalate to an audio warning when entry is projected within this time.';
+
+  @override
+  String get airspaceAlertSettingsSnooze => 'Snooze duration';
+
+  @override
+  String get airspaceAlertSettingsRepeat => 'Intrusion alarm repeat interval';
+
+  @override
+  String get airspaceAlertSettingsMute => 'Mute alarms';
+
+  @override
+  String get airspaceAlertSettingsMuteSubtitle =>
+      'Keep the banner but stop the audio.';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMute => 'Follow vario mute';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMuteSubtitle =>
+      'Silence airspace audio while the vario is muted.';
+
+  @override
+  String get airspaceAlertSettingsDuck => 'Lower vario while alarming';
+
+  @override
+  String get airspaceAlertSettingsDuckSubtitle =>
+      'Duck the climb tone so the intrusion alarm stays intelligible.';
+
+  @override
+  String get airspaceAlertSettingsAltitude => 'Altitude reference';
+
+  @override
+  String get airspaceAlertSettingsAltitudeSubtitle =>
+      'Which altitude is compared with the airspace floor and ceiling (metres MSL).';
+
+  @override
+  String get airspaceAlertSettingsHideAbove => 'Ignore airspaces above';
+
+  @override
+  String get airspaceAlertSettingsHideAboveSubtitle =>
+      'Volumes whose floor is higher are not evaluated.';
+
+  @override
+  String get airspaceAlertOff => 'Off';
+
+  @override
+  String get airspaceAlertStatusNoFix => 'Alerts paused — no GPS fix';
+
+  @override
+  String get airspaceAlertStatusPoorAccuracy =>
+      'Alerts paused — low GPS accuracy';
+
+  @override
+  String get airspaceAlertDisclaimer =>
+      'Airspace alerts are situational-awareness and navigation aids only. Accuracy depends on airspace data currency, the selected altitude reference, and GPS/sensor accuracy. They do not replace pilot see-and-avoid or legal airspace compliance.';
+
+  @override
+  String get airspaceAlertSurfaceFloor => 'SFC';
+
+  @override
+  String get airspaceAlertUnlimitedCeiling => 'UNL';
+
+  @override
+  String airspaceAlertSecondsShort(int count) {
+    return '$count s';
+  }
+
+  @override
+  String airspaceAlertMinutesShort(int count) {
+    return '$count min';
+  }
 }

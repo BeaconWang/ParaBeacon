@@ -12696,6 +12696,42 @@ abstract class AppLocalizations {
   /// **'Duck the climb tone so the intrusion alarm stays intelligible.'**
   String get airspaceAlertSettingsDuckSubtitle;
 
+  /// No description provided for @airspaceAlertSettingsVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken warnings (offline voice)'**
+  String get airspaceAlertSettingsVoice;
+
+  /// No description provided for @airspaceAlertSettingsVoiceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Announce proximity and intrusion with the device voice so you can keep your eyes outside the cockpit.'**
+  String get airspaceAlertSettingsVoiceSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsVoiceApproaching.
+  ///
+  /// In en, this message translates to:
+  /// **'Announce approaching airspace'**
+  String get airspaceAlertSettingsVoiceApproaching;
+
+  /// No description provided for @airspaceAlertSettingsVoiceApproachingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak once when a boundary enters the far-proximity band.'**
+  String get airspaceAlertSettingsVoiceApproachingSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsVoiceRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Intrusion reminder interval'**
+  String get airspaceAlertSettingsVoiceRepeat;
+
+  /// No description provided for @airspaceAlertSettingsVoiceRepeatSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How often the inside-airspace warning is repeated.'**
+  String get airspaceAlertSettingsVoiceRepeatSubtitle;
+
   /// No description provided for @airspaceAlertSettingsAltitude.
   ///
   /// In en, this message translates to:

@@ -174,6 +174,9 @@ class AirspaceAlertSettings {
     this.varioDuckLevel = 0.35,
     this.hideZonesAboveMslM,
     this.altitudeSource = AirspaceAltitudeSource.automatic,
+    this.voiceEnabled = true,
+    this.voiceApproaching = false,
+    this.voiceRepeatInterval = const Duration(seconds: 12),
   });
 
   /// Master switch.
@@ -224,6 +227,18 @@ class AirspaceAlertSettings {
   /// Which altitude feed is compared against the zone bands.
   final AirspaceAltitudeSource altitudeSource;
 
+  /// Speak the warnings on-device (offline TTS) instead of only sounding the
+  /// alarm, so the pilot can stay heads-up.
+  final bool voiceEnabled;
+
+  /// Also announce the *approaching* tier once when entering the proximity
+  /// band. Off by default: it fires much more often than the other two tiers.
+  final bool voiceApproaching;
+
+  /// How often the intrusion phrase is repeated while inside a volume. Kept
+  /// well above the alarm chirp period so the two do not fight for attention.
+  final Duration voiceRepeatInterval;
+
   AirspaceAlertSettings copyWith({
     bool? enabled,
     double? farProximityM,
@@ -240,6 +255,9 @@ class AirspaceAlertSettings {
     double? hideZonesAboveMslM,
     bool clearHideZonesAbove = false,
     AirspaceAltitudeSource? altitudeSource,
+    bool? voiceEnabled,
+    bool? voiceApproaching,
+    Duration? voiceRepeatInterval,
   }) => AirspaceAlertSettings(
     enabled: enabled ?? this.enabled,
     farProximityM: farProximityM ?? this.farProximityM,
@@ -257,6 +275,9 @@ class AirspaceAlertSettings {
         ? null
         : (hideZonesAboveMslM ?? this.hideZonesAboveMslM),
     altitudeSource: altitudeSource ?? this.altitudeSource,
+    voiceEnabled: voiceEnabled ?? this.voiceEnabled,
+    voiceApproaching: voiceApproaching ?? this.voiceApproaching,
+    voiceRepeatInterval: voiceRepeatInterval ?? this.voiceRepeatInterval,
   );
 
   Map<String, Object?> toJson() => {
@@ -274,6 +295,9 @@ class AirspaceAlertSettings {
     'varioDuckLevel': varioDuckLevel,
     if (hideZonesAboveMslM != null) 'hideZonesAboveMslM': hideZonesAboveMslM,
     'altitudeSource': altitudeSource.name,
+    'voiceEnabled': voiceEnabled,
+    'voiceApproaching': voiceApproaching,
+    'voiceRepeatSeconds': voiceRepeatInterval.inSeconds,
   };
 
   /// Parses a persisted payload, clamping every value into its valid range so a
@@ -350,6 +374,17 @@ class AirspaceAlertSettings {
           ? hideAbove.toDouble()
           : null,
       altitudeSource: source,
+      voiceEnabled: readBool('voiceEnabled', defaults.voiceEnabled),
+      voiceApproaching: readBool(
+        'voiceApproaching',
+        defaults.voiceApproaching,
+      ),
+      voiceRepeatInterval: Duration(
+        seconds: readInt(
+          'voiceRepeatSeconds',
+          defaults.voiceRepeatInterval.inSeconds,
+        ).clamp(10, 60),
+      ),
     );
   }
 }

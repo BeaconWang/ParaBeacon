@@ -6718,6 +6718,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get airspaceAlertSettingsDuckSubtitle => '降低爬升音，使入侵告警更清晰。';
 
   @override
+  String get airspaceAlertSettingsVoice => '语音播报（离线）';
+
+  @override
+  String get airspaceAlertSettingsVoiceSubtitle => '使用设备语音播报接近与入侵告警，无需低头看屏幕。';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproaching => '播报接近空域';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproachingSubtitle =>
+      '边界进入远距离接近范围时播报一次。';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeat => '入侵提醒间隔';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeatSubtitle => '已进入空域警告的重复间隔。';
+
+  @override
   String get airspaceAlertSettingsAltitude => '高度基准';
 
   @override

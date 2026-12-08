@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'audio/airspace_alert_audio.dart';
+import 'audio/airspace_alert_voice.dart';
 import 'audio/altitude_announcement_bridge.dart';
 import 'audio/ble_sensor_announcement_bridge.dart';
 import 'audio/vario_audio_example.dart';
@@ -364,6 +365,10 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // and deduplicates what reaches the UI and the alarm audio.
     _airspaceAlerts = AirspaceAlertBridge(source: _transformer)..attach();
     AirspaceAlertAudioController.instance.attach(AirspaceAlertStore.instance);
+    // Spoken warnings on top of the alarm: same state, on-device (offline) TTS
+    // so the pilot can stay heads-up. Repeated intrusion reminders stop as soon
+    // as the volume is exited, snoozed or the audio is muted.
+    AirspaceAlertVoiceAnnouncer.instance.attach(AirspaceAlertStore.instance);
 
     // Load the user's persisted Vario sound profile and apply it to the audio
     // engine (no-op beyond defaults on first launch).
@@ -411,6 +416,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     _altitudeAnnouncements.dispose();
     _airspaceAlerts.dispose();
     AirspaceAlertAudioController.instance.dispose();
+    AirspaceAlertVoiceAnnouncer.instance.dispose();
     VerticalSpeedSettings.instance.removeListener(
       _onVerticalSpeedSettingsChanged,
     );

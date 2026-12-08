@@ -7006,6 +7006,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Duck the climb tone so the intrusion alarm stays intelligible.';
 
   @override
+  String get airspaceAlertSettingsVoice => 'Spoken warnings (offline voice)';
+
+  @override
+  String get airspaceAlertSettingsVoiceSubtitle =>
+      'Announce proximity and intrusion with the device voice so you can keep your eyes outside the cockpit.';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproaching =>
+      'Announce approaching airspace';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproachingSubtitle =>
+      'Speak once when a boundary enters the far-proximity band.';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeat => 'Intrusion reminder interval';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeatSubtitle =>
+      'How often the inside-airspace warning is repeated.';
+
+  @override
   String get airspaceAlertSettingsAltitude => 'Altitude reference';
 
   @override

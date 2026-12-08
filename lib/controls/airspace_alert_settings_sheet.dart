@@ -187,6 +187,47 @@ class AirspaceAlertSettingsSheet extends StatelessWidget {
               const Divider(height: 20),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
+                secondary: Icon(
+                  Icons.record_voice_over_outlined,
+                  color: theme.colorScheme.primary,
+                ),
+                title: Text(l10n.airspaceAlertSettingsVoice),
+                subtitle: Text(l10n.airspaceAlertSettingsVoiceSubtitle),
+                value: settings.voiceEnabled,
+                onChanged: (value) =>
+                    apply(settings.copyWith(voiceEnabled: value)),
+              ),
+              if (settings.voiceEnabled) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.airspaceAlertSettingsVoiceApproaching),
+                  subtitle: Text(
+                    l10n.airspaceAlertSettingsVoiceApproachingSubtitle,
+                  ),
+                  value: settings.voiceApproaching,
+                  onChanged: (value) =>
+                      apply(settings.copyWith(voiceApproaching: value)),
+                ),
+                _SliderTile(
+                  title: l10n.airspaceAlertSettingsVoiceRepeat,
+                  subtitle: l10n.airspaceAlertSettingsVoiceRepeatSubtitle,
+                  value: settings.voiceRepeatInterval.inSeconds.toDouble(),
+                  min: 10,
+                  max: 30,
+                  divisions: 20,
+                  display: l10n.airspaceAlertSecondsShort(
+                    settings.voiceRepeatInterval.inSeconds,
+                  ),
+                  onChanged: (value) => apply(
+                    settings.copyWith(
+                      voiceRepeatInterval: Duration(seconds: value.round()),
+                    ),
+                  ),
+                ),
+              ],
+              const Divider(height: 20),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
                 title: Text(l10n.airspaceAlertSettingsHideAbove),
                 subtitle: Text(l10n.airspaceAlertSettingsHideAboveSubtitle),
                 value: settings.hideZonesAboveMslM != null,

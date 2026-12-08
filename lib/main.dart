@@ -165,6 +165,16 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final FlightRecorder _flightRecorder = FlightRecorder.instance;
 
+  /// Airspace proximity / intrusion banner, hosted as an entry in the root
+  /// navigator's [Overlay].
+  ///
+  /// It must *not* live in the `MaterialApp.builder` stack: that sits above the
+  /// Navigator, so the banner would have no `Overlay` ancestor (its tooltips
+  /// throw "No Overlay widget found") and no `Navigator` ancestor (tapping it
+  /// could not open the details sheet). As an overlay entry it still paints
+  /// above every route, and transient toasts in `AppNoticeOverlay` stay above it.
+  OverlayEntry? _airspaceAlertEntry;
+
   /// On takeoff, if a competition task is loaded, makes the turnpoint nearest
   /// the launch position the current target.
   StreamSubscription<FlightTransition>? _takeoffTaskSub;
@@ -395,10 +405,41 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // configured lift band. Speech is opt-in and follows the selected UI locale.
     _altitudeAnnouncements = AltitudeAnnouncementBridge(source: _transformer)
       ..attach();
+
+    // Mount the airspace warning once the first frame has produced the root
+    // navigator (and therefore its Overlay).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _installAirspaceAlertBanner();
+    });
+  }
+
+  /// Puts the airspace banner into the root navigator's [Overlay].
+  ///
+  /// Being a real overlay entry, the banner has both an `Overlay` and a
+  /// `Navigator` ancestor — required by `Tooltip` (the quick-action buttons) and
+  /// by the modal sheets it opens — while still floating above every route.
+  void _installAirspaceAlertBanner() {
+    if (!mounted || _airspaceAlertEntry != null) return;
+    final overlay = _navigatorKey.currentState?.overlay;
+    if (overlay == null) return;
+    final entry = OverlayEntry(
+      builder: (context) => const AirspaceAlertBanner(),
+    );
+    _airspaceAlertEntry = entry;
+    overlay.insert(entry);
+  }
+
+  void _uninstallAirspaceAlertBanner() {
+    final entry = _airspaceAlertEntry;
+    _airspaceAlertEntry = null;
+    if (entry != null && entry.mounted) {
+      entry.remove();
+    }
   }
 
   @override
   void dispose() {
+    _uninstallAirspaceAlertBanner();
     _appUpdateMonitor?.cancel();
     unawaited(SessionMetricsService.instance.stop());
     ParaBeaconAccountService.instance.removeListener(_maintainChatPresence);
@@ -1212,10 +1253,6 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
                       const Positioned.fill(
                         child: AnnouncementCaptionOverlay(),
                       ),
-                      // Airspace proximity / intrusion warning. Renders nothing
-                      // while all tiers are clear, so it costs an empty box in
-                      // the normal case.
-                      const Positioned.fill(child: AirspaceAlertBanner()),
                     ],
                   ),
                 ),

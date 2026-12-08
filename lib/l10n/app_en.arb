@@ -311,6 +311,7 @@
   "xcontestUploadSignInRequired": "Sign in to XContest before uploading a flight.",
   "xcontestUploadNeedsRelogin": "Sign out and sign in to XContest again to securely authorize flight uploads.",
   "xcontestUpload14DayWarning": "Exceeds the XContest 14-day valid claim period and may not count toward points.",
+  "xcontestUploadExpiredDisabled": "Flights older than 14 days can no longer be uploaded to XContest.",
   "xcontestUploadGlider": "Glider model",
   "xcontestUploadTakeoff": "Takeoff site",
   "xcontestUploadTakeoffHelper": "XContest requires the takeoff site name; type one or pick a suggestion",

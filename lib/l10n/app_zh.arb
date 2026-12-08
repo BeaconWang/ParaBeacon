@@ -307,6 +307,7 @@
   "xcontestUploadSignInRequired": "请先登录 XContest，再上传飞行记录。",
   "xcontestUploadNeedsRelogin": "请退出并重新登录 XContest，以安全授权飞行记录上传。",
   "xcontestUpload14DayWarning": "已超过 XContest 14 天有效认领期限，可能无法计入积分。",
+  "xcontestUploadExpiredDisabled": "飞行日期超过 14 天的记录无法再上传至 XContest。",
   "xcontestUploadGlider": "滑翔伞型号",
   "xcontestUploadTakeoff": "起飞场",
   "xcontestUploadTakeoffHelper": "XContest 认领航班必须填写起飞场名称，可直接输入或选择建议项",

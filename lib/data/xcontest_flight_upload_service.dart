@@ -46,6 +46,16 @@ class XContestFlightUploadService extends ChangeNotifier {
   static const String _seedMaterial =
       'B029106953E67CF0-CAAAB3D3145F4083-495A94CF718EB024e91e3638935c01553e4730a4777963d7';
 
+  /// XContest only accepts a claim within this window of the flight date, so a
+  /// tracklog older than this can never be scored.
+  static const Duration claimWindow = Duration(days: 14);
+
+  /// Whether the flight that started at [flightStart] is still inside the
+  /// [claimWindow]; [now] is injectable for tests.
+  static bool isWithinClaimWindow(DateTime flightStart, {DateTime? now}) =>
+      (now ?? DateTime.now()).toUtc().difference(flightStart.toUtc()) <=
+      claimWindow;
+
   final http.Client _client;
   final Set<String> _activeUploads = <String>{};
   FlightRecorder? _recorder;

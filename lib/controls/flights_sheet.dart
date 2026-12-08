@@ -1052,9 +1052,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     var isPublic = false;
     if (!mounted) return;
     try {
-      final expired =
-          DateTime.now().toUtc().difference(track.startTime.toUtc()) >
-          const Duration(days: 14);
+      final expired = !XContestFlightUploadService.isWithinClaimWindow(
+        track.startTime,
+      );
       final options = await showDialog<Map<String, Object?>>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(

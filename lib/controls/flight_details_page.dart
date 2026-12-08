@@ -945,10 +945,19 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
         status == XContestFlightUploadStatus.uploading ||
         status == XContestFlightUploadStatus.uploadedPrivate ||
         status == XContestFlightUploadStatus.uploadedPublic;
+    // XContest only claims a tracklog within 14 days of its flight date, so an
+    // older record can no longer be uploaded at all.
+    final claimExpired = !XContestFlightUploadService.isWithinClaimWindow(
+      _track.startTime,
+    );
+    final claimable =
+        status == XContestFlightUploadStatus.notUploaded ||
+        status == XContestFlightUploadStatus.failed;
     // Kept visible (matching the design) even when signed out: the upload
     // action itself walks the pilot through the XContest sign-in.
     final canUpload =
         widget.onUploadToXContest != null &&
+        !claimExpired &&
         _track.samples.any((sample) => sample.data.hasFix);
 
     return _Card(
@@ -1019,6 +1028,13 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             ),
           ],
         ),
+        if (claimExpired && claimable) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.xcontestUploadExpiredDisabled,
+            style: TextStyle(fontSize: 11, height: 1.35, color: p.textMuted),
+          ),
+        ],
         if (widget.onUploadToParaBeaconServer != null) ...[
           const SizedBox(height: 8),
           _ActionButton(

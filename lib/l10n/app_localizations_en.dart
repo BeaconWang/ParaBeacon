@@ -974,6 +974,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Exceeds the XContest 14-day valid claim period and may not count toward points.';
 
   @override
+  String get xcontestUploadExpiredDisabled =>
+      'Flights older than 14 days can no longer be uploaded to XContest.';
+
+  @override
   String get xcontestUploadGlider => 'Glider model';
 
   @override

@@ -1850,6 +1850,12 @@ abstract class AppLocalizations {
   /// **'Exceeds the XContest 14-day valid claim period and may not count toward points.'**
   String get xcontestUpload14DayWarning;
 
+  /// No description provided for @xcontestUploadExpiredDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Flights older than 14 days can no longer be uploaded to XContest.'**
+  String get xcontestUploadExpiredDisabled;
+
   /// No description provided for @xcontestUploadGlider.
   ///
   /// In en, this message translates to:

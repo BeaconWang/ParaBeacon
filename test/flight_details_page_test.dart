@@ -9,8 +9,8 @@ import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:parabeacon/theme/app_themes.dart';
 
-FlightTrack _sampleTrack() {
-  final start = DateTime(2026, 11, 15, 14, 27);
+FlightTrack _sampleTrack({DateTime? start}) {
+  start ??= DateTime(2026, 11, 15, 14, 27);
   final track = FlightTrack(startTime: start)
     ..takeoffSite = '尖峰山'
     ..pilotName = 'Beacon'
@@ -63,6 +63,7 @@ Widget _app(
   FlightTrack track,
   FlightDerivedStats stats, {
   ThemeData? theme,
+  Future<void> Function()? onUploadToXContest,
   Future<void> Function()? onUploadToParaBeaconServer,
 }) => MaterialApp(
   theme: theme,
@@ -79,6 +80,7 @@ Widget _app(
     onExportIgc: () async {},
     onExportPdf: () async {},
     onShareCard: () async {},
+    onUploadToXContest: onUploadToXContest,
     onUploadToParaBeaconServer: onUploadToParaBeaconServer,
   ),
 );
@@ -237,5 +239,61 @@ void main() {
     expect(find.text('XContest Score (Optimal)'), findsNothing);
     expect(find.text('SPEED & GLIDE'), findsNothing);
     expect(find.text('EXPORT'), findsOneWidget);
+  });
+
+  testWidgets('disables the XContest upload for flights older than 14 days', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack(
+      start: DateTime.now().subtract(const Duration(days: 15)),
+    );
+    var uploads = 0;
+    await tester.pumpWidget(
+      _app(track, _stats(), onUploadToXContest: () async => uploads++),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Flights older than 14 days can no longer be uploaded to XContest.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('☁ Upload to XContest'));
+    await tester.pumpAndSettle();
+    expect(uploads, 0);
+  });
+
+  testWidgets('keeps the XContest upload enabled inside the 14-day window', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack(
+      start: DateTime.now().subtract(const Duration(days: 3)),
+    );
+    var uploads = 0;
+    await tester.pumpWidget(
+      _app(track, _stats(), onUploadToXContest: () async => uploads++),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Flights older than 14 days can no longer be uploaded to XContest.',
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.text('☁ Upload to XContest'));
+    await tester.pumpAndSettle();
+    expect(uploads, 1);
   });
 }

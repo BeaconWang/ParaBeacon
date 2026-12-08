@@ -916,6 +916,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xcontestUpload14DayWarning => '已超过 XContest 14 天有效认领期限，可能无法计入积分。';
 
   @override
+  String get xcontestUploadExpiredDisabled => '飞行日期超过 14 天的记录无法再上传至 XContest。';
+
+  @override
   String get xcontestUploadGlider => '滑翔伞型号';
 
   @override

@@ -7028,6 +7028,39 @@ class AppLocalizationsEn extends AppLocalizations {
       'How often the inside-airspace warning is repeated.';
 
   @override
+  String get airspaceAlertVoicePhrases => 'Voice phrases';
+
+  @override
+  String airspaceAlertVoicePhrasesSubtitle(String language) {
+    return 'Spoken in the app language ($language). Each language keeps its own wording.';
+  }
+
+  @override
+  String get airspaceAlertVoicePhraseApproaching => 'Approaching airspace';
+
+  @override
+  String get airspaceAlertVoicePhraseImminent => 'Entry imminent';
+
+  @override
+  String get airspaceAlertVoicePhraseInside => 'Inside airspace';
+
+  @override
+  String airspaceAlertVoicePreview(String text) {
+    return 'Preview: $text';
+  }
+
+  @override
+  String get airspaceAlertVoiceEdit => 'Edit phrase';
+
+  @override
+  String get airspaceAlertVoiceReset => 'Reset to default';
+
+  @override
+  String airspaceAlertVoicePlaceholders(String tokens) {
+    return 'Placeholders: $tokens';
+  }
+
+  @override
   String get airspaceAlertSettingsAltitude => 'Altitude reference';
 
   @override

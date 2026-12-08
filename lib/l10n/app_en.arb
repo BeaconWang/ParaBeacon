@@ -2865,6 +2865,24 @@
   "airspaceAlertSettingsVoiceApproachingSubtitle": "Speak once when a boundary enters the far-proximity band.",
   "airspaceAlertSettingsVoiceRepeat": "Intrusion reminder interval",
   "airspaceAlertSettingsVoiceRepeatSubtitle": "How often the inside-airspace warning is repeated.",
+  "airspaceAlertVoicePhrases": "Voice phrases",
+  "airspaceAlertVoicePhrasesSubtitle": "Spoken in the app language ({language}). Each language keeps its own wording.",
+  "@airspaceAlertVoicePhrasesSubtitle": {
+    "placeholders": { "language": { "type": "String" } }
+  },
+  "airspaceAlertVoicePhraseApproaching": "Approaching airspace",
+  "airspaceAlertVoicePhraseImminent": "Entry imminent",
+  "airspaceAlertVoicePhraseInside": "Inside airspace",
+  "airspaceAlertVoicePreview": "Preview: {text}",
+  "@airspaceAlertVoicePreview": {
+    "placeholders": { "text": { "type": "String" } }
+  },
+  "airspaceAlertVoiceEdit": "Edit phrase",
+  "airspaceAlertVoiceReset": "Reset to default",
+  "airspaceAlertVoicePlaceholders": "Placeholders: {tokens}",
+  "@airspaceAlertVoicePlaceholders": {
+    "placeholders": { "tokens": { "type": "String" } }
+  },
   "airspaceAlertSettingsAltitude": "Altitude reference",
   "airspaceAlertSettingsAltitudeSubtitle": "Which altitude is compared with the airspace floor and ceiling (metres MSL).",
   "airspaceAlertSettingsHideAbove": "Ignore airspaces above",

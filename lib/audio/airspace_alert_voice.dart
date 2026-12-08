@@ -6,6 +6,7 @@ import '../data/airspace_alert/airspace_alert_engine.dart';
 import '../data/airspace_alert_store.dart';
 import 'airspace_alert_audio.dart';
 import 'airspace_voice_phrase.dart';
+import 'airspace_voice_template_settings.dart';
 import 'altitude_announcement_bridge.dart' show preferredAnnouncementLanguage;
 import 'altitude_announcement_settings.dart';
 import 'altitude_announcement_speaker.dart';
@@ -47,12 +48,14 @@ class AirspaceAlertVoiceAnnouncer {
     bool Function()? muted,
     SpeechAvailability Function()? availability,
     AnnouncementLanguage Function()? language,
+    AirspaceVoiceTemplateSettings? templates,
     this.leadIn = const Duration(milliseconds: 420),
   }) : _speakOverride = speak,
        _isSpeaking = isSpeaking ?? _defaultIsSpeaking,
        _muted = muted ?? _defaultMuted,
        _availability = availability ?? _defaultAvailability,
-       _language = language ?? preferredAnnouncementLanguage;
+       _language = language ?? preferredAnnouncementLanguage,
+       _templates = templates ?? AirspaceVoiceTemplateSettings.instance;
 
   /// App-wide instance bound to [AirspaceAlertStore] in `main.dart`.
   static final AirspaceAlertVoiceAnnouncer instance =
@@ -75,6 +78,9 @@ class AirspaceAlertVoiceAnnouncer {
   final bool Function() _muted;
   final SpeechAvailability Function() _availability;
   final AnnouncementLanguage Function() _language;
+
+  /// Per-language phrase templates, editable by the pilot.
+  final AirspaceVoiceTemplateSettings _templates;
 
   AirspaceAlertStore? _store;
   AirspaceAlertSettings _settings = const AirspaceAlertSettings();
@@ -106,6 +112,8 @@ class AirspaceAlertVoiceAnnouncer {
     _store = store;
     _attached = true;
     store.addListener(_onStoreChanged);
+    // Saved templates may live in storage from a previous session.
+    unawaited(_templates.load());
     _onStoreChanged();
   }
 
@@ -240,9 +248,14 @@ class AirspaceAlertVoiceAnnouncer {
       }
       if (_availability() == SpeechAvailability.unavailable) return;
       final speak = _speakOverride ?? _platformSpeak;
+      // The phrase follows the current language setting *and* the language the
+      // engine will actually speak (the speaker reports the voice it resolved,
+      // which may differ when the requested voice is not installed). Templates
+      // are stored per language, so each case gets text written for that voice.
       await speak(
         preferred: _language(),
-        phraseFor: (language) => AirspaceVoicePhrase.render(values, language),
+        phraseFor: (language) =>
+            _templates.phraseFor(values, language),
         canSpeak: () => _stillRelevant(values.tier),
       );
     } catch (_) {

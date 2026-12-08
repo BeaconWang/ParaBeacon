@@ -84,7 +84,7 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
 void main() {
   group('phrase rendering', () {
     test('approaching reads distance and vertical clearance', () {
-      final phrase = AirspaceVoicePhrase.render(
+      final phrase = AirspaceVoiceTemplate.renderDefault(
         AirspaceVoiceValues(
           tier: AirspaceAlertTier.approaching,
           zoneName: 'CTR Zone A',
@@ -101,7 +101,7 @@ void main() {
     });
 
     test('imminent reads the seconds and the clearance', () {
-      final phrase = AirspaceVoicePhrase.render(
+      final phrase = AirspaceVoiceTemplate.renderDefault(
         AirspaceVoiceValues(
           tier: AirspaceAlertTier.imminent,
           zoneName: 'CTR Zone A',
@@ -119,7 +119,7 @@ void main() {
     });
 
     test('intrusion is short, imperative and has no distance', () {
-      final phrase = AirspaceVoicePhrase.render(
+      final phrase = AirspaceVoiceTemplate.renderDefault(
         AirspaceVoiceValues(
           tier: AirspaceAlertTier.inside,
           zoneName: 'CTR Zone A',
@@ -134,7 +134,7 @@ void main() {
     });
 
     test('chinese phrases use spoken units instead of abbreviations', () {
-      final phrase = AirspaceVoicePhrase.render(
+      final phrase = AirspaceVoiceTemplate.renderDefault(
         AirspaceVoiceValues(
           tier: AirspaceAlertTier.imminent,
           zoneName: '张家界禁区',
@@ -152,7 +152,7 @@ void main() {
     });
 
     test('a missing zone name still produces a speakable phrase', () {
-      final phrase = AirspaceVoicePhrase.render(
+      final phrase = AirspaceVoiceTemplate.renderDefault(
         AirspaceVoiceValues.fromState(
           _state(tier: AirspaceAlertTier.imminent),
         ),

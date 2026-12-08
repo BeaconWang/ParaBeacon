@@ -2,6 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../audio/airspace_voice_phrase.dart';
+import '../audio/airspace_voice_template_settings.dart';
+import '../audio/altitude_announcement_bridge.dart'
+    show preferredAnnouncementLanguage;
+import '../audio/altitude_announcement_speaker.dart';
 import '../data/airspace_alert/airspace_alert_engine.dart';
 import '../data/airspace_alert/airspace_alert_suppression.dart';
 import '../data/airspace_alert_store.dart';
@@ -224,6 +229,8 @@ class AirspaceAlertSettingsSheet extends StatelessWidget {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                const AirspaceVoicePhrasesSection(),
               ],
               const Divider(height: 20),
               SwitchListTile(
@@ -286,6 +293,201 @@ class SilencedAirspacesSheet extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Editor for the three spoken airspace phrases.
+///
+/// Templates are stored per language (see [AirspaceVoiceTemplateSettings]), and
+/// this section always edits the templates of the *current* app language, which
+/// is also the language the announcer speaks — so what is edited is exactly what
+/// will be heard. Each row shows a live preview rendered with representative
+/// values, and expands into the editable text.
+class AirspaceVoicePhrasesSection extends StatefulWidget {
+  const AirspaceVoicePhrasesSection({super.key, this.templates});
+
+  /// Overridable for tests; defaults to the app-wide store.
+  final AirspaceVoiceTemplateSettings? templates;
+
+  @override
+  State<AirspaceVoicePhrasesSection> createState() =>
+      _AirspaceVoicePhrasesSectionState();
+}
+
+class _AirspaceVoicePhrasesSectionState
+    extends State<AirspaceVoicePhrasesSection> {
+  late final AirspaceVoiceTemplateSettings _templates =
+      widget.templates ?? AirspaceVoiceTemplateSettings.instance;
+
+  final Set<AirspaceVoiceKind> _expanded = {};
+
+  /// Bumped per kind to rebuild the field with the default text after a reset.
+  final Map<AirspaceVoiceKind, int> _resetTicks = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _templates.addListener(_onTemplatesChanged);
+  }
+
+  @override
+  void dispose() {
+    _templates.removeListener(_onTemplatesChanged);
+    super.dispose();
+  }
+
+  void _onTemplatesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final language = preferredAnnouncementLanguage();
+    final languageName = language == AnnouncementLanguage.chinese
+        ? l10n.languageChineseSimplified
+        : l10n.languageEnglish;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.airspaceAlertVoicePhrases,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          l10n.airspaceAlertVoicePhrasesSubtitle(languageName),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        for (final kind in AirspaceVoiceKind.values)
+          _tile(context, l10n, kind, language),
+      ],
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    AppLocalizations l10n,
+    AirspaceVoiceKind kind,
+    AnnouncementLanguage language,
+  ) {
+    final theme = Theme.of(context);
+    final custom = _templates.isCustom(kind, language);
+    final text = _templates.textFor(kind, language);
+    final preview = AirspaceVoiceTemplate.render(
+      text,
+      language,
+      AirspaceVoiceTemplate.sampleFor(kind),
+    );
+    final expanded = _expanded.contains(kind);
+    final title = switch (kind) {
+      AirspaceVoiceKind.approaching => l10n.airspaceAlertVoicePhraseApproaching,
+      AirspaceVoiceKind.imminent => l10n.airspaceAlertVoicePhraseImminent,
+      AirspaceVoiceKind.inside => l10n.airspaceAlertVoicePhraseInside,
+    };
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 6),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: theme.textTheme.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.airspaceAlertVoicePreview(preview),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.airspaceAlertVoiceEdit,
+                    isSelected: expanded,
+                    icon: const Icon(Icons.edit_outlined),
+                    selectedIcon: const Icon(Icons.check),
+                    onPressed: () => setState(() {
+                      if (expanded) {
+                        _expanded.remove(kind);
+                      } else {
+                        _expanded.add(kind);
+                      }
+                    }),
+                  ),
+                  if (custom)
+                    IconButton(
+                      tooltip: l10n.airspaceAlertVoiceReset,
+                      icon: const Icon(Icons.restart_alt),
+                      onPressed: () {
+                        _templates.reset(kind, language);
+                        setState(() {
+                          _resetTicks[kind] = (_resetTicks[kind] ?? 0) + 1;
+                        });
+                      },
+                    ),
+                ],
+              ),
+              if (expanded) ...[
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: TextFormField(
+                    // `initialValue` only applies when the field is (re)created,
+                    // so typing never fights a controller round-trip. The reset
+                    // tick forces a fresh field with the default text.
+                    key: ValueKey(
+                      'airspaceVoice-${kind.name}-${language.name}-'
+                      '${_resetTicks[kind] ?? 0}',
+                    ),
+                    initialValue: text,
+                    onChanged: (value) =>
+                        _templates.setTemplate(kind, language, value),
+                    maxLength: AirspaceVoiceTemplate.maxLength,
+                    minLines: 1,
+                    maxLines: 3,
+                    keyboardType: TextInputType.text,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                Text(
+                  l10n.airspaceAlertVoicePlaceholders(
+                    AirspaceVoicePlaceholder.values
+                        .map((placeholder) => placeholder.token)
+                        .join(' '),
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

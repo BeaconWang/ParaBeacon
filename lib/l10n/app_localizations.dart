@@ -12732,6 +12732,60 @@ abstract class AppLocalizations {
   /// **'How often the inside-airspace warning is repeated.'**
   String get airspaceAlertSettingsVoiceRepeatSubtitle;
 
+  /// No description provided for @airspaceAlertVoicePhrases.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice phrases'**
+  String get airspaceAlertVoicePhrases;
+
+  /// No description provided for @airspaceAlertVoicePhrasesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken in the app language ({language}). Each language keeps its own wording.'**
+  String airspaceAlertVoicePhrasesSubtitle(String language);
+
+  /// No description provided for @airspaceAlertVoicePhraseApproaching.
+  ///
+  /// In en, this message translates to:
+  /// **'Approaching airspace'**
+  String get airspaceAlertVoicePhraseApproaching;
+
+  /// No description provided for @airspaceAlertVoicePhraseImminent.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry imminent'**
+  String get airspaceAlertVoicePhraseImminent;
+
+  /// No description provided for @airspaceAlertVoicePhraseInside.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside airspace'**
+  String get airspaceAlertVoicePhraseInside;
+
+  /// No description provided for @airspaceAlertVoicePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview: {text}'**
+  String airspaceAlertVoicePreview(String text);
+
+  /// No description provided for @airspaceAlertVoiceEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit phrase'**
+  String get airspaceAlertVoiceEdit;
+
+  /// No description provided for @airspaceAlertVoiceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get airspaceAlertVoiceReset;
+
+  /// No description provided for @airspaceAlertVoicePlaceholders.
+  ///
+  /// In en, this message translates to:
+  /// **'Placeholders: {tokens}'**
+  String airspaceAlertVoicePlaceholders(String tokens);
+
   /// No description provided for @airspaceAlertSettingsAltitude.
   ///
   /// In en, this message translates to:

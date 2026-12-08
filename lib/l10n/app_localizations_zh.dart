@@ -6737,6 +6737,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get airspaceAlertSettingsVoiceRepeatSubtitle => '已进入空域警告的重复间隔。';
 
   @override
+  String get airspaceAlertVoicePhrases => '语音文案';
+
+  @override
+  String airspaceAlertVoicePhrasesSubtitle(String language) {
+    return '按当前应用语言（$language）播报，各语言分别保存文案。';
+  }
+
+  @override
+  String get airspaceAlertVoicePhraseApproaching => '接近空域';
+
+  @override
+  String get airspaceAlertVoicePhraseImminent => '即将进入';
+
+  @override
+  String get airspaceAlertVoicePhraseInside => '已进入空域';
+
+  @override
+  String airspaceAlertVoicePreview(String text) {
+    return '预览：$text';
+  }
+
+  @override
+  String get airspaceAlertVoiceEdit => '编辑文案';
+
+  @override
+  String get airspaceAlertVoiceReset => '恢复默认';
+
+  @override
+  String airspaceAlertVoicePlaceholders(String tokens) {
+    return '占位符：$tokens';
+  }
+
+  @override
   String get airspaceAlertSettingsAltitude => '高度基准';
 
   @override

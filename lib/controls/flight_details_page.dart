@@ -1035,6 +1035,7 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             style: TextStyle(fontSize: 11, height: 1.35, color: p.textMuted),
           ),
         ],
+        _xcontestUploadStrip(p, l10n),
         if (widget.onUploadToParaBeaconServer != null) ...[
           const SizedBox(height: 8),
           _ActionButton(
@@ -1076,6 +1077,52 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
       return l10n.flightDetailServerUploaded;
     }
     return l10n.flightDetailServerUpload;
+  }
+
+  /// Inline progress for this record's XContest upload: the flights list no
+  /// longer animates uploads, so the details card names the step running now.
+  Widget _xcontestUploadStrip(_FlightPalette p, AppLocalizations l10n) {
+    return ValueListenableBuilder<XContestUploadProgress?>(
+      valueListenable: XContestFlightUploadService.instance.progress,
+      builder: (context, progress, _) {
+        if (progress == null || progress.trackId != _track.localId) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: p.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _xcontestStageLabel(l10n, progress.stage),
+                      style: TextStyle(fontSize: 11, color: p.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(
+                minHeight: 2,
+                color: p.accent,
+                backgroundColor: p.chip,
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   // ── Small building blocks ─────────────────────────────────────────────────
@@ -1790,6 +1837,16 @@ String _xcontestStatusLabel(
   XContestFlightUploadStatus.failed => l10n.xcontestUploadStatusFailed,
   XContestFlightUploadStatus.alreadyUploaded =>
     l10n.xcontestUploadStatusAlreadyUploaded,
+};
+
+String _xcontestStageLabel(
+  AppLocalizations l10n,
+  XContestUploadStage stage,
+) => switch (stage) {
+  XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
+  XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
+  XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
+  XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
 };
 
 IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>

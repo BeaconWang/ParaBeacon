@@ -258,7 +258,6 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               // Header.
               _buildHeader(theme, tracks),
               const Divider(height: 1),
-              const _XContestUploadProgressStrip(),
               Expanded(
                 child: tracks.isEmpty
                     ? _empty(theme)
@@ -2160,55 +2159,4 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   }
 }
 
-/// Inline progress for an XContest upload: a thin strip under the list header
-/// that names the step currently running. Deliberately not a dialog, so the
-/// sheet stays usable while the gate answers.
-class _XContestUploadProgressStrip extends StatelessWidget {
-  const _XContestUploadProgressStrip();
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return ValueListenableBuilder<XContestUploadProgress?>(
-      valueListenable: XContestFlightUploadService.instance.progress,
-      builder: (context, progress, _) {
-        if (progress == null) return const SizedBox.shrink();
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _stageLabel(l10n, progress.stage),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const LinearProgressIndicator(minHeight: 2),
-          ],
-        );
-      },
-    );
-  }
-
-  String _stageLabel(AppLocalizations l10n, XContestUploadStage? stage) =>
-      switch (stage) {
-        XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
-        XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
-        XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
-        XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
-        null => l10n.xcontestUploadStageFinishing,
-      };
-}

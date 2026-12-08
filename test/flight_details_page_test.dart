@@ -6,6 +6,7 @@ import 'package:parabeacon/controls/flight_details_page.dart';
 import 'package:parabeacon/data/flight_data.dart';
 import 'package:parabeacon/data/flight_derived_stats.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
+import 'package:parabeacon/data/xcontest_flight_upload_service.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:parabeacon/theme/app_themes.dart';
 
@@ -295,5 +296,37 @@ void main() {
     await tester.tap(find.text('☁ Upload to XContest'));
     await tester.pumpAndSettle();
     expect(uploads, 1);
+  });
+
+  testWidgets('animates the XContest upload stage for this record only', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack();
+    final progress = XContestFlightUploadService.instance.progress;
+    addTearDown(() => progress.value = null);
+    progress.value = XContestUploadProgress(
+      trackId: track.localId,
+      stage: XContestUploadStage.claiming,
+    );
+
+    await tester.pumpWidget(_app(track, _stats()));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Confirming the claim with XContest…'), findsOneWidget);
+
+    // Another record's upload must not animate this card.
+    progress.value = XContestUploadProgress(
+      trackId: 'another-track',
+      stage: XContestUploadStage.uploading,
+    );
+    await tester.pump();
+    expect(find.text('Confirming the claim with XContest…'), findsNothing);
+    expect(find.text('Sending the tracklog…'), findsNothing);
   });
 }

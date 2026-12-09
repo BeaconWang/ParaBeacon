@@ -598,6 +598,10 @@ class _MapControlState extends State<MapControl> {
   /// Drives [_thermalZoomProgress]; only alive while a ramp is in flight.
   Timer? _thermalZoomTimer;
 
+  /// Repaints the trail while the newest bubble is still growing in. Only
+  /// alive during the [kBubbleGrowSpan] that follows a recorded sample.
+  Timer? _bubbleGrowTimer;
+
   /// Turn hint shown while circling a known core, if any.
   ThermalTurnHint? _thermalHint;
 
@@ -953,6 +957,8 @@ class _MapControlState extends State<MapControl> {
   @override
   void dispose() {
     _stopThermalZoom();
+    _bubbleGrowTimer?.cancel();
+    _bubbleGrowTimer = null;
     _tileRetryTimer?.cancel();
     _serverPilotRefreshTimer?.cancel();
     _serverPilotDebounceTimer?.cancel();
@@ -1028,7 +1034,45 @@ class _MapControlState extends State<MapControl> {
   }
 
   void _onExternalChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _startBubbleGrowAnimation();
+  }
+
+  /// True while the latest recorded sample is still inside its grow-in window,
+  /// i.e. while its bubble is expanding towards its own diameter.
+  bool _hasGrowingBubble() {
+    final samples = _trackSamples();
+    if (samples.isEmpty) return false;
+    final ageSeconds =
+        DateTime.now().difference(samples.last.time).inMilliseconds / 1000.0;
+    return ageSeconds >= 0 && ageSeconds < kBubbleGrowSpan.inSeconds;
+  }
+
+  /// Repaints the map while a bubble grows in.
+  ///
+  /// The recorder appends samples at roughly 1 Hz, so without this the newest
+  /// bubble would step from zero to full size once per sample instead of
+  /// expanding smoothly. Frames are throttled to
+  /// [kBubbleGrowFrameInterval] because the trail is rebuilt from scratch on
+  /// every repaint, and the timer dies as soon as the last bubble is grown.
+  void _startBubbleGrowAnimation() {
+    if (_bubbleGrowTimer != null) return;
+    if (!mounted || !widget.showTrack || !widget.thermalBubblesEnabled) return;
+    if (!_hasGrowingBubble()) return;
+    _bubbleGrowTimer = Timer.periodic(kBubbleGrowFrameInterval, (timer) {
+      final done =
+          !mounted ||
+          !widget.showTrack ||
+          !widget.thermalBubblesEnabled ||
+          !_hasGrowingBubble();
+      if (done) {
+        timer.cancel();
+        if (identical(_bubbleGrowTimer, timer)) _bubbleGrowTimer = null;
+        return;
+      }
+      setState(() {});
+    });
   }
 
   void _onThresholdsChanged() {
@@ -2199,6 +2243,12 @@ class _MapControlState extends State<MapControl> {
   /// they stay exactly on the path - and only fade with age down to
   /// [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one minute).
   ///
+  /// Each bubble also grows in: it starts as a point when its sample is
+  /// recorded and expands at a constant rate until it reaches its own size,
+  /// which for the strongest climb (vario peaking at
+  /// [kBubbleGrowPeakVarioMps]) happens within [kBubbleGrowSpan]. From then on
+  /// its diameter is fixed - it only fades, never resizes.
+  ///
   /// Each bubble is a dark rim disc with the coloured disc drawn on top, rather
   /// than a `borderStrokeWidth`: flutter_map paints a faded circle's border
   /// *under* its fill, which hides the inner half of the stroke, so a stroked
@@ -2218,10 +2268,10 @@ class _MapControlState extends State<MapControl> {
     final now = DateTime.now();
     final rims = <CircleMarker>[];
     final bubbles = <CircleMarker>[];
-    for (var i = 0; i < samples.length; i += stride) {
+    void addBubble(int i) {
       final sample = samples[i];
       final data = sample.data;
-      if (data.hasFix != true) continue;
+      if (data.hasFix != true) return;
       final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
       final opacity = thermalBubbleOpacity(ageSeconds);
       final vario = data.verticalSpeed as double;
@@ -2231,7 +2281,11 @@ class _MapControlState extends State<MapControl> {
       );
       // Pixels, not metres: the bubbles keep the prototype's on-screen size
       // (2.6 px of sink up to 8.2 px of strong lift) at any zoom.
-      final radius = thermalBubbleRadiusPx(vario);
+      final targetRadius = thermalBubbleRadiusPx(vario);
+      // A fresh sample grows in from nothing; older ones are already at their
+      // target radius and never change again.
+      final radius = thermalBubbleGrowthRadiusPx(targetRadius, ageSeconds);
+      if (radius <= 0) return;
       rims.add(
         CircleMarker(
           point: point,
@@ -2247,6 +2301,14 @@ class _MapControlState extends State<MapControl> {
         ),
       );
     }
+
+    for (var i = 0; i < samples.length; i += stride) {
+      addBubble(i);
+    }
+    // The newest point always gets a bubble - it is the one that grows in -
+    // even when the stride thinning skipped its index.
+    if ((samples.length - 1) % stride != 0) addBubble(samples.length - 1);
+
     // Rims are listed first. flutter_map groups circles by colour and draws
     // those groups in first-seen order, so every rim is painted before any
     // coloured disc and none of them is buried under its own bubble.

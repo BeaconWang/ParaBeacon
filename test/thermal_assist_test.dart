@@ -45,6 +45,45 @@ void main() {
     expect(thermalBubbleRadiusPx(1.0), closeTo(2.6 + 1.8 / 4.3 * 5.6, 0.001));
   });
 
+  test('a bubble grows from nothing to its own size and then freezes', () {
+    final target = thermalBubbleRadiusPx(1.0);
+    // Zero at birth, then a straight ramp.
+    expect(thermalBubbleGrowthRadiusPx(target, 0), 0.0);
+    expect(thermalBubbleGrowthRadiusPx(target, 0.1), closeTo(0.82, 1e-9));
+    // Weaker climbs reach their smaller size sooner than the one-second span.
+    final weak = thermalBubbleRadiusPx(-2.0);
+    final weakFullAt = weak / kBubbleGrowRadiusPxPerSecond;
+    expect(weakFullAt, lessThan(kBubbleGrowSpan.inSeconds));
+    expect(thermalBubbleGrowthRadiusPx(weak, weakFullAt), closeTo(weak, 1e-9));
+    // Past the grow-in window the diameter never changes again.
+    for (final age in [1.0, 2.0, 60.0, 7200.0]) {
+      expect(thermalBubbleGrowthRadiusPx(target, age), target);
+    }
+    // A sample timestamped slightly in the future is already at full size.
+    expect(thermalBubbleGrowthRadiusPx(target, -0.5), target);
+  });
+
+  test('the strongest climb fills the largest diameter within one second', () {
+    // 7 m/s is past where the radius ramp saturates, so it is the worst case.
+    final strongest = thermalBubbleRadiusPx(kBubbleGrowPeakVarioMps);
+    expect(strongest, closeTo(kBubbleMaxRadiusPx, 1e-9));
+    expect(kBubbleMaxRadiusPx, closeTo(8.2, 1e-9));
+    // Still short of the maximum just before the window closes...
+    expect(
+      thermalBubbleGrowthRadiusPx(strongest, 0.99),
+      lessThan(kBubbleMaxRadiusPx),
+    );
+    // ...and fully grown exactly at its end, then unchanged for ever.
+    expect(
+      thermalBubbleGrowthRadiusPx(
+        strongest,
+        kBubbleGrowSpan.inSeconds.toDouble(),
+      ),
+      closeTo(kBubbleMaxRadiusPx, 1e-9),
+    );
+    expect(thermalBubbleGrowthRadiusPx(strongest, 30), kBubbleMaxRadiusPx);
+  });
+
   test('bubbles fade to a 20% floor and stay there', () {
     // The trail and the path both fade out over the last minute.
     expect(kBubbleFadeSpan, const Duration(seconds: 60));

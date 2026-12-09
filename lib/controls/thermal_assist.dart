@@ -40,6 +40,30 @@ const double kBubbleFloorOpacity = 0.2;
 /// minute of flight at full strength and anything older at or near the floor.
 const Duration kBubbleFadeSpan = Duration(seconds: 60);
 
+/// Largest bubble radius on the scale, in pixels: the size a sample reaches
+/// once its climb saturates the ramp (see [thermalBubbleRadiusPx]).
+const double kBubbleMaxRadiusPx = kBubbleMinRadiusPx + kBubbleLiftRadiusPx;
+
+/// Reference peak climb of the grow-in animation, in m/s. A climb that ramps
+/// from 0 to this value is the strongest case the animation has to cover: it is
+/// already past the point where the radius ramp saturates, so its bubble ends
+/// at [kBubbleMaxRadiusPx].
+const double kBubbleGrowPeakVarioMps = 7.0;
+
+/// Time a bubble takes to grow from nothing to [kBubbleMaxRadiusPx]. Every
+/// smaller bubble therefore finishes growing sooner, and no bubble is still
+/// expanding one [kBubbleGrowSpan] after it was recorded.
+const Duration kBubbleGrowSpan = Duration(seconds: 1);
+
+/// Radius the grow-in animation adds per second: the whole grow-in window is
+/// exactly what the largest bubble needs to reach [kBubbleMaxRadiusPx].
+const double kBubbleGrowRadiusPxPerSecond =
+    kBubbleMaxRadiusPx / 1.0; // kBubbleGrowSpan is one second.
+
+/// Frame interval used while a bubble is growing in. Coarser than 60 fps on
+/// purpose: the trail is rebuilt from scratch on every frame.
+const Duration kBubbleGrowFrameInterval = Duration(milliseconds: 33);
+
 /// The prototype's flight-path / bubble ramp: six discrete bands from deep
 /// blue (sink) through light blue, green and yellow to orange and red for a
 /// strong core. Used verbatim for both the path line and its bubbles.
@@ -84,6 +108,24 @@ Color thermalColorFor(double climbMps, double fade) {
 double thermalBubbleRadiusPx(double climbMps) {
   final normLift = ((climbMps + 0.8) / 4.3).clamp(0.0, 1.0);
   return kBubbleMinRadiusPx + normLift * kBubbleLiftRadiusPx;
+}
+
+/// Radius of a bubble [ageSeconds] after its sample was recorded.
+///
+/// A freshly recorded bubble grows in from nothing at a constant
+/// [kBubbleGrowRadiusPxPerSecond], so even the largest bubble on the scale -
+/// the one a climb peaking at [kBubbleGrowPeakVarioMps] produces - reaches its
+/// full diameter inside [kBubbleGrowSpan]. A weaker climb reaches its smaller
+/// [targetRadiusPx] sooner. Once the target is reached the radius stops
+/// changing and stays there for the rest of the bubble's life.
+///
+/// A sample whose timestamp sits slightly in the future (device clock behind
+/// the GPS clock) is treated as already grown rather than as a zero-radius
+/// bubble, which would otherwise hide it until the clocks realign.
+double thermalBubbleGrowthRadiusPx(double targetRadiusPx, double ageSeconds) {
+  if (ageSeconds < 0) return targetRadiusPx;
+  final grownRadius = kBubbleGrowRadiusPxPerSecond * ageSeconds;
+  return grownRadius >= targetRadiusPx ? targetRadiusPx : grownRadius;
 }
 
 /// Opacity of a bubble recorded [ageSeconds] ago: fully opaque when new, then

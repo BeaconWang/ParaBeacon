@@ -36,14 +36,31 @@ void main() {
     expect(thermalPathColorFor(8.0), const Color(0xFFDC2626));
   });
 
-  test('bubble radius follows the prototype curve in pixels', () {
-    // radius = 2.6 + normLift * 5.6, normLift = (vario + 0.8) / 4.3.
-    expect(thermalBubbleRadiusPx(4.2), closeTo(8.2, 0.001));
-    expect(thermalBubbleRadiusPx(-4.0), closeTo(2.6, 0.001));
-    expect(thermalBubbleRadiusPx(0.0), closeTo(2.6 + 0.8 / 4.3 * 5.6, 0.001));
-    // Age never changes the size - only the opacity does.
-    expect(thermalBubbleRadiusPx(1.0), closeTo(2.6 + 1.8 / 4.3 * 5.6, 0.001));
-  });
+  test(
+    'the final radius runs linearly from the minimum to twice the prototype',
+    () {
+      // Twice the prototype's 8.2 px maximum.
+      expect(kBubbleMaxRadiusPx, closeTo(16.4, 1e-9));
+      expect(kBubblePrototypeMaxRadiusPx, closeTo(8.2, 1e-9));
+      // Minimum at zero (and below), maximum at the 7 m/s peak.
+      expect(thermalBubbleRadiusPx(0.0), closeTo(kBubbleMinRadiusPx, 1e-9));
+      expect(thermalBubbleRadiusPx(-4.0), closeTo(kBubbleMinRadiusPx, 1e-9));
+      expect(
+        thermalBubbleRadiusPx(kBubbleGrowPeakVarioMps),
+        closeTo(kBubbleMaxRadiusPx, 1e-9),
+      );
+      expect(thermalBubbleRadiusPx(8.0), closeTo(kBubbleMaxRadiusPx, 1e-9));
+      // Straight line in between: half the climb gives half the span.
+      expect(
+        thermalBubbleRadiusPx(kBubbleGrowPeakVarioMps / 2),
+        closeTo((kBubbleMinRadiusPx + kBubbleMaxRadiusPx) / 2, 1e-9),
+      );
+      expect(
+        thermalBubbleRadiusPx(1.4),
+        closeTo(kBubbleMinRadiusPx + 0.2 * 13.8, 1e-9),
+      );
+    },
+  );
 
   test('a growing bubble fades in from 0 to full opacity', () {
     // The grow-in progress multiplies the age fade, so a bubble is fully
@@ -100,7 +117,7 @@ void main() {
     final target = thermalBubbleRadiusPx(1.0);
     // Zero at birth, then a straight ramp over the default two seconds.
     expect(thermalBubbleGrowthRadiusPx(target, 0), 0.0);
-    expect(thermalBubbleGrowthRadiusPx(target, 0.1), closeTo(0.41, 1e-9));
+    expect(thermalBubbleGrowthRadiusPx(target, 0.1), closeTo(0.82, 1e-9));
     // Weaker climbs reach their smaller size sooner than the full duration.
     final weak = thermalBubbleRadiusPx(-2.0);
     final weakFullAt = weak / (kBubbleMaxRadiusPx / kDefaultBubbleGrowSeconds);
@@ -120,7 +137,10 @@ void main() {
       // 7 m/s is past where the radius ramp saturates, so it is the worst case.
       final strongest = thermalBubbleRadiusPx(kBubbleGrowPeakVarioMps);
       expect(strongest, closeTo(kBubbleMaxRadiusPx, 1e-9));
-      expect(kBubbleMaxRadiusPx, closeTo(8.2, 1e-9));
+      expect(
+        kBubbleMaxRadiusPx,
+        closeTo(2 * kBubblePrototypeMaxRadiusPx, 1e-9),
+      );
       for (final duration in [0.5, 1.0, kDefaultBubbleGrowSeconds, 5.0]) {
         // Still short of the maximum just before the window closes...
         expect(

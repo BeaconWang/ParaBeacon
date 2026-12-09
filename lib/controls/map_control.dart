@@ -2245,11 +2245,12 @@ class _MapControlState extends State<MapControl> {
   /// Builds the bubble trail along the recorded path, with the prototype's
   /// geometry and colours.
   ///
-  /// Every sampled position becomes a circle sized by its climb rate (2.6-8.2
-  /// px) and tinted with the prototype's see-you ramp. The trail keeps growing
-  /// for as long as the flight is recorded: bubbles never drift with the wind -
-  /// they stay exactly on the path - and only fade with age down to
-  /// [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one minute).
+  /// Every sampled position becomes a circle sized by its climb rate (2.6-16.4
+  /// px, linear in between) and tinted with the prototype's see-you ramp. The
+  /// trail keeps growing for as long as the flight is recorded: bubbles never
+  /// drift with the wind - they stay exactly on the path - and only fade with
+  /// age down to [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one
+  /// minute).
   ///
   /// Each bubble also grows in: it starts as a transparent point when its
   /// sample is recorded and expands at a constant rate while fading up to full
@@ -2287,8 +2288,8 @@ class _MapControlState extends State<MapControl> {
         LatLng(data.latitude, data.longitude),
         widget.tileSource,
       );
-      // Pixels, not metres: the bubbles keep the prototype's on-screen size
-      // (2.6 px of sink up to 8.2 px of strong lift) at any zoom.
+      // Pixels, not metres: the bubbles keep their on-screen size (2.6 px of
+      // sink up to 16.4 px of strong lift) at any zoom.
       final targetRadius = thermalBubbleRadiusPx(vario);
       // A fresh sample grows in from nothing; older ones are already at their
       // target radius and never change again.

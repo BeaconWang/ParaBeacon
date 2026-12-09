@@ -6,10 +6,11 @@ import 'dart:ui';
 // ramp, the 2.6-8.2 px bubble geometry, the strong-lift thresholds and the
 // zoom gain.
 //
-// Two behaviours are deliberately different from the prototype, per later
-// requests: bubbles never drift with the wind (so they trace the path exactly)
-// and they fade with age down to a floor of kBubbleFloorOpacity instead of
-// shrinking to nothing.
+// Three behaviours are deliberately different from the prototype, per later
+// requests: bubbles never drift with the wind (so they trace the path exactly),
+// they fade with age down to a floor of kBubbleFloorOpacity instead of
+// shrinking to nothing, and they grow in over a configurable duration up to
+// twice the prototype's diameter.
 
 /// Turn correction the assistant suggests while circling a known core:
 /// steer further into the core, or widen the circle to keep it inside.
@@ -26,11 +27,12 @@ const double kThermalStrongLiftReleaseMps = 1.8;
 /// Extra zoom levels applied on top of the current zoom while lift is strong.
 const double kThermalZoomLevels = 1.6;
 
-/// Bubble geometry of the prototype, in screen pixels:
-/// `radius = 2.6 + normLift * 5.6`, so a bubble is never smaller than 2.6 px
-/// and never larger than 8.2 px.
+/// Smallest bubble radius, in screen pixels: what a sinking or level sample
+/// settles at.
 const double kBubbleMinRadiusPx = 2.6;
-const double kBubbleLiftRadiusPx = 5.6;
+
+/// Largest bubble radius the prototype drew, in screen pixels (2.6 + 5.6).
+const double kBubblePrototypeMaxRadiusPx = 8.2;
 
 /// Opacity the oldest bubbles settle at, so the trail never disappears.
 const double kBubbleFloorOpacity = 0.2;
@@ -40,14 +42,14 @@ const double kBubbleFloorOpacity = 0.2;
 /// minute of flight at full strength and anything older at or near the floor.
 const Duration kBubbleFadeSpan = Duration(seconds: 60);
 
-/// Largest bubble radius on the scale, in pixels: the size a sample reaches
-/// once its climb saturates the ramp (see [thermalBubbleRadiusPx]).
-const double kBubbleMaxRadiusPx = kBubbleMinRadiusPx + kBubbleLiftRadiusPx;
+/// Largest bubble radius on the scale, in pixels: twice the prototype's, so a
+/// strong core stays readable at a glance. A sample reaches it at
+/// [kBubbleGrowPeakVarioMps] and stays there above it.
+const double kBubbleMaxRadiusPx = 2 * kBubblePrototypeMaxRadiusPx;
 
-/// Reference peak climb of the grow-in animation, in m/s. A climb that ramps
-/// from 0 to this value is the strongest case the animation has to cover: it is
-/// already past the point where the radius ramp saturates, so its bubble ends
-/// at [kBubbleMaxRadiusPx].
+/// Reference peak climb, in m/s: the climb rate at which the bubble reaches
+/// [kBubbleMaxRadiusPx], and therefore also the strongest case the grow-in
+/// animation has to cover.
 const double kBubbleGrowPeakVarioMps = 7.0;
 
 /// Default time a bubble takes to grow from nothing to [kBubbleMaxRadiusPx],
@@ -99,13 +101,18 @@ Color thermalColorFor(double climbMps, double fade) {
   return Color.fromARGB(alpha, 255, g, 0);
 }
 
-/// Bubble radius in screen pixels for a sample that was climbing at
-/// [climbMps]: the prototype's curve, where the climb rate alone sets the size
-/// (2.6 px of sink up to 8.2 px of strong lift). Age is expressed through
-/// [thermalBubbleOpacity] instead of shrinking the bubble.
+/// Settled bubble radius in screen pixels for a sample that was climbing at
+/// [climbMps].
+///
+/// The final size varies *linearly* from [kBubbleMinRadiusPx] at 0 m/s (and for
+/// any sink) to [kBubbleMaxRadiusPx] at [kBubbleGrowPeakVarioMps], and stays at
+/// the maximum for anything stronger. Age is expressed through
+/// [thermalBubbleOpacity] instead of shrinking the bubble, and the grow-in is
+/// applied separately by [thermalBubbleGrowthRadiusPx].
 double thermalBubbleRadiusPx(double climbMps) {
-  final normLift = ((climbMps + 0.8) / 4.3).clamp(0.0, 1.0);
-  return kBubbleMinRadiusPx + normLift * kBubbleLiftRadiusPx;
+  final normLift = (climbMps / kBubbleGrowPeakVarioMps).clamp(0.0, 1.0);
+  return kBubbleMinRadiusPx +
+      normLift * (kBubbleMaxRadiusPx - kBubbleMinRadiusPx);
 }
 
 /// Radius of a bubble [ageSeconds] after its sample was recorded.

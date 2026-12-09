@@ -1799,13 +1799,13 @@ abstract class AppLocalizations {
   /// No description provided for @xcontestUploadStatusPrivate.
   ///
   /// In en, this message translates to:
-  /// **'Uploaded (Private)'**
+  /// **'Private'**
   String get xcontestUploadStatusPrivate;
 
   /// No description provided for @xcontestUploadStatusPublic.
   ///
   /// In en, this message translates to:
-  /// **'Uploaded (Public)'**
+  /// **'Public'**
   String get xcontestUploadStatusPublic;
 
   /// No description provided for @xcontestUploadStatusFailed.
@@ -1817,7 +1817,7 @@ abstract class AppLocalizations {
   /// No description provided for @xcontestUploadStatusAlreadyUploaded.
   ///
   /// In en, this message translates to:
-  /// **'Already on XContest'**
+  /// **'Uploaded'**
   String get xcontestUploadStatusAlreadyUploaded;
 
   /// No description provided for @xcontestUploadButton.
@@ -1849,6 +1849,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exceeds the XContest 14-day valid claim period and may not count toward points.'**
   String get xcontestUpload14DayWarning;
+
+  /// No description provided for @xcontestUploadExpiredDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Flights older than 14 days can no longer be uploaded to XContest.'**
+  String get xcontestUploadExpiredDisabled;
 
   /// No description provided for @xcontestUploadGlider.
   ///
@@ -3601,6 +3607,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove completed flight records shorter than the selected duration'**
   String get autoDeleteShortFlightsSubtitle;
+
+  /// No description provided for @lowBatteryProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-battery protection'**
+  String get lowBatteryProtection;
+
+  /// No description provided for @lowBatteryProtectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn when the device battery drops below 15% and save the flight automatically below 5%'**
+  String get lowBatteryProtectionSubtitle;
 
   /// No description provided for @shortFlightThreshold.
   ///
@@ -7178,6 +7196,12 @@ abstract class AppLocalizations {
   /// **'Show N latest thermals'**
   String get settingLatestThermals;
 
+  /// No description provided for @settingBubbleGrowDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubble growth duration (0 = instant)'**
+  String get settingBubbleGrowDuration;
+
   /// No description provided for @settingShowTrack.
   ///
   /// In en, this message translates to:
@@ -8054,6 +8078,78 @@ abstract class AppLocalizations {
   /// **'Import library (.pbflights.zip)'**
   String get flightsImportLibrary;
 
+  /// No description provided for @flightRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted flight found'**
+  String get flightRecoveryTitle;
+
+  /// No description provided for @flightRecoveryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped without a landing, so this flight never reached the flight log. Restore it?'**
+  String get flightRecoveryBody;
+
+  /// No description provided for @flightRecoveryRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get flightRecoveryRestore;
+
+  /// No description provided for @flightRecoveryDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get flightRecoveryDiscard;
+
+  /// No description provided for @flightRecoveryFromServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from server'**
+  String get flightRecoveryFromServer;
+
+  /// No description provided for @flightRecoveryRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {count} interrupted flights.'**
+  String flightRecoveryRestored(int count);
+
+  /// No description provided for @flightRecoveryDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted flight discarded.'**
+  String get flightRecoveryDiscarded;
+
+  /// No description provided for @flightRecoveryMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} interrupted flights'**
+  String flightRecoveryMulti(int count);
+
+  /// No description provided for @flightBatteryWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery at {level}%. Connect a charger to keep recording.'**
+  String flightBatteryWarning(int level);
+
+  /// No description provided for @flightBatteryCriticalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery critically low'**
+  String get flightBatteryCriticalTitle;
+
+  /// No description provided for @flightBatteryCriticalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery at {level}%. Recording was stopped and the flight saved.'**
+  String flightBatteryCriticalBody(int level);
+
+  /// No description provided for @flightBatteryCriticalBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'A safety copy was written to:\n{path}'**
+  String flightBatteryCriticalBackup(String path);
+
   /// No description provided for @flightsImportParaBeaconServer.
   ///
   /// In en, this message translates to:
@@ -8091,26 +8187,60 @@ abstract class AppLocalizations {
   /// No description provided for @flightsSyncParaBeaconServerResult.
   ///
   /// In en, this message translates to:
-  /// **'Synchronized {synced} flight records with ParaBeacon Server.'**
-  String flightsSyncParaBeaconServerResult(int synced);
+  /// **'Uploaded {uploaded} new flight records · {upToDate} already on the server · removed {removed} stale server records.'**
+  String flightsSyncParaBeaconServerResult(
+    int uploaded,
+    int upToDate,
+    int removed,
+  );
 
   /// No description provided for @flightsSyncConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Replace server flight records?'**
+  /// **'Sync flight records to ParaBeacon Server?'**
   String get flightsSyncConfirmTitle;
 
   /// No description provided for @flightsSyncConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This makes the server match the flight records on this device. Server records not present here will be deleted. If this device has no records, all server flight records will be cleared.'**
+  /// **'Only flight records the server does not have yet are uploaded, so already synchronized flights are not sent again. Server records that no longer exist on this device are removed.'**
   String get flightsSyncConfirmMessage;
 
   /// No description provided for @flightsSyncConfirmAction.
   ///
   /// In en, this message translates to:
-  /// **'Sync and replace'**
+  /// **'Sync now'**
   String get flightsSyncConfirmAction;
+
+  /// No description provided for @paraBeaconSyncStatusNotSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced'**
+  String get paraBeaconSyncStatusNotSynced;
+
+  /// No description provided for @paraBeaconSyncStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get paraBeaconSyncStatusUnknown;
+
+  /// No description provided for @paraBeaconSyncStatusSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get paraBeaconSyncStatusSyncing;
+
+  /// No description provided for @paraBeaconSyncStatusSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get paraBeaconSyncStatusSynced;
+
+  /// No description provided for @paraBeaconSyncStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get paraBeaconSyncStatusFailed;
 
   /// No description provided for @flightsParaBeaconServerFailed.
   ///
@@ -8933,6 +9063,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share card'**
   String get flightExportShareCard;
+
+  /// No description provided for @flightDetailServerUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to ParaBeacon Server'**
+  String get flightDetailServerUpload;
+
+  /// No description provided for @flightDetailServerUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading…'**
+  String get flightDetailServerUploading;
+
+  /// No description provided for @flightDetailServerUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'On ParaBeacon Server'**
+  String get flightDetailServerUploaded;
+
+  /// No description provided for @flightDetailServerUploadDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight record uploaded to ParaBeacon Server.'**
+  String get flightDetailServerUploadDone;
+
+  /// No description provided for @flightDetailServerUploadUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This ParaBeacon Server does not accept single-flight uploads.'**
+  String get flightDetailServerUploadUnsupported;
 
   /// No description provided for @flightShareCardNoTrack.
   ///
@@ -12205,6 +12365,504 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tactical grid (no basemap)'**
   String get airspaceMapSourceGrid;
+
+  /// No description provided for @airspaceAlertApproaching.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace nearby'**
+  String get airspaceAlertApproaching;
+
+  /// No description provided for @airspaceAlertImminent.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace entry imminent'**
+  String get airspaceAlertImminent;
+
+  /// No description provided for @airspaceAlertInside.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside airspace'**
+  String get airspaceAlertInside;
+
+  /// No description provided for @airspaceAlertDistanceToBoundary.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} to boundary'**
+  String airspaceAlertDistanceToBoundary(String distance);
+
+  /// No description provided for @airspaceAlertAboveCeiling.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} above ceiling'**
+  String airspaceAlertAboveCeiling(String distance);
+
+  /// No description provided for @airspaceAlertBelowFloor.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} below floor'**
+  String airspaceAlertBelowFloor(String distance);
+
+  /// No description provided for @airspaceAlertWithinBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Within altitude band'**
+  String get airspaceAlertWithinBand;
+
+  /// No description provided for @airspaceAlertEntryIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry in {seconds}'**
+  String airspaceAlertEntryIn(String seconds);
+
+  /// No description provided for @airspaceAlertNoEntryProjected.
+  ///
+  /// In en, this message translates to:
+  /// **'No entry projected'**
+  String get airspaceAlertNoEntryProjected;
+
+  /// No description provided for @airspaceAlertSnooze.
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze'**
+  String get airspaceAlertSnooze;
+
+  /// No description provided for @airspaceAlertSnoozeFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze {duration}'**
+  String airspaceAlertSnoozeFor(String duration);
+
+  /// No description provided for @airspaceAlertDismissToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss for today'**
+  String get airspaceAlertDismissToday;
+
+  /// No description provided for @airspaceAlertRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get airspaceAlertRestore;
+
+  /// No description provided for @airspaceAlertRestoreAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore all'**
+  String get airspaceAlertRestoreAll;
+
+  /// No description provided for @airspaceAlertDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace alert'**
+  String get airspaceAlertDetailsTitle;
+
+  /// No description provided for @airspaceAlertSectionAirspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace'**
+  String get airspaceAlertSectionAirspace;
+
+  /// No description provided for @airspaceAlertSectionPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative position'**
+  String get airspaceAlertSectionPosition;
+
+  /// No description provided for @airspaceAlertHorizontalDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal distance'**
+  String get airspaceAlertHorizontalDistance;
+
+  /// No description provided for @airspaceAlertVerticalClearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical clearance'**
+  String get airspaceAlertVerticalClearance;
+
+  /// No description provided for @airspaceAlertEntryTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Projected entry'**
+  String get airspaceAlertEntryTime;
+
+  /// No description provided for @airspaceAlertStatusClear.
+  ///
+  /// In en, this message translates to:
+  /// **'No airspace alert'**
+  String get airspaceAlertStatusClear;
+
+  /// No description provided for @airspaceAlertClassCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Class {code}'**
+  String airspaceAlertClassCode(String code);
+
+  /// No description provided for @airspaceAlertBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Band'**
+  String get airspaceAlertBand;
+
+  /// No description provided for @airspaceAlertBandValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{floor} – {ceiling}'**
+  String airspaceAlertBandValue(String floor, String ceiling);
+
+  /// No description provided for @airspaceAlertActiveHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Active hours'**
+  String get airspaceAlertActiveHours;
+
+  /// No description provided for @airspaceAlertFrequencyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency'**
+  String get airspaceAlertFrequencyLabel;
+
+  /// No description provided for @airspaceAlertNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get airspaceAlertNoteLabel;
+
+  /// No description provided for @airspaceAlertAltitudeReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Altitude reference'**
+  String get airspaceAlertAltitudeReference;
+
+  /// No description provided for @airspaceAlertRefAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get airspaceAlertRefAutomatic;
+
+  /// No description provided for @airspaceAlertRefBarometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Barometric MSL'**
+  String get airspaceAlertRefBarometric;
+
+  /// No description provided for @airspaceAlertRefGps.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS MSL'**
+  String get airspaceAlertRefGps;
+
+  /// No description provided for @airspaceAlertRefMsl.
+  ///
+  /// In en, this message translates to:
+  /// **'Effective MSL'**
+  String get airspaceAlertRefMsl;
+
+  /// No description provided for @airspaceAlertMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm muted'**
+  String get airspaceAlertMuted;
+
+  /// No description provided for @airspaceAlertSilencedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} silenced'**
+  String airspaceAlertSilencedHint(int count);
+
+  /// No description provided for @airspaceAlertManageSilenced.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage silenced airspaces'**
+  String get airspaceAlertManageSilenced;
+
+  /// No description provided for @airspaceAlertSilencedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Silenced airspaces'**
+  String get airspaceAlertSilencedTitle;
+
+  /// No description provided for @airspaceAlertSilencedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No airspace alerts are silenced right now.'**
+  String get airspaceAlertSilencedEmpty;
+
+  /// No description provided for @airspaceAlertSilencedSnoozed.
+  ///
+  /// In en, this message translates to:
+  /// **'Snoozed until {time}'**
+  String airspaceAlertSilencedSnoozed(String time);
+
+  /// No description provided for @airspaceAlertSilencedDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissed until midnight'**
+  String get airspaceAlertSilencedDismissed;
+
+  /// No description provided for @airspaceAlertSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace alerts'**
+  String get airspaceAlertSettingsTitle;
+
+  /// No description provided for @airspaceAlertSettingsEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace proximity & intrusion alerts'**
+  String get airspaceAlertSettingsEnabled;
+
+  /// No description provided for @airspaceAlertSettingsEnabledSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn before entering an airspace, and while inside it.'**
+  String get airspaceAlertSettingsEnabledSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsProximity.
+  ///
+  /// In en, this message translates to:
+  /// **'Far proximity distance'**
+  String get airspaceAlertSettingsProximity;
+
+  /// No description provided for @airspaceAlertSettingsProximitySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the advisory banner when a boundary is this close.'**
+  String get airspaceAlertSettingsProximitySubtitle;
+
+  /// No description provided for @airspaceAlertSettingsVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Altitude proximity band'**
+  String get airspaceAlertSettingsVertical;
+
+  /// No description provided for @airspaceAlertSettingsVerticalSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical clearance still counted as near the airspace band.'**
+  String get airspaceAlertSettingsVerticalSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsImminent.
+  ///
+  /// In en, this message translates to:
+  /// **'Imminent warning'**
+  String get airspaceAlertSettingsImminent;
+
+  /// No description provided for @airspaceAlertSettingsImminentSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Escalate to an audio warning when entry is projected within this time.'**
+  String get airspaceAlertSettingsImminentSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsSnooze.
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze duration'**
+  String get airspaceAlertSettingsSnooze;
+
+  /// No description provided for @airspaceAlertSettingsRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Intrusion alarm repeat interval'**
+  String get airspaceAlertSettingsRepeat;
+
+  /// No description provided for @airspaceAlertSettingsMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute alarms'**
+  String get airspaceAlertSettingsMute;
+
+  /// No description provided for @airspaceAlertSettingsMuteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the banner but stop the audio.'**
+  String get airspaceAlertSettingsMuteSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsRespectVarioMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow vario mute'**
+  String get airspaceAlertSettingsRespectVarioMute;
+
+  /// No description provided for @airspaceAlertSettingsRespectVarioMuteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence airspace audio while the vario is muted.'**
+  String get airspaceAlertSettingsRespectVarioMuteSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsDuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower vario while alarming'**
+  String get airspaceAlertSettingsDuck;
+
+  /// No description provided for @airspaceAlertSettingsDuckSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Duck the climb tone so the intrusion alarm stays intelligible.'**
+  String get airspaceAlertSettingsDuckSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken warnings (offline voice)'**
+  String get airspaceAlertSettingsVoice;
+
+  /// No description provided for @airspaceAlertSettingsVoiceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Announce proximity and intrusion with the device voice so you can keep your eyes outside the cockpit.'**
+  String get airspaceAlertSettingsVoiceSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsVoiceApproaching.
+  ///
+  /// In en, this message translates to:
+  /// **'Announce approaching airspace'**
+  String get airspaceAlertSettingsVoiceApproaching;
+
+  /// No description provided for @airspaceAlertSettingsVoiceApproachingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak once when a boundary enters the far-proximity band.'**
+  String get airspaceAlertSettingsVoiceApproachingSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsVoiceRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Intrusion reminder interval'**
+  String get airspaceAlertSettingsVoiceRepeat;
+
+  /// No description provided for @airspaceAlertSettingsVoiceRepeatSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How often the inside-airspace warning is repeated.'**
+  String get airspaceAlertSettingsVoiceRepeatSubtitle;
+
+  /// No description provided for @airspaceAlertVoicePhrases.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice phrases'**
+  String get airspaceAlertVoicePhrases;
+
+  /// No description provided for @airspaceAlertVoicePhrasesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken in the app language ({language}). Each language keeps its own wording.'**
+  String airspaceAlertVoicePhrasesSubtitle(String language);
+
+  /// No description provided for @airspaceAlertVoicePhraseApproaching.
+  ///
+  /// In en, this message translates to:
+  /// **'Approaching airspace'**
+  String get airspaceAlertVoicePhraseApproaching;
+
+  /// No description provided for @airspaceAlertVoicePhraseImminent.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry imminent'**
+  String get airspaceAlertVoicePhraseImminent;
+
+  /// No description provided for @airspaceAlertVoicePhraseInside.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside airspace'**
+  String get airspaceAlertVoicePhraseInside;
+
+  /// No description provided for @airspaceAlertVoicePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview: {text}'**
+  String airspaceAlertVoicePreview(String text);
+
+  /// No description provided for @airspaceAlertVoiceEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit phrase'**
+  String get airspaceAlertVoiceEdit;
+
+  /// No description provided for @airspaceAlertVoiceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get airspaceAlertVoiceReset;
+
+  /// No description provided for @airspaceAlertVoicePlaceholders.
+  ///
+  /// In en, this message translates to:
+  /// **'Placeholders: {tokens}'**
+  String airspaceAlertVoicePlaceholders(String tokens);
+
+  /// No description provided for @airspaceAlertSettingsAltitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Altitude reference'**
+  String get airspaceAlertSettingsAltitude;
+
+  /// No description provided for @airspaceAlertSettingsAltitudeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which altitude is compared with the airspace floor and ceiling (metres MSL).'**
+  String get airspaceAlertSettingsAltitudeSubtitle;
+
+  /// No description provided for @airspaceAlertSettingsHideAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore airspaces above'**
+  String get airspaceAlertSettingsHideAbove;
+
+  /// No description provided for @airspaceAlertSettingsHideAboveSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Volumes whose floor is higher are not evaluated.'**
+  String get airspaceAlertSettingsHideAboveSubtitle;
+
+  /// No description provided for @airspaceAlertOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get airspaceAlertOff;
+
+  /// No description provided for @airspaceAlertStatusNoFix.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts paused — no GPS fix'**
+  String get airspaceAlertStatusNoFix;
+
+  /// No description provided for @airspaceAlertStatusPoorAccuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts paused — low GPS accuracy'**
+  String get airspaceAlertStatusPoorAccuracy;
+
+  /// No description provided for @airspaceAlertDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Airspace alerts are situational-awareness and navigation aids only. Accuracy depends on airspace data currency, the selected altitude reference, and GPS/sensor accuracy. They do not replace pilot see-and-avoid or legal airspace compliance.'**
+  String get airspaceAlertDisclaimer;
+
+  /// No description provided for @airspaceAlertSurfaceFloor.
+  ///
+  /// In en, this message translates to:
+  /// **'SFC'**
+  String get airspaceAlertSurfaceFloor;
+
+  /// No description provided for @airspaceAlertUnlimitedCeiling.
+  ///
+  /// In en, this message translates to:
+  /// **'UNL'**
+  String get airspaceAlertUnlimitedCeiling;
+
+  /// No description provided for @airspaceAlertSecondsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} s'**
+  String airspaceAlertSecondsShort(int count);
+
+  /// No description provided for @airspaceAlertMinutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String airspaceAlertMinutesShort(int count);
 }
 
 class _AppLocalizationsDelegate

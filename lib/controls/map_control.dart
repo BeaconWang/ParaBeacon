@@ -8,6 +8,8 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../audio/vario_audio_service.dart';
 import '../audio/vario_sound_settings.dart';
+import '../data/airspace_alert/airspace_alert_engine.dart';
+import '../data/airspace_alert_store.dart';
 import '../data/airspace_editor_store.dart';
 import '../data/airspace_store.dart';
 import '../data/competition/competition_task.dart';
@@ -328,6 +330,11 @@ class MapControl extends StatefulWidget {
   /// Play a chime when the assistant detects a strong climb.
   final bool thermalActionSound;
 
+  /// How long, in seconds, a trail bubble takes to grow from nothing to its
+  /// own diameter. 0 disables the grow-in. Bounded by
+  /// [kDefaultBubbleGrowSeconds]/[kMaxBubbleGrowSeconds] on the settings side.
+  final double bubbleGrowSeconds;
+
   /// Draw airspace volumes: the OpenAir file *and* the pilot's own
   /// airspace-editor library. Toggled by the control's "Show airspace" setting;
   /// when false no airspace layer is built at all.
@@ -448,6 +455,7 @@ class MapControl extends StatefulWidget {
     this.thermalAssist = 'bubbles',
     this.thermalDetect = true,
     this.thermalActionSound = false,
+    this.bubbleGrowSeconds = kDefaultBubbleGrowSeconds,
     this.showAirspace = true,
     this.airspaceCount = 20,
     this.trackUp = false,
@@ -540,8 +548,14 @@ class _MapControlState extends State<MapControl> {
   /// moves (calling [MapController.move] before the first frame throws).
   bool _ready = false;
 
-  /// Current map rotation in degrees (0 = north up). Tracked so we can show
-  /// a "reset north" affordance whenever the user has rotated the map.
+  /// Current map rotation in degrees (0 = north up), mirrored from
+  /// [MapCamera.rotation].
+  ///
+  /// Convention: a positive rotation turns the map content clockwise on screen
+  /// (flutter_map wraps every layer in `Transform.rotate(angle: rotationRad)`),
+  /// so a map bearing `b` is drawn at the screen angle `b + rotation`. Screen
+  /// fixed overlays that must keep pointing at a true bearing therefore have to
+  /// be rotated by `+rotation` too - not by `-rotation`.
   double _rotationDeg = 0.0;
 
   /// Current zoom level, mirrored from the camera so the readout and zoom
@@ -590,6 +604,11 @@ class _MapControlState extends State<MapControl> {
   /// Drives [_thermalZoomProgress]; only alive while a ramp is in flight.
   Timer? _thermalZoomTimer;
 
+  /// Repaints the trail while the newest bubble is still growing in. Only
+  /// alive during the [MapControl.bubbleGrowSeconds] that follow a recorded
+  /// sample.
+  Timer? _bubbleGrowTimer;
+
   /// Turn hint shown while circling a known core, if any.
   ThermalTurnHint? _thermalHint;
 
@@ -599,6 +618,15 @@ class _MapControlState extends State<MapControl> {
   /// Latest airspace proximity list (drives boundary colouring).
   List<AirspaceProximity> _airspaceProximity = const [];
   StreamSubscription<List<AirspaceProximity>>? _airspaceSub;
+
+  /// Memoised airspace layers plus the signature they were built from, so a
+  /// rebuild triggered by unrelated state does not re-plot the airspace set.
+  Object? _airspaceLayerSignature;
+  List<Widget> _airspaceLayerCache = const [];
+
+  /// Identity-keyed proximity lookup, rebuilt only when a new list arrives.
+  List<AirspaceProximity>? _airspaceProximityCacheKey;
+  Map<Airspace, AirspaceProximity> _airspaceProximityIndex = const {};
 
   /// Live vario thresholds used by the map legend. The track and gradient
   /// colors use the shared Vario bar palette.
@@ -631,6 +659,9 @@ class _MapControlState extends State<MapControl> {
     // changes so newly drawn or enabled volumes appear without user action.
     AirspaceStore.instance.addListener(_onExternalChange);
     AirspaceEditorStore.instance.addListener(_onExternalChange);
+    // Highlight the volume that is currently triggering an airspace alert (the
+    // store publishes one deduplicated state per evaluation, not per fix).
+    AirspaceAlertStore.instance.addListener(_onExternalChange);
     unawaited(CompetitionTaskStore.instance.load());
     CompetitionTaskServerService.currentTaskOwnerId.addListener(
       _onCurrentTaskOwnerChanged,
@@ -911,8 +942,9 @@ class _MapControlState extends State<MapControl> {
     // re-apply the heading rotation when entering it.
     if (oldWidget.trackUp != widget.trackUp) {
       if (!widget.trackUp && _ready) {
-        _map.rotate(0);
-        _rotationDeg = 0;
+        // "North up" must really be north up: clear any rotation left over from
+        // track-up or from a two-finger twist.
+        _snapToNorth();
       } else if (widget.trackUp) {
         final p = _lastWgs;
         if (p != null) _maybeFollow(p);
@@ -932,6 +964,8 @@ class _MapControlState extends State<MapControl> {
   @override
   void dispose() {
     _stopThermalZoom();
+    _bubbleGrowTimer?.cancel();
+    _bubbleGrowTimer = null;
     _tileRetryTimer?.cancel();
     _serverPilotRefreshTimer?.cancel();
     _serverPilotDebounceTimer?.cancel();
@@ -945,6 +979,7 @@ class _MapControlState extends State<MapControl> {
     _airspaceSub?.cancel();
     AirspaceStore.instance.removeListener(_onExternalChange);
     AirspaceEditorStore.instance.removeListener(_onExternalChange);
+    AirspaceAlertStore.instance.removeListener(_onExternalChange);
     OfflineTilesService.instance.revision.removeListener(_onExternalChange);
     FlightRecorder.instance.removeListener(_onExternalChange);
     LandingPointStore.instance.removeListener(_onExternalChange);
@@ -1006,7 +1041,46 @@ class _MapControlState extends State<MapControl> {
   }
 
   void _onExternalChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _startBubbleGrowAnimation();
+  }
+
+  /// True while the latest recorded sample is still inside its grow-in window,
+  /// i.e. while its bubble is expanding towards its own diameter.
+  bool _hasGrowingBubble() {
+    if (!(widget.bubbleGrowSeconds > 0)) return false;
+    final samples = _trackSamples();
+    if (samples.isEmpty) return false;
+    final ageSeconds =
+        DateTime.now().difference(samples.last.time).inMilliseconds / 1000.0;
+    return ageSeconds >= 0 && ageSeconds < widget.bubbleGrowSeconds;
+  }
+
+  /// Repaints the map while a bubble grows in.
+  ///
+  /// The recorder appends samples at roughly 1 Hz, so without this the newest
+  /// bubble would step from zero to full size once per sample instead of
+  /// expanding smoothly. Frames are throttled to
+  /// [kBubbleGrowFrameInterval] because the trail is rebuilt from scratch on
+  /// every repaint, and the timer dies as soon as the last bubble is grown.
+  void _startBubbleGrowAnimation() {
+    if (_bubbleGrowTimer != null) return;
+    if (!mounted || !widget.showTrack || !widget.thermalBubblesEnabled) return;
+    if (!_hasGrowingBubble()) return;
+    _bubbleGrowTimer = Timer.periodic(kBubbleGrowFrameInterval, (timer) {
+      final done =
+          !mounted ||
+          !widget.showTrack ||
+          !widget.thermalBubblesEnabled ||
+          !_hasGrowingBubble();
+      if (done) {
+        timer.cancel();
+        if (identical(_bubbleGrowTimer, timer)) _bubbleGrowTimer = null;
+        return;
+      }
+      setState(() {});
+    });
   }
 
   void _onThresholdsChanged() {
@@ -1027,8 +1101,10 @@ class _MapControlState extends State<MapControl> {
       if (!mounted || !_ready || !_follow) return;
       final shifted = _shift(pos, widget.tileSource);
       if (widget.trackUp) {
-        // flutter_map rotation is measured counter-clockwise, so to bring the
-        // heading (clockwise from north) to the top we rotate by -heading.
+        // A map bearing is drawn at screen angle `bearing + rotation`, so a
+        // positive camera rotation turns the map clockwise. To bring the
+        // heading (clockwise from north) to the top we need to turn the map
+        // the other way, i.e. rotate by -heading.
         _map.moveAndRotate(shifted, _map.camera.zoom, -_lastHeading);
       } else {
         _map.move(shifted, _map.camera.zoom);
@@ -1547,7 +1623,9 @@ class _MapControlState extends State<MapControl> {
               showSpeed: false,
             ),
             headingDegrees: pilot.headingDegrees,
-            screenRotationDegrees: _rotationDeg,
+            // The marker is already inside flutter_map's rotated layer, so the
+            // camera rotation must not be applied a second time here.
+            screenRotationDegrees: 0,
           ),
         ),
       for (final pilot in freshServerPilots)
@@ -1571,7 +1649,8 @@ class _MapControlState extends State<MapControl> {
               showSpeed: widget.showPilotSpeed,
             ),
             headingDegrees: _publicPilotCourse(pilot, publicPilotNow),
-            screenRotationDegrees: _rotationDeg,
+            // See the note above: the layer rotation is applied by flutter_map.
+            screenRotationDegrees: 0,
           ),
         ),
     ];
@@ -1598,6 +1677,18 @@ class _MapControlState extends State<MapControl> {
                 initialZoom: widget.initialZoom,
                 minZoom: 2,
                 maxZoom: src.maxZoom,
+                // "North up" is a promise: no two-finger twist may knock the
+                // map off north (a slight accidental rotation used to leave the
+                // north arrow pointing somewhere else). Track-up drives the
+                // rotation itself, so gestures stay free there.
+                interactionOptions: InteractionOptions(
+                  flags: widget.trackUp
+                      ? InteractiveFlag.all
+                      : InteractiveFlag.all & ~InteractiveFlag.rotate,
+                  cursorKeyboardRotationOptions: widget.trackUp
+                      ? const CursorKeyboardRotationOptions()
+                      : CursorKeyboardRotationOptions.disabled(),
+                ),
                 onTap: widget.onMapTap == null
                     ? null
                     : (tapPosition, point) =>
@@ -1628,6 +1719,12 @@ class _MapControlState extends State<MapControl> {
                 },
                 onMapReady: () {
                   _ready = true;
+                  // A map recreated while "North up" is selected must not
+                  // inherit a rotation from the previous camera.
+                  if (!widget.trackUp && _map.camera.rotation != 0) {
+                    _map.rotate(0);
+                    _rotationDeg = 0;
+                  }
                   final pendingZoom = _pendingConfiguredZoom;
                   _pendingConfiguredZoom = null;
                   if (pendingZoom != null) _applyConfiguredZoom(pendingZoom);
@@ -1707,10 +1804,11 @@ class _MapControlState extends State<MapControl> {
                         width: 40 * widget.pilotArrowCoef,
                         height: 40 * widget.pilotArrowCoef,
                         child: _HeadingMarker(
-                          // In track-up mode the map itself is rotated so the
-                          // heading points up; the arrow then stays fixed
-                          // pointing up (relative to the rotated map).
-                          heading: widget.trackUp ? 0 : heading,
+                          // Markers sit inside flutter_map's rotated layer, so
+                          // the bearing is expressed in map space: the layer
+                          // rotation already places it correctly on screen in
+                          // both north-up and track-up mode.
+                          heading: heading,
                           color: theme.colorScheme.primary,
                         ),
                       ),
@@ -1769,8 +1867,8 @@ class _MapControlState extends State<MapControl> {
               top: (hasFix && widget.showStatus) ? 34 : 8,
               child: _WindIndicator(
                 wind: _wind!,
-                // In track-up mode the arrow must be counter-rotated so it
-                // still points at the true wind direction on screen.
+                // On a rotated (track-up) map the arrow follows the camera
+                // rotation so it still points at the true wind direction.
                 mapRotationDeg: _rotationDeg,
                 color: theme.colorScheme.onSurfaceVariant,
                 background: theme.colorScheme.surface.withAlpha(180),
@@ -2012,10 +2110,15 @@ class _MapControlState extends State<MapControl> {
 
   /// Rotates the map back to north-up. No-op when the map isn't ready or is
   /// already aligned.
-  void _resetNorth() {
-    if (!_ready) return;
-    _map.rotate(0);
-    setState(() => _rotationDeg = 0);
+  void _resetNorth() => _snapToNorth();
+
+  /// Forces the camera back to 0° rotation, which is what "North up" means.
+  /// Safe to call before the map is ready: the camera is already unrotated.
+  void _snapToNorth() {
+    final cameraRotated = _ready && _map.camera.rotation != 0;
+    if (_rotationDeg == 0 && !cameraRotated) return;
+    if (_ready) _map.rotate(0);
+    if (_rotationDeg != 0) setState(() => _rotationDeg = 0);
   }
 
   // ── Overlay builders ───────────────────────────────────────────────────────
@@ -2142,11 +2245,19 @@ class _MapControlState extends State<MapControl> {
   /// Builds the bubble trail along the recorded path, with the prototype's
   /// geometry and colours.
   ///
-  /// Every sampled position becomes a circle sized by its climb rate (2.6-8.2
-  /// px) and tinted with the prototype's see-you ramp. The trail keeps growing
-  /// for as long as the flight is recorded: bubbles never drift with the wind -
-  /// they stay exactly on the path - and only fade with age down to
-  /// [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one minute).
+  /// Every sampled position becomes a circle sized by its climb rate (2.6-16.4
+  /// px, linear in between) and tinted with the prototype's see-you ramp. The
+  /// trail keeps growing for as long as the flight is recorded: bubbles never
+  /// drift with the wind - they stay exactly on the path - and only fade with
+  /// age down to [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one
+  /// minute).
+  ///
+  /// Each bubble also grows in: it starts as a transparent point when its
+  /// sample is recorded and expands at a constant rate while fading up to full
+  /// opacity, reaching both its own size and 100 % opacity together - which for
+  /// the strongest climb (vario peaking at [kBubbleGrowPeakVarioMps]) happens
+  /// within [MapControl.bubbleGrowSeconds]. From then on its diameter is fixed -
+  /// it only fades with age, never resizes.
   ///
   /// Each bubble is a dark rim disc with the coloured disc drawn on top, rather
   /// than a `borderStrokeWidth`: flutter_map paints a faded circle's border
@@ -2167,20 +2278,36 @@ class _MapControlState extends State<MapControl> {
     final now = DateTime.now();
     final rims = <CircleMarker>[];
     final bubbles = <CircleMarker>[];
-    for (var i = 0; i < samples.length; i += stride) {
+    void addBubble(int i) {
       final sample = samples[i];
       final data = sample.data;
-      if (data.hasFix != true) continue;
+      if (data.hasFix != true) return;
       final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
-      final opacity = thermalBubbleOpacity(ageSeconds);
       final vario = data.verticalSpeed as double;
       final point = _shift(
         LatLng(data.latitude, data.longitude),
         widget.tileSource,
       );
-      // Pixels, not metres: the bubbles keep the prototype's on-screen size
-      // (2.6 px of sink up to 8.2 px of strong lift) at any zoom.
-      final radius = thermalBubbleRadiusPx(vario);
+      // Pixels, not metres: the bubbles keep their on-screen size (2.6 px of
+      // sink up to 16.4 px of strong lift) at any zoom.
+      final targetRadius = thermalBubbleRadiusPx(vario);
+      // A fresh sample grows in from nothing; older ones are already at their
+      // target radius and never change again.
+      final radius = thermalBubbleGrowthRadiusPx(
+        targetRadius,
+        ageSeconds,
+        durationSeconds: widget.bubbleGrowSeconds,
+      );
+      if (radius <= 0) return;
+      // The grow-in also fades the disc in: fully transparent at birth, fully
+      // opaque once it is fully grown, then only the age fade applies.
+      final opacity =
+          thermalBubbleOpacity(ageSeconds) *
+          thermalBubbleGrowFraction(
+            targetRadius,
+            ageSeconds,
+            durationSeconds: widget.bubbleGrowSeconds,
+          );
       rims.add(
         CircleMarker(
           point: point,
@@ -2196,6 +2323,14 @@ class _MapControlState extends State<MapControl> {
         ),
       );
     }
+
+    for (var i = 0; i < samples.length; i += stride) {
+      addBubble(i);
+    }
+    // The newest point always gets a bubble - it is the one that grows in -
+    // even when the stride thinning skipped its index.
+    if ((samples.length - 1) % stride != 0) addBubble(samples.length - 1);
+
     // Rims are listed first. flutter_map groups circles by colour and draws
     // those groups in first-seen order, so every rim is painted before any
     // coloured disc and none of them is buried under its own bubble.
@@ -2531,31 +2666,116 @@ class _MapControlState extends State<MapControl> {
   /// Airspace overlays: OpenAir polygons plus the pilot's editor library
   /// (polygons and circles). Hidden entirely when the control's
   /// "Show airspace" toggle is off.
+  ///
+  /// The built layers are memoised on a cheap signature so unrelated rebuilds
+  /// (vario ticks, peer pilots, timers) do not rebuild thousands of polygons.
   List<Widget> _buildAirspaceLayers() {
-    if (!widget.showAirspace) return const [];
+    if (!widget.showAirspace) {
+      _airspaceLayerSignature = null;
+      _airspaceLayerCache = const [];
+      return const [];
+    }
+    final store = AirspaceStore.instance;
+    final editor = AirspaceEditorStore.instance;
+    final alert = AirspaceAlertStore.instance.state;
+    final signature = (
+      store.revision,
+      store.positionToken,
+      editor.revision,
+      widget.airspaceCount,
+      widget.tileSource,
+      _offlineActive,
+      // A new proximity list means new boundary colours; the record compares
+      // lists by identity, so this invalidates exactly when it should.
+      _airspaceProximity,
+      // AirspaceAlertState implements == on a rounded signature, so this only
+      // invalidates when the highlighted volume or tier actually changes.
+      alert,
+    );
+    if (signature == _airspaceLayerSignature) return _airspaceLayerCache;
+
+    final selection = _selectAirspacesToDraw();
+    final shift = (point) => _shift(point, widget.tileSource);
     final circles = buildEditorAirspaceCircles(
-      entries: AirspaceEditorStore.instance.entries,
-      shift: (point) => _shift(point, widget.tileSource),
+      entries: selection.editor,
+      shift: shift,
+    );
+    _airspaceLayerSignature = signature;
+    _airspaceLayerCache = [
+      PolygonLayer(polygons: _buildAirspacePolygons(selection)),
+      if (circles.isNotEmpty) CircleLayer(circles: circles),
+      ..._buildAirspaceAlertLayers(alert, shift),
+    ];
+    return _airspaceLayerCache;
+  }
+
+  /// Draws the volume that is currently triggering an airspace alert on top of
+  /// the regular airspace layer: amber while approaching, orange when entry is
+  /// imminent, solid red once the aircraft is inside the band.
+  List<Widget> _buildAirspaceAlertLayers(
+    AirspaceAlertState alert,
+    LatLng Function(LatLng point) shift,
+  ) {
+    final zone = alert.zone;
+    if (zone == null || !alert.tier.isAlert) return const [];
+    final polygons = buildAirspaceAlertPolygons(
+      zone: zone,
+      tier: alert.tier,
+      shift: shift,
+    );
+    final circles = buildAirspaceAlertCircles(
+      zone: zone,
+      tier: alert.tier,
+      shift: shift,
     );
     return [
-      PolygonLayer(polygons: _buildAirspacePolygons()),
+      if (polygons.isNotEmpty) PolygonLayer(polygons: polygons),
       if (circles.isNotEmpty) CircleLayer(circles: circles),
     ];
   }
 
+  /// Picks the bounded set of volumes the map actually draws.
+  ///
+  /// The *nearest N* volumes of each source are selected (N ==
+  /// [MapControl.airspaceCount]): a huge OpenAir file or a whole national
+  /// dataset imported into the editor library therefore costs at most `2 × N`
+  /// polygons per frame instead of one per stored volume. A small hand-drawn
+  /// library is always drawn in full, so a freshly created airspace shows up on
+  /// the map without the pilot having to fly near it.
+  ({List<Airspace> openAir, List<AirspaceEntry> editor})
+  _selectAirspacesToDraw() {
+    final count = widget.airspaceCount;
+    if (count <= 0) return (openAir: const [], editor: const []);
+    final wgs = _lastWgs;
+    final editorStore = AirspaceEditorStore.instance;
+    final editorTotal = editorStore.activeCount;
+    final editorBudget = editorTotal <= count ? editorTotal : count;
+    final selectedEditor = editorBudget <= 0
+        ? const <AirspaceEntry>[]
+        : editorStore.nearestActive(
+            editorBudget,
+            lat: wgs?.latitude,
+            lon: wgs?.longitude,
+          );
+    return (
+      openAir: AirspaceStore.instance.nearest(count),
+      editor: selectedEditor,
+    );
+  }
+
   /// Builds altitude-aware airspace polygons (feature 19).
   ///
-  /// Plots the *nearest N* airspaces (N == [MapControl.airspaceCount]) rather
-  /// than an arbitrary file slice, so the volumes the pilot is approaching are
-  /// always drawn even when the dataset is large. Volumes from the airspace
-  /// editor are always included (they are few and deliberately placed) so a
-  /// freshly drawn airspace shows up on the map by default.
-  List<Polygon> _buildAirspacePolygons() {
-    final airspaces = AirspaceStore.instance.nearest(widget.airspaceCount);
+  /// Plots the selection produced by [_selectAirspacesToDraw] rather than an
+  /// arbitrary slice of the data, so the volumes the pilot is approaching are
+  /// always drawn even when the dataset is large.
+  List<Polygon> _buildAirspacePolygons(
+    ({List<Airspace> openAir, List<AirspaceEntry> editor}) selection,
+  ) {
+    final proximity = _proximityByAirspace();
     final out = <Polygon>[];
-    for (final a in airspaces) {
+    for (final a in selection.openAir) {
       if (a.polygon.length < 3) continue;
-      final color = _airspaceColor(a);
+      final color = _airspaceColor(a, proximity);
       out.add(
         Polygon(
           points: a.polygon
@@ -2569,26 +2789,31 @@ class _MapControlState extends State<MapControl> {
     }
     out.addAll(
       buildEditorAirspacePolygons(
-        entries: AirspaceEditorStore.instance.entries,
+        entries: selection.editor,
         shift: (point) => _shift(point, widget.tileSource),
       ),
     );
     return out;
   }
 
+  /// Proximity lookup keyed by airspace identity, rebuilt only when a new
+  /// proximity list arrives. [Airspace] does not override equality, so the map
+  /// keys on object identity — exactly the match the previous linear scan did.
+  Map<Airspace, AirspaceProximity> _proximityByAirspace() {
+    if (identical(_airspaceProximity, _airspaceProximityCacheKey)) {
+      return _airspaceProximityIndex;
+    }
+    _airspaceProximityCacheKey = _airspaceProximity;
+    _airspaceProximityIndex = {
+      for (final proximity in _airspaceProximity) proximity.airspace: proximity,
+    };
+    return _airspaceProximityIndex;
+  }
+
   /// Picks a boundary colour by proximity: inside = red, near = orange,
   /// else grey (bolder for high-severity classes).
-  Color _airspaceColor(Airspace a) {
-    // Match by identity: the proximity list holds the very same [Airspace]
-    // instances the store returns from `nearest`, so this is reliable even
-    // when two airspaces share a name.
-    AirspaceProximity? pr;
-    for (final p in _airspaceProximity) {
-      if (identical(p.airspace, a)) {
-        pr = p;
-        break;
-      }
-    }
+  Color _airspaceColor(Airspace a, Map<Airspace, AirspaceProximity> proximity) {
+    final pr = proximity[a];
     if (pr == null) {
       return a.severity == AirspaceSeverity.high
           ? const Color(0xFF9E9E9E)
@@ -3291,10 +3516,14 @@ class _CompassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // flutter_map's camera rotation is measured counter-clockwise (positive
-    // rotates the tiles CCW). To keep the needle pointing at true north on
-    // screen we counter-rotate the icon by the same amount.
-    final iconAngleRad = -rotationDeg * math.pi / 180.0;
+    // A positive camera rotation turns the map clockwise, so north sits at the
+    // screen angle `+rotation`. The needle starts pointing up (north) and is
+    // rotated by that same angle - rotating it the other way made it point to
+    // the mirrored bearing instead of north.
+    final iconAngleRad = PilotCourse.screenRadians(
+      courseDegrees: 0,
+      mapRotationDegrees: rotationDeg,
+    );
     return Tooltip(
       message: 'Reset north',
       child: Material(
@@ -3321,9 +3550,9 @@ class _CompassButton extends StatelessWidget {
 }
 
 /// A small, non-interactive North indicator: an upward arrow labelled "N",
-/// counter-rotated by the current map rotation so it always points at true
-/// north. Useful when the map is track-up. Ported from XCTrack's "Display
-/// North direction" option.
+/// rotated by the current map rotation so it always points at true north.
+/// Useful when the map is track-up. Ported from XCTrack's "Display North
+/// direction" option.
 class _NorthIndicator extends StatelessWidget {
   final double rotationDeg;
   final Color color;
@@ -3337,31 +3566,36 @@ class _NorthIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Camera rotation is counter-clockwise; counter-rotate to keep N up.
-    final angle = -rotationDeg * math.pi / 180.0;
+    // The map is drawn rotated clockwise by `rotationDeg`, so true north sits
+    // at that same screen angle. Rotating the arrow by `+rotationDeg` keeps it
+    // on north (negating the angle mirrored it to the wrong bearing).
+    final angle = PilotCourse.screenRadians(
+      courseDegrees: 0,
+      mapRotationDegrees: rotationDeg,
+    );
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Transform.rotate(
-        angle: angle,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.navigation, size: 16, color: color),
-            Text(
-              'N',
-              style: TextStyle(
-                fontSize: 9,
-                height: 1.0,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: angle,
+            child: Icon(Icons.navigation, size: 16, color: color),
+          ),
+          Text(
+            'N',
+            style: TextStyle(
+              fontSize: 9,
+              height: 1.0,
+              fontWeight: FontWeight.w700,
+              color: color,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -3513,11 +3747,15 @@ class _WindIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The arrow should point the way the wind blows *to* (from + 180°). Then
-    // counter-rotate by the map rotation (CCW) so it stays true on a rotated
-    // (track-up) map.
+    // The arrow should point the way the wind blows *to* (from + 180°), then
+    // follow the map rotation so it stays true on a rotated (track-up) map. A
+    // positive camera rotation turns the map clockwise, which moves a bearing
+    // on screen by `+rotation`, hence the addition.
     final blowToDeg = (wind.fromDirectionDeg + 180.0) % 360.0;
-    final angleRad = (blowToDeg - mapRotationDeg) * math.pi / 180.0;
+    final angleRad = PilotCourse.screenRadians(
+      courseDegrees: blowToDeg,
+      mapRotationDegrees: mapRotationDeg,
+    );
     final dim = wind.confident ? 1.0 : 0.55;
     return Opacity(
       opacity: dim,

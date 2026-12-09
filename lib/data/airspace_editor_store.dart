@@ -1,8 +1,11 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'airspace_index.dart' as geo;
 
 /// Airspace category as used by the in-app airspace editor.
 ///
@@ -148,6 +151,10 @@ class AirspaceEntry {
     required this.points,
     required this.center,
     required this.radiusKm,
+    required this.minLat,
+    required this.maxLat,
+    required this.minLon,
+    required this.maxLon,
   });
 
   static const int maxNameLength = 80;
@@ -182,7 +189,64 @@ class AirspaceEntry {
   /// Radius of a [AirspaceShape.circle] in kilometres (0 for polygons).
   final double radiusKm;
 
+  /// Horizontal bounding box (WGS-84), precomputed on creation.
+  ///
+  /// The library can hold a whole national dataset, so the map ranks and culls
+  /// volumes by this box instead of walking every vertex of every entry.
+  final double minLat;
+  final double maxLat;
+  final double minLon;
+  final double maxLon;
+
   bool get isCircle => shape == AirspaceShape.circle;
+
+  /// Cheap lower-bound distance (metres) from a position to this volume's
+  /// bounding box; 0 when the position is inside the box.
+  double boundingBoxDistanceM(double lat, double lon, {double? mPerDegLon}) =>
+      geo.boundingBoxDistanceM(
+        lat,
+        lon,
+        minLat: minLat,
+        maxLat: maxLat,
+        minLon: minLon,
+        maxLon: maxLon,
+        mPerDegLon: mPerDegLon,
+      );
+
+  /// Bounding box of a footprint: polygon vertices, or the circle's extent.
+  static (double, double, double, double) _boundsFor({
+    required List<AirspacePoint> points,
+    required AirspacePoint? center,
+    required double radiusKm,
+  }) {
+    if (center != null && radiusKm > 0) {
+      final latSpan = radiusKm * 1000 / geo.kMetersPerDegLat;
+      final mPerDegLon = geo.metersPerDegLon(center.latitude).abs();
+      final lonSpan = radiusKm * 1000 / (mPerDegLon < 1 ? 1 : mPerDegLon);
+      return (
+        center.latitude - latSpan,
+        center.latitude + latSpan,
+        center.longitude - lonSpan,
+        center.longitude + lonSpan,
+      );
+    }
+    var bounds = (
+      double.infinity,
+      double.negativeInfinity,
+      double.infinity,
+      double.negativeInfinity,
+    );
+    for (final point in points) {
+      bounds = (
+        math.min(bounds.$1, point.latitude),
+        math.max(bounds.$2, point.latitude),
+        math.min(bounds.$3, point.longitude),
+        math.max(bounds.$4, point.longitude),
+      );
+    }
+    if (bounds.$1 > bounds.$2) return (0, 0, 0, 0);
+    return bounds;
+  }
 
   /// Creates a validated entry, or null when the input is unusable.
   ///
@@ -227,6 +291,11 @@ class AirspaceEntry {
       cleanPoints = List<AirspacePoint>.unmodifiable(points);
     }
 
+    final bounds = _boundsFor(
+      points: cleanPoints,
+      center: cleanCenter,
+      radiusKm: cleanRadius,
+    );
     return AirspaceEntry._(
       id: id ?? _newId(),
       name: cleanName,
@@ -242,6 +311,10 @@ class AirspaceEntry {
       points: cleanPoints,
       center: cleanCenter,
       radiusKm: cleanRadius,
+      minLat: bounds.$1,
+      maxLat: bounds.$2,
+      minLon: bounds.$3,
+      maxLon: bounds.$4,
     );
   }
 
@@ -259,6 +332,22 @@ class AirspaceEntry {
     AirspacePoint? center,
     double? radiusKm,
   }) {
+    final nextPoints = points == null
+        ? this.points
+        : List<AirspacePoint>.unmodifiable(points);
+    final nextCenter = center ?? this.center;
+    final nextRadius = radiusKm == null
+        ? this.radiusKm
+        : radiusKm.clamp(0.1, 50).toDouble();
+    // Metadata edits (toggling active, renaming) keep the geometry, so the
+    // cached box is reused instead of re-walking the ring of every volume.
+    final bounds = points != null || center != null || radiusKm != null
+        ? _boundsFor(
+            points: nextPoints,
+            center: nextCenter,
+            radiusKm: nextRadius,
+          )
+        : (minLat, maxLat, minLon, maxLon);
     return AirspaceEntry._(
       id: id,
       name: name == null ? this.name : _sanitize(name, maxNameLength),
@@ -275,13 +364,13 @@ class AirspaceEntry {
           ? this.frequency
           : _sanitize(frequency, maxFrequencyLength),
       note: note == null ? this.note : _sanitize(note, maxNoteLength),
-      points: points == null
-          ? this.points
-          : List<AirspacePoint>.unmodifiable(points),
-      center: center ?? this.center,
-      radiusKm: radiusKm == null
-          ? this.radiusKm
-          : radiusKm.clamp(0.1, 50).toDouble(),
+      points: nextPoints,
+      center: nextCenter,
+      radiusKm: nextRadius,
+      minLat: bounds.$1,
+      maxLat: bounds.$2,
+      minLon: bounds.$3,
+      maxLon: bounds.$4,
     );
   }
 
@@ -571,12 +660,92 @@ class AirspaceEditorStore extends ChangeNotifier {
   static const String _key = 'pb.airspaceEditor.v1';
 
   final List<AirspaceEntry> _entries = [];
+  UnmodifiableListView<AirspaceEntry>? _view;
   bool _loaded = false;
   Future<void>? _loading;
 
-  List<AirspaceEntry> get entries => List.unmodifiable(_entries);
-  int get activeCount => _entries.where((entry) => entry.active).length;
+  int _revision = 0;
+
+  /// Bumped on every change so the map can cache what it derived from the
+  /// library instead of recomputing it on each rebuild.
+  int get revision => _revision;
+
+  int _activeTotal = -1;
+  int _activeTotalRevision = -1;
+
+  /// The live read-only library view. A defensive copy per call is too costly
+  /// once the library holds a whole national dataset.
+  List<AirspaceEntry> get entries =>
+      _view ??= UnmodifiableListView<AirspaceEntry>(_entries);
+
+  /// Number of enabled volumes, cached per revision (the map and the dashboard
+  /// card both read it on every rebuild).
+  int get activeCount {
+    if (_activeTotalRevision != _revision || _activeTotal < 0) {
+      var total = 0;
+      for (final entry in _entries) {
+        if (entry.active) total++;
+      }
+      _activeTotal = total;
+      _activeTotalRevision = _revision;
+    }
+    return _activeTotal;
+  }
+
   bool get isLoaded => _loaded;
+
+  final Map<int, List<AirspaceEntry>> _nearestCache = {};
+  int _nearestCacheRevision = -1;
+  int _nearestCacheLength = -1;
+  double? _nearestCacheLat;
+  double? _nearestCacheLon;
+
+  /// Up to [maxCount] enabled volumes closest to ([lat], [lon]).
+  ///
+  /// Ranking uses the precomputed bounding box, so a library with thousands of
+  /// volumes costs one cheap arithmetic pass instead of a full vertex walk.
+  /// Results are memoised per count until the library or the position changes.
+  List<AirspaceEntry> nearestActive(int maxCount, {double? lat, double? lon}) {
+    if (maxCount <= 0 || _entries.isEmpty) return const [];
+    if (_nearestCacheRevision != _revision ||
+        _nearestCacheLength != _entries.length ||
+        _nearestCacheLat != lat ||
+        _nearestCacheLon != lon) {
+      _nearestCache.clear();
+      _nearestCacheRevision = _revision;
+      _nearestCacheLength = _entries.length;
+      _nearestCacheLat = lat;
+      _nearestCacheLon = lon;
+    }
+    final cached = _nearestCache[maxCount];
+    if (cached != null) return cached;
+
+    final hasFix = lat != null && lon != null;
+    final lonScale = hasFix ? geo.metersPerDegLon(lat) : null;
+    final order = geo.selectNearestIndices(
+      length: _entries.length,
+      count: maxCount,
+      metric: (index) {
+        final entry = _entries[index];
+        if (!entry.active) return double.nan;
+        if (!hasFix) return index.toDouble();
+        return entry.boundingBoxDistanceM(lat, lon, mPerDegLon: lonScale);
+      },
+    );
+    final result = List<AirspaceEntry>.unmodifiable([
+      for (final index in order) _entries[index],
+    ]);
+    _nearestCache[maxCount] = result;
+    return result;
+  }
+
+  /// Marks the library as changed and drops every derived cache.
+  void _touch({bool notify = true}) {
+    _revision++;
+    _nearestCache.clear();
+    _nearestCacheRevision = _revision;
+    if (notify) notifyListeners();
+  }
 
   AirspaceEntry? entryById(String id) {
     for (final entry in _entries) {
@@ -608,7 +777,7 @@ class AirspaceEditorStore extends ChangeNotifier {
           }
         }
       }
-      if (_entries.isNotEmpty) notifyListeners();
+      if (_entries.isNotEmpty) _touch();
     } catch (_) {
       _entries.clear();
     } finally {
@@ -626,7 +795,7 @@ class AirspaceEditorStore extends ChangeNotifier {
     } else {
       _entries[index] = entry;
     }
-    notifyListeners();
+    _touch();
     await _persist();
   }
 
@@ -643,7 +812,7 @@ class AirspaceEditorStore extends ChangeNotifier {
     _entries
       ..clear()
       ..addAll(next);
-    notifyListeners();
+    _touch();
     await _persist();
   }
 
@@ -652,7 +821,7 @@ class AirspaceEditorStore extends ChangeNotifier {
     final index = _entries.indexWhere((entry) => entry.id == id);
     if (index < 0) return;
     _entries.removeAt(index);
-    notifyListeners();
+    _touch();
     await _persist();
   }
 

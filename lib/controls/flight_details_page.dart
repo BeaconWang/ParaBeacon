@@ -60,6 +60,7 @@ class FlightDetailsPage extends StatefulWidget {
     this.onReplay,
     this.onReplay3D,
     this.onUploadToXContest,
+    this.onUploadToParaBeaconServer,
     this.statsLoader = computeFlightDetailsStats,
   });
 
@@ -78,6 +79,10 @@ class FlightDetailsPage extends StatefulWidget {
   final VoidCallback? onReplay3D;
   final Future<void> Function()? onUploadToXContest;
 
+  /// Uploads this record to ParaBeacon Server. Null (or already synchronized)
+  /// leaves the action out.
+  final Future<void> Function()? onUploadToParaBeaconServer;
+
   /// Metric worker; injectable so widget tests can supply fixed stats.
   final Future<FlightDerivedStats> Function(FlightTrack track) statsLoader;
 
@@ -89,6 +94,7 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
   FlightDerivedStats? _stats;
   bool _statsLoading = false;
   bool _statsFailed = false;
+  bool _serverUploading = false;
 
   FlightTrack get _track => widget.track;
 
@@ -146,6 +152,17 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
     await upload();
     if (!mounted) return;
     setState(() {});
+  }
+
+  Future<void> _uploadToParaBeaconServer() async {
+    final upload = widget.onUploadToParaBeaconServer;
+    if (upload == null || _serverUploading) return;
+    setState(() => _serverUploading = true);
+    try {
+      await upload();
+    } finally {
+      if (mounted) setState(() => _serverUploading = false);
+    }
   }
 
   @override
@@ -928,10 +945,19 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
         status == XContestFlightUploadStatus.uploading ||
         status == XContestFlightUploadStatus.uploadedPrivate ||
         status == XContestFlightUploadStatus.uploadedPublic;
+    // XContest only claims a tracklog within 14 days of its flight date, so an
+    // older record can no longer be uploaded at all.
+    final claimExpired = !XContestFlightUploadService.isWithinClaimWindow(
+      _track.startTime,
+    );
+    final claimable =
+        status == XContestFlightUploadStatus.notUploaded ||
+        status == XContestFlightUploadStatus.failed;
     // Kept visible (matching the design) even when signed out: the upload
     // action itself walks the pilot through the XContest sign-in.
     final canUpload =
         widget.onUploadToXContest != null &&
+        !claimExpired &&
         _track.samples.any((sample) => sample.data.hasFix);
 
     return _Card(
@@ -1002,6 +1028,34 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             ),
           ],
         ),
+        if (claimExpired && claimable) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.xcontestUploadExpiredDisabled,
+            style: TextStyle(fontSize: 11, height: 1.35, color: p.textMuted),
+          ),
+        ],
+        _xcontestUploadStrip(p, l10n),
+        if (widget.onUploadToParaBeaconServer != null) ...[
+          const SizedBox(height: 8),
+          _ActionButton(
+            label: _serverUploadLabel(l10n),
+            leading: Icon(
+              _track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.synced
+                  ? Icons.cloud_done_outlined
+                  : Icons.dns_outlined,
+              size: 15,
+            ),
+            palette: p,
+            soft: true,
+            fullWidth: true,
+            enabled:
+                !_serverUploading &&
+                _track.paraBeaconSyncStatus !=
+                    ParaBeaconFlightSyncStatus.synced,
+            onTap: _uploadToParaBeaconServer,
+          ),
+        ],
         const SizedBox(height: 8),
         _ActionButton(
           label: '🖼 ${l10n.flightExportShareCard}',
@@ -1011,6 +1065,63 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
           onTap: widget.onShareCard,
         ),
       ],
+    );
+  }
+
+  String _serverUploadLabel(AppLocalizations l10n) {
+    if (_serverUploading ||
+        _track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
+      return l10n.flightDetailServerUploading;
+    }
+    if (_track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.synced) {
+      return l10n.flightDetailServerUploaded;
+    }
+    return l10n.flightDetailServerUpload;
+  }
+
+  /// Inline progress for this record's XContest upload: the flights list no
+  /// longer animates uploads, so the details card names the step running now.
+  Widget _xcontestUploadStrip(_FlightPalette p, AppLocalizations l10n) {
+    return ValueListenableBuilder<XContestUploadProgress?>(
+      valueListenable: XContestFlightUploadService.instance.progress,
+      builder: (context, progress, _) {
+        if (progress == null || progress.trackId != _track.localId) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: p.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _xcontestStageLabel(l10n, progress.stage),
+                      style: TextStyle(fontSize: 11, color: p.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(
+                minHeight: 2,
+                color: p.accent,
+                backgroundColor: p.chip,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1408,6 +1519,7 @@ class _ActionButton extends StatelessWidget {
     required this.label,
     required this.palette,
     required this.onTap,
+    this.leading,
     this.filled = false,
     this.soft = false,
     this.fullWidth = false,
@@ -1417,6 +1529,9 @@ class _ActionButton extends StatelessWidget {
   final String label;
   final _FlightPalette palette;
   final Future<void> Function() onTap;
+
+  /// Optional glyph shown before [label], coloured like the label.
+  final Widget? leading;
   final bool filled;
   final bool soft;
   final bool fullWidth;
@@ -1455,15 +1570,29 @@ class _ActionButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: border,
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: foreground,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading != null) ...[
+                IconTheme(
+                  data: IconThemeData(color: foreground, size: 15),
+                  child: leading!,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: foreground,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1708,6 +1837,16 @@ String _xcontestStatusLabel(
   XContestFlightUploadStatus.failed => l10n.xcontestUploadStatusFailed,
   XContestFlightUploadStatus.alreadyUploaded =>
     l10n.xcontestUploadStatusAlreadyUploaded,
+};
+
+String _xcontestStageLabel(
+  AppLocalizations l10n,
+  XContestUploadStage stage,
+) => switch (stage) {
+  XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
+  XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
+  XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
+  XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
 };
 
 IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>

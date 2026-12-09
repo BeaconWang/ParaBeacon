@@ -73,6 +73,34 @@ void main() {
       expect(issue.duration, const Duration(seconds: 30));
     });
 
+    test('rejects an overlap longer than the tolerated one', () {
+      final a = _track(base);
+      final b = _track(
+        a.lastRecordedTime.subtract(
+          FlightMergeValidator.maxOverlap + const Duration(seconds: 1),
+        ),
+      );
+      final issue = FlightMergeValidator.check([a, b]).issues.single;
+      expect(issue.kind, FlightMergeIssueKind.overlap);
+      expect(
+        issue.duration,
+        FlightMergeValidator.maxOverlap + const Duration(seconds: 1),
+      );
+    });
+
+    test('tolerates a duplicated boundary sample from auto take-off', () {
+      // Automatic take-off detection starts the later record on the very fix
+      // the (manually ended) earlier record already stored, stamped 861 ms
+      // earlier than that record's last sample.
+      final a = _track(base);
+      final b = _track(
+        a.lastRecordedTime.subtract(const Duration(milliseconds: 861)),
+      );
+      final check = FlightMergeValidator.check([a, b]);
+      expect(check.issues, isEmpty);
+      expect(check.canMerge, isTrue);
+    });
+
     test('rejects a landing more than 3 km from the next takeoff', () {
       final a = _track(base, lat: 46.5);
       final b = _track(
@@ -269,6 +297,30 @@ void main() {
       // The gap is crossed quickly instead of in real time.
       expect(replaySpeedAt(gaps, 300000, 1), greaterThan(100));
       expect(replaySpeedAt(gaps, 30000, 2), 2);
+    });
+
+    test('drops the duplicated boundary sample of a tolerated overlap', () {
+      final a = _track(base);
+      final b = _track(
+        a.lastRecordedTime.subtract(const Duration(milliseconds: 861)),
+      );
+      final merged = FlightTrack.merge([a, b]);
+
+      // b's first fix duplicates a's last one, so it is dropped.
+      expect(merged.samples, hasLength(9));
+      expect(merged.samples.first.time, a.firstRecordedTime);
+      expect(merged.samples.last.time, b.lastRecordedTime);
+      for (var i = 1; i < merged.samples.length; i++) {
+        expect(
+          merged.samples[i].time.isAfter(merged.samples[i - 1].time),
+          isTrue,
+        );
+      }
+      // The merged record stays replayable: the remaining span without data
+      // after the boundary is still reported as a gap.
+      expect(merged.dataGaps, hasLength(1));
+      expect(merged.dataGaps.single.start, a.lastRecordedTime);
+      expect(merged.dataGaps.single.end, b.samples[1].time);
     });
   });
 

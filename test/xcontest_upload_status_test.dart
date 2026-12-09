@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/data/flight_store.dart';
+import 'package:parabeacon/data/xcontest_flight_upload_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -61,5 +62,36 @@ void main() {
     expect(exported.containsKey('localId'), isFalse);
     expect(exported.containsKey('xcontestUploadStatus'), isFalse);
     expect(exported.containsKey('xcontestAutoUploadPending'), isFalse);
+  });
+
+  group('XContest claim window', () {
+    final now = DateTime.utc(2026, 12, 8, 12);
+
+    test('accepts a flight flown inside the last 14 days', () {
+      expect(
+        XContestFlightUploadService.isWithinClaimWindow(
+          now.subtract(const Duration(days: 3)),
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        XContestFlightUploadService.isWithinClaimWindow(
+          now.subtract(const Duration(days: 14)),
+          now: now,
+        ),
+        isTrue,
+      );
+    });
+
+    test('rejects a flight older than 14 days', () {
+      expect(
+        XContestFlightUploadService.isWithinClaimWindow(
+          now.subtract(const Duration(days: 14, minutes: 1)),
+          now: now,
+        ),
+        isFalse,
+      );
+    });
   });
 }

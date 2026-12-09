@@ -15,6 +15,7 @@ import '../data/flight_recorder.dart';
 import '../data/landing_point_flight_import.dart';
 import '../data/flight_report_service.dart';
 import '../data/flight_share_card_service.dart';
+import '../data/flight_store.dart';
 import '../data/geo_name_settings.dart';
 import '../data/igc_import_service.dart';
 import '../data/xcontest_auth_service.dart';
@@ -55,7 +56,13 @@ enum _IgcPickMode {
 enum _ExportDestination { downloads, share }
 
 /// Opens the Flights screen (all recorded flights) as a full-screen sheet.
-Future<void> showFlightsSheet(BuildContext context) {
+///
+/// [syncService] overrides the ParaBeacon Server sync service (tests inject a
+/// fake client); production callers leave it unset.
+Future<void> showFlightsSheet(
+  BuildContext context, {
+  FlightLogSyncService? syncService,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -63,7 +70,8 @@ Future<void> showFlightsSheet(BuildContext context) {
     // Background driven by the theme's bottomSheetTheme (see other sheets).
     shape: const RoundedRectangleBorder(),
     constraints: const BoxConstraints.expand(),
-    builder: (context) => ScaffoldMessenger(child: const _FlightsSheet()),
+    builder: (context) =>
+        ScaffoldMessenger(child: _FlightsSheet(syncService: syncService)),
   );
 }
 
@@ -180,7 +188,9 @@ String _formatPickerDuration(Duration duration) {
 }
 
 class _FlightsSheet extends StatefulWidget {
-  const _FlightsSheet();
+  const _FlightsSheet({this.syncService});
+
+  final FlightLogSyncService? syncService;
 
   @override
   State<_FlightsSheet> createState() => _FlightsSheetState();
@@ -190,6 +200,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   final FlightRecorder _recorder = FlightRecorder.instance;
   final Set<FlightTrack> _selectedTracks = <FlightTrack>{};
   bool _selectionMode = false;
+  bool _syncInFlight = false;
+  bool _statusCheckInFlight = false;
+
+  FlightLogSyncService get _syncService =>
+      widget.syncService ?? FlightLogSyncService.instance;
 
   @override
   void initState() {
@@ -201,6 +216,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadService.instance.addListener(_onChanged);
     // Prime the geo settings for the site-name actions.
     GeoNameSettings.instance.load();
+    // Sync state is detected on entry: the list asks the server which records
+    // it already holds once it is on screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshServerStatuses();
+    });
   }
 
   @override
@@ -238,7 +258,6 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               // Header.
               _buildHeader(theme, tracks),
               const Divider(height: 1),
-              const _XContestUploadProgressStrip(),
               Expanded(
                 child: tracks.isEmpty
                     ? _empty(theme)
@@ -541,25 +560,23 @@ class _FlightsSheetState extends State<_FlightsSheet> {
             ),
           ),
           const SizedBox(height: 2),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(
-                _xcontestStatusIcon(track.xcontestUploadStatus),
-                size: 14,
+              _statusChip(
+                theme,
+                icon: _xcontestServiceIcon,
+                label: _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
                 color: _xcontestStatusColor(theme, track.xcontestUploadStatus),
+                tooltip: 'XContest',
               ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  _xcontestStatusLabel(l10n, track.xcontestUploadStatus),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: _xcontestStatusColor(
-                      theme,
-                      track.xcontestUploadStatus,
-                    ),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+              _statusChip(
+                theme,
+                icon: _paraBeaconServiceIcon,
+                label: _serverStatusLabel(l10n, track.paraBeaconSyncStatus),
+                color: _serverStatusColor(theme, track.paraBeaconSyncStatus),
               ),
             ],
           ),
@@ -615,15 +632,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
       l10n.xcontestUploadStatusAlreadyUploaded,
   };
 
-  IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>
-      switch (status) {
-        XContestFlightUploadStatus.notUploaded => Icons.cloud_upload_outlined,
-        XContestFlightUploadStatus.uploading => Icons.sync,
-        XContestFlightUploadStatus.uploadedPrivate => Icons.cloud_done_outlined,
-        XContestFlightUploadStatus.uploadedPublic => Icons.public,
-        XContestFlightUploadStatus.failed => Icons.error_outline,
-        XContestFlightUploadStatus.alreadyUploaded => Icons.cloud_done_outlined,
-      };
+  // Each status chip is labelled by its service, so the glyph identifies the
+  // service and the text/colour carry the state: a trophy for the XContest
+  // competition and a rack for ParaBeacon Server.
+  static const IconData _xcontestServiceIcon = Icons.emoji_events_outlined;
+  static const IconData _paraBeaconServiceIcon = Icons.dns_outlined;
 
   Color _xcontestStatusColor(
     ThemeData theme,
@@ -637,6 +650,132 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     XContestFlightUploadStatus.failed => theme.colorScheme.error,
     XContestFlightUploadStatus.alreadyUploaded => theme.colorScheme.primary,
   };
+
+  Widget _statusChip(
+    ThemeData theme, {
+    required IconData icon,
+    required String label,
+    required Color color,
+    String? tooltip,
+  }) {
+    // Both chips share these metrics (14px glyph, 4px gap, 2px vertical
+    // padding) so their icons and labels line up whether they share a run or
+    // wrap onto two lines.
+    final chip = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(color: color),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (tooltip == null) return chip;
+    return Tooltip(message: tooltip, child: chip);
+  }
+
+  String _serverStatusLabel(
+    AppLocalizations l10n,
+    ParaBeaconFlightSyncStatus status,
+  ) => switch (status) {
+    ParaBeaconFlightSyncStatus.unknown => l10n.paraBeaconSyncStatusUnknown,
+    ParaBeaconFlightSyncStatus.notSynced => l10n.paraBeaconSyncStatusNotSynced,
+    ParaBeaconFlightSyncStatus.syncing => l10n.paraBeaconSyncStatusSyncing,
+    ParaBeaconFlightSyncStatus.synced => l10n.paraBeaconSyncStatusSynced,
+    ParaBeaconFlightSyncStatus.failed => l10n.paraBeaconSyncStatusFailed,
+  };
+
+  Color _serverStatusColor(
+    ThemeData theme,
+    ParaBeaconFlightSyncStatus status,
+  ) => switch (status) {
+    ParaBeaconFlightSyncStatus.unknown => theme.colorScheme.onSurfaceVariant,
+    ParaBeaconFlightSyncStatus.notSynced => theme.colorScheme.onSurfaceVariant,
+    ParaBeaconFlightSyncStatus.syncing => theme.colorScheme.primary,
+    ParaBeaconFlightSyncStatus.synced => theme.colorScheme.primary,
+    ParaBeaconFlightSyncStatus.failed => theme.colorScheme.error,
+  };
+
+  /// Detects which records the servers already hold. Runs once whenever the
+  /// record list is opened, silently, so the shown state is current without
+  /// the user asking for it.
+  ///
+  /// The server index describes every record in one round trip, and XContest
+  /// reports each upload into the recorder, so a single check settles the
+  /// whole list.
+  Future<void> _refreshServerStatuses() async {
+    if (_statusCheckInFlight || _syncInFlight) return;
+    final tracks = _recorder.tracks;
+    if (tracks.isEmpty) return;
+    _statusCheckInFlight = true;
+    try {
+      final statuses = await _syncService.resolveStatuses(tracks);
+      if (!mounted || statuses == null) return;
+      final resolvedAt = DateTime.now().toUtc();
+      var changed = false;
+      for (final track in tracks) {
+        final status = statuses[track.localId];
+        if (status == null ||
+            track.paraBeaconSyncStatus == status ||
+            track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
+          continue;
+        }
+        track.paraBeaconSyncStatus = status;
+        track.paraBeaconSyncedAt = status == ParaBeaconFlightSyncStatus.synced
+            ? resolvedAt
+            : null;
+        changed = true;
+      }
+      if (!changed) return;
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+    } on Exception {
+      // Signed out or offline: keep the stored statuses until the next open.
+    } finally {
+      _statusCheckInFlight = false;
+    }
+  }
+
+  /// Uploads one record on demand (from the flight details) without touching
+  /// the rest of the server library.
+  Future<void> _uploadToParaBeaconServer(FlightTrack track) async {
+    final l10n = AppLocalizations.of(context);
+    if (_syncInFlight ||
+        track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
+      return;
+    }
+    final previous = track.paraBeaconSyncStatus;
+    setState(
+      () => track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.syncing,
+    );
+    _recorder.persistAllTrackMeta();
+    try {
+      await _syncService.uploadTrack(track);
+      if (!mounted) return;
+      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
+      track.paraBeaconSyncedAt = DateTime.now().toUtc();
+      _snack(l10n.flightDetailServerUploadDone);
+    } on FlightLogSingleUploadUnsupported {
+      if (!mounted) return;
+      track.paraBeaconSyncStatus = previous;
+      _snack(l10n.flightDetailServerUploadUnsupported);
+    } catch (error) {
+      if (!mounted) return;
+      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.failed;
+      _snack(l10n.flightsParaBeaconServerFailed('$error'));
+    } finally {
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+    }
+  }
 
   void _replay(FlightTrack track) {
     showFlightReplaySheet(context, track);
@@ -912,9 +1051,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     var isPublic = false;
     if (!mounted) return;
     try {
-      final expired =
-          DateTime.now().toUtc().difference(track.startTime.toUtc()) >
-          const Duration(days: 14);
+      final expired = !XContestFlightUploadService.isWithinClaimWindow(
+        track.startTime,
+      );
       final options = await showDialog<Map<String, Object?>>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
@@ -1319,18 +1458,52 @@ class _FlightsSheetState extends State<_FlightsSheet> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || _syncInFlight) return;
 
+    _syncInFlight = true;
     _snack(l10n.flightsSyncingParaBeaconServer);
+    // Tracks already confirmed on the server keep their status; everything else
+    // shows as in-flight until the transfer settles.
+    final attempted = <FlightTrack>[
+      for (final track in _recorder.tracks)
+        if (track.paraBeaconSyncStatus != ParaBeaconFlightSyncStatus.synced)
+          track,
+    ];
+    for (final track in attempted) {
+      track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.syncing;
+    }
+    _recorder.persistAllTrackMeta();
     try {
-      final result = await FlightLogSyncService.instance.syncTracks(
-        _recorder.tracks,
-      );
+      final result = await _syncService.syncTracks(_recorder.tracks);
       if (!mounted) return;
-      _snack(l10n.flightsSyncParaBeaconServerResult(result.synced));
+      final syncedAt = DateTime.now().toUtc();
+      for (final track in _recorder.tracks) {
+        if (!result.syncedLocalIds.contains(track.localId)) continue;
+        track
+          ..paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced
+          ..paraBeaconSyncedAt = syncedAt;
+      }
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+      if (!mounted) return;
+      _snack(
+        l10n.flightsSyncParaBeaconServerResult(
+          result.uploaded,
+          result.alreadySynced,
+          result.removed,
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
+      for (final track in attempted) {
+        track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.failed;
+      }
+      _recorder.persistAllTrackMeta();
+      await FlightStore.instance.flush(_recorder.tracks);
+      if (!mounted) return;
       _snack(l10n.flightsParaBeaconServerFailed('$error'));
+    } finally {
+      _syncInFlight = false;
     }
   }
 
@@ -1507,7 +1680,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     final l10n = AppLocalizations.of(context);
     _snack(l10n.flightsImportingParaBeaconServer);
     try {
-      final result = await FlightLogSyncService.instance.importTracks();
+      final result = await _syncService.importTracks();
       if (!mounted) return;
       _snack(
         l10n.flightsImportParaBeaconServerResult(
@@ -1595,6 +1768,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 }
               : null,
           onUploadToXContest: () => _uploadToXContest(track),
+          onUploadToParaBeaconServer: () => _uploadToParaBeaconServer(track),
         ),
       ),
     );
@@ -1985,55 +2159,4 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   }
 }
 
-/// Inline progress for an XContest upload: a thin strip under the list header
-/// that names the step currently running. Deliberately not a dialog, so the
-/// sheet stays usable while the gate answers.
-class _XContestUploadProgressStrip extends StatelessWidget {
-  const _XContestUploadProgressStrip();
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return ValueListenableBuilder<XContestUploadProgress?>(
-      valueListenable: XContestFlightUploadService.instance.progress,
-      builder: (context, progress, _) {
-        if (progress == null) return const SizedBox.shrink();
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _stageLabel(l10n, progress.stage),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const LinearProgressIndicator(minHeight: 2),
-          ],
-        );
-      },
-    );
-  }
-
-  String _stageLabel(AppLocalizations l10n, XContestUploadStage? stage) =>
-      switch (stage) {
-        XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
-        XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
-        XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
-        XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
-        null => l10n.xcontestUploadStageFinishing,
-      };
-}

@@ -278,6 +278,8 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingTracklogLength;
     case 'latestThermals':
       return l10n.settingLatestThermals;
+    case 'bubbleGrowSeconds':
+      return l10n.settingBubbleGrowDuration;
     case 'showTrack':
       return l10n.settingShowTrack;
     case 'thermalAssist':
@@ -1179,6 +1181,16 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       min: 0.0,
       max: 12.0,
       divisions: 12,
+    ),
+    ControlSetting.slider(
+      key: 'bubbleGrowSeconds',
+      label: 'Bubble growth duration (0 = instant)',
+      defaultValue: 2.0,
+      min: 0.0,
+      max: 5.0,
+      divisions: 10,
+      unit: 's',
+      visibleWhenKey: 'showTrack',
     ),
     ControlSetting.toggle(
       key: 'showTrack',

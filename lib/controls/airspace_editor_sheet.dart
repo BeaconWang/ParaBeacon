@@ -81,6 +81,12 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
   bool _centerResolved = false;
   late String _sourceId;
 
+  /// Cached per-tab payloads. The three tabs sit in an IndexedStack and are
+  /// rebuilt together, so the O(library) parts (filtering, export preview) are
+  /// refreshed only while their tab is showing.
+  List<AirspaceEntry>? _libraryFilterCache;
+  String? _exportPreviewCache;
+
   @override
   void initState() {
     super.initState();
@@ -632,6 +638,15 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
         ? AirspaceEditorFormats.geoJson(scope)
         : AirspaceEditorFormats.openAir(scope);
   }
+
+  /// Characters of the export document rendered in the IO tab preview. The
+  /// full document is still what [_copyExport] puts on the clipboard.
+  static const int _exportPreviewMaxChars = 20000;
+
+  static String _exportPreview(String text) =>
+      text.length <= _exportPreviewMaxChars
+      ? text
+      : '${text.substring(0, _exportPreviewMaxChars)}\n…';
 
   Future<void> _copyExport() async {
     final l10n = AppLocalizations.of(context);
@@ -1455,33 +1470,47 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
     );
   }
 
+  /// Applies the search box and the class filter to the whole library.
+  ///
+  /// O(library): only called while the library tab is showing (see
+  /// [_libraryFilterCache]).
+  List<AirspaceEntry> _filterLibrary(String query) => _entries
+      .where((entry) {
+        if (query.isNotEmpty &&
+            !entry.name.toLowerCase().contains(query) &&
+            !entry.airspaceClass.code.toLowerCase().contains(query) &&
+            !entry.frequency.toLowerCase().contains(query)) {
+          return false;
+        }
+        return switch (_filter) {
+          _LibraryFilter.all => true,
+          _LibraryFilter.ctrTma =>
+            entry.airspaceClass == AirspaceClass.ctr ||
+                entry.airspaceClass == AirspaceClass.tma,
+          _LibraryFilter.rpd =>
+            entry.airspaceClass == AirspaceClass.restricted ||
+                entry.airspaceClass == AirspaceClass.prohibited ||
+                entry.airspaceClass == AirspaceClass.danger,
+          _LibraryFilter.gq =>
+            entry.airspaceClass == AirspaceClass.gliding ||
+                entry.airspaceClass == AirspaceClass.gunnery,
+        };
+      })
+      .toList(growable: false);
+
   Widget _buildLibraryTab() {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final query = _searchController.text.trim().toLowerCase();
-    final filtered = _entries
-        .where((entry) {
-          if (query.isNotEmpty &&
-              !entry.name.toLowerCase().contains(query) &&
-              !entry.airspaceClass.code.toLowerCase().contains(query) &&
-              !entry.frequency.toLowerCase().contains(query)) {
-            return false;
-          }
-          return switch (_filter) {
-            _LibraryFilter.all => true,
-            _LibraryFilter.ctrTma =>
-              entry.airspaceClass == AirspaceClass.ctr ||
-                  entry.airspaceClass == AirspaceClass.tma,
-            _LibraryFilter.rpd =>
-              entry.airspaceClass == AirspaceClass.restricted ||
-                  entry.airspaceClass == AirspaceClass.prohibited ||
-                  entry.airspaceClass == AirspaceClass.danger,
-            _LibraryFilter.gq =>
-              entry.airspaceClass == AirspaceClass.gliding ||
-                  entry.airspaceClass == AirspaceClass.gunnery,
-          };
-        })
-        .toList(growable: false);
+    final showing = _tabIndex == 1;
+    // The tabs live in an IndexedStack, so all of them are rebuilt on every
+    // sheet rebuild — including pointer moves over the map canvas. Filtering a
+    // national dataset on each of those is wasted work; refresh on demand.
+    if (showing || _libraryFilterCache == null) {
+      _libraryFilterCache = _filterLibrary(
+        _searchController.text.trim().toLowerCase(),
+      );
+    }
+    final filtered = _libraryFilterCache!;
     final visibleIds = [for (final entry in filtered) entry.id];
     final allVisibleSelected =
         visibleIds.isNotEmpty && visibleIds.every(_batchSelected.contains);
@@ -1878,7 +1907,14 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
   Widget _buildIoTab() {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final exportText = _exportText();
+    final showing = _tabIndex == 2;
+    // Serialising the whole library on every rebuild is O(library), and the
+    // preview is a bounded excerpt anyway: refresh it (and lay it out) only
+    // while this tab is showing. "Copy" always exports the full document.
+    if (showing || _exportPreviewCache == null) {
+      _exportPreviewCache = _exportPreview(_exportText());
+    }
+    final exportText = _exportPreviewCache!;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       children: [
@@ -1959,15 +1995,17 @@ class _AirspaceEditorSheetState extends State<AirspaceEditorSheet> {
                 ),
                 padding: const EdgeInsets.all(12),
                 color: theme.colorScheme.surfaceContainerHighest,
-                child: SingleChildScrollView(
-                  child: SelectableText(
-                    exportText,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                      height: 1.45,
-                    ),
-                  ),
-                ),
+                child: showing
+                    ? SingleChildScrollView(
+                        child: SelectableText(
+                          exportText,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontFamily: 'monospace',
+                            height: 1.45,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
           ),
@@ -2343,6 +2381,13 @@ class _AirspaceMapViewState extends State<_AirspaceMapView> {
     );
   }
 
+  /// Unshifted projection, used to cull volumes against the viewport without
+  /// paying for a GCJ-02 conversion per corner (see the painter's margin).
+  Offset _toScreenRaw(double lat, double lon) => Offset(
+    _size.width / 2 + (lon - _centerLon) * _metersPerDegLon / _metersPerPixel,
+    _size.height / 2 - (lat - _centerLat) * _metersPerDegLat / _metersPerPixel,
+  );
+
   AirspacePoint _toPoint(Offset offset) {
     final center = _displayCenter;
     return _toWgs(
@@ -2699,6 +2744,7 @@ class _AirspaceMapViewState extends State<_AirspaceMapView> {
                         tool: widget.tool,
                         draft: widget.draft,
                         project: _toScreen,
+                        projectRaw: _toScreenRaw,
                         showGrid: widget.source.isNone,
                       ),
                     ),
@@ -2757,6 +2803,7 @@ class _AirspaceMapPainter extends CustomPainter {
     required this.tool,
     required this.draft,
     required this.project,
+    required this.projectRaw,
     required this.showGrid,
   });
 
@@ -2764,6 +2811,21 @@ class _AirspaceMapPainter extends CustomPainter {
   static const Color _labelBackground = Color(0xE60B1221);
   static const Color _muted = Color(0xFF94A3B8);
   static const Color _selectedColor = Color(0xFFFBBF24);
+
+  /// Volumes smaller than this on screen are not worth a path: a whole national
+  /// dataset zoomed out would otherwise build thousands of sub-pixel polygons.
+  static const double _minExtentPx = 2.5;
+
+  /// Upper bound on volumes painted per frame. The largest on-screen volumes
+  /// win, plus the selection, which is drawn in its own pass.
+  static const int _maxDrawnEntries = 400;
+
+  /// Upper bound on labels per frame — each one costs a text layout.
+  static const int _maxLabels = 28;
+
+  /// A label needs this much room to stay legible (px).
+  static const double _minLabelWidthPx = 44;
+  static const double _minLabelHeightPx = 15;
 
   final double metersPerPixel;
   final List<AirspaceEntry> entries;
@@ -2775,6 +2837,11 @@ class _AirspaceMapPainter extends CustomPainter {
   /// WGS-84 point -> canvas offset. Provided by the view so the painter shares
   /// its camera and any GCJ-02 display shift with the hit-testing code.
   final Offset Function(AirspacePoint point) project;
+
+  /// Cheap unshifted projection used for culling only: the GCJ-02 display
+  /// shift varies by less than a kilometre across a screen, so a generous
+  /// margin covers it without paying for a shift per vertex.
+  final Offset Function(double lat, double lon) projectRaw;
 
   /// When false a raster basemap is underneath, so the tactical grid and its
   /// background are skipped.
@@ -2849,39 +2916,141 @@ class _AirspaceMapPainter extends CustomPainter {
   }
 
   void _paintEntries(Canvas canvas, Size canvasSize) {
+    // The library can hold a whole national dataset, so the painting path is
+    // built from an explicitly bounded, culled selection:
+    //   1. skip volumes off screen (or too small to see),
+    //   2. cap how many volumes are painted,
+    //   3. merge every volume of a class into one path (7 fills / 7 strokes
+    //      instead of two draw calls per volume),
+    //   4. cap the label count.
+    final viewport = Offset.zero & canvasSize;
+    final margin = math.max(
+      64.0,
+      2500 / (metersPerPixel <= 0 ? 1 : metersPerPixel),
+    );
+    final cullRect = viewport.inflate(margin);
+
+    final visible = <(AirspaceEntry, Rect)>[];
+    AirspaceEntry? selected;
     for (final entry in entries) {
       if (!entry.active) continue;
-      final color = airspaceClassColor(entry.airspaceClass);
-      final selected = entry.id == selectedId;
-      final path = Path();
-      if (entry.isCircle) {
-        final center = entry.center;
-        if (center == null) continue;
-        final radius = entry.radiusKm * 1000 / metersPerPixel;
-        if (radius <= 0) continue;
-        path.addOval(Rect.fromCircle(center: project(center), radius: radius));
-      } else {
-        if (entry.points.length < 3) continue;
-        path.addPolygon([
-          for (final point in entry.points) project(point),
-        ], true);
+      final rect = _screenRect(entry);
+      if (rect == null || !rect.overlaps(cullRect)) continue;
+      if (rect.width < _minExtentPx && rect.height < _minExtentPx) continue;
+      if (entry.id == selectedId) {
+        selected = entry;
+        continue;
       }
+      visible.add((entry, rect));
+    }
+    if (visible.length > _maxDrawnEntries) {
+      // Off-screen work is already gone; keep the largest volumes, which are
+      // the ones a zoomed-out view is actually about.
+      visible.sort((a, b) {
+        final areaA = a.$2.width * a.$2.height;
+        final areaB = b.$2.width * b.$2.height;
+        return areaB.compareTo(areaA);
+      });
+      visible.removeRange(_maxDrawnEntries, visible.length);
+    }
+
+    final fills = <Color, Path>{};
+    final strokes = <Color, Path>{};
+    final labels = <(AirspaceEntry, Rect, Color)>[];
+    for (final (entry, rect) in visible) {
+      final path = _entryPath(entry);
+      if (path == null) continue;
+      final color = airspaceClassColor(entry.airspaceClass);
+      (fills[color] ??= Path()).addPath(path, Offset.zero);
+      (strokes[color] ??= Path()).addPath(path, Offset.zero);
+      if (labels.length < _maxLabels &&
+          rect.width >= _minLabelWidthPx &&
+          rect.height >= _minLabelHeightPx) {
+        labels.add((entry, rect, color));
+      }
+    }
+    for (final entry in fills.entries) {
       canvas.drawPath(
-        path,
+        entry.value,
         Paint()
           ..style = PaintingStyle.fill
-          ..color = color.withValues(alpha: 0.18),
+          ..color = entry.key.withValues(alpha: 0.18),
       );
+    }
+    for (final entry in strokes.entries) {
       canvas.drawPath(
-        path,
+        entry.value,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = selected ? 2.6 : 1.8
+          ..strokeWidth = 1.8
           ..strokeJoin = StrokeJoin.round
-          ..color = selected ? _selectedColor : color,
+          ..color = entry.key,
       );
-      _paintEntryLabel(canvas, canvasSize, entry, selected, color);
     }
+
+    final selection = selected;
+    if (selection != null) {
+      final path = _entryPath(selection);
+      if (path != null) {
+        final color = airspaceClassColor(selection.airspaceClass);
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.fill
+            ..color = color.withValues(alpha: 0.22),
+        );
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.6
+            ..strokeJoin = StrokeJoin.round
+            ..color = _selectedColor,
+        );
+        _paintEntryLabel(canvas, canvasSize, selection, true, color);
+      }
+    }
+
+    for (final (entry, _, color) in labels) {
+      _paintEntryLabel(canvas, canvasSize, entry, false, color);
+    }
+  }
+
+  /// Screen-space bounds of [entry], from its precomputed bounding box.
+  ///
+  /// Used for culling only, so the cheap unshifted projection is enough: the
+  /// GCJ-02 display shift is tiny next to the cull margin.
+  Rect? _screenRect(AirspaceEntry entry) {
+    final topLeft = projectRaw(entry.maxLat, entry.minLon);
+    final bottomRight = projectRaw(entry.minLat, entry.maxLon);
+    if (!topLeft.dx.isFinite ||
+        !topLeft.dy.isFinite ||
+        !bottomRight.dx.isFinite ||
+        !bottomRight.dy.isFinite) {
+      return null;
+    }
+    return Rect.fromLTRB(
+      math.min(topLeft.dx, bottomRight.dx),
+      math.min(topLeft.dy, bottomRight.dy),
+      math.max(topLeft.dx, bottomRight.dx),
+      math.max(topLeft.dy, bottomRight.dy),
+    );
+  }
+
+  /// Screen-space outline of [entry], or null when it has no drawable geometry.
+  Path? _entryPath(AirspaceEntry entry) {
+    final path = Path();
+    if (entry.isCircle) {
+      final center = entry.center;
+      if (center == null) return null;
+      final radius = entry.radiusKm * 1000 / metersPerPixel;
+      if (radius <= 0 || !radius.isFinite) return null;
+      path.addOval(Rect.fromCircle(center: project(center), radius: radius));
+      return path;
+    }
+    if (entry.points.length < 3) return null;
+    path.addPolygon([for (final point in entry.points) project(point)], true);
+    return path;
   }
 
   void _paintEntryLabel(

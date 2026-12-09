@@ -21,6 +21,7 @@ import 'map_control.dart';
 import 'vario_control.dart';
 import 'vertical_graph_control.dart';
 import 'thermal_gain_widget.dart';
+import 'thermal_assist.dart';
 import 'decimal_places.dart';
 
 class _ScaledTextScaler extends TextScaler {
@@ -577,6 +578,12 @@ class ControlWidget extends StatelessWidget {
               'thermalActionSound',
               fallback: false,
             ),
+            bubbleGrowSeconds: control
+                .doubleSetting(
+                  'bubbleGrowSeconds',
+                  fallback: kDefaultBubbleGrowSeconds,
+                )
+                .clamp(0.0, kMaxBubbleGrowSeconds),
             showWind: control.boolSetting('showWind', fallback: true),
             showSun: control.boolSetting('showSun', fallback: false),
             showBearing: control.boolSetting('showBearing', fallback: false),

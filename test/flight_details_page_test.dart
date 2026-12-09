@@ -6,11 +6,12 @@ import 'package:parabeacon/controls/flight_details_page.dart';
 import 'package:parabeacon/data/flight_data.dart';
 import 'package:parabeacon/data/flight_derived_stats.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
+import 'package:parabeacon/data/xcontest_flight_upload_service.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:parabeacon/theme/app_themes.dart';
 
-FlightTrack _sampleTrack() {
-  final start = DateTime(2026, 11, 15, 14, 27);
+FlightTrack _sampleTrack({DateTime? start}) {
+  start ??= DateTime(2026, 11, 15, 14, 27);
   final track = FlightTrack(startTime: start)
     ..takeoffSite = '尖峰山'
     ..pilotName = 'Beacon'
@@ -59,24 +60,31 @@ FlightDerivedStats _stats() => const FlightDerivedStats(
   threeTurnpointLegsM: [1140, 1340, 1460, 1760],
 );
 
-Widget _app(FlightTrack track, FlightDerivedStats stats, {ThemeData? theme}) =>
-    MaterialApp(
-      theme: theme,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: FlightDetailsPage(
-        track: track,
-        statsLoader: (_) async => stats,
-        onClose: () {},
-        onEditNames: () async {},
-        onEditAircraft: () async {},
-        onDeleteSamples: () async => false,
-        onExportGpx: () async {},
-        onExportIgc: () async {},
-        onExportPdf: () async {},
-        onShareCard: () async {},
-      ),
-    );
+Widget _app(
+  FlightTrack track,
+  FlightDerivedStats stats, {
+  ThemeData? theme,
+  Future<void> Function()? onUploadToXContest,
+  Future<void> Function()? onUploadToParaBeaconServer,
+}) => MaterialApp(
+  theme: theme,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: FlightDetailsPage(
+    track: track,
+    statsLoader: (_) async => stats,
+    onClose: () {},
+    onEditNames: () async {},
+    onEditAircraft: () async {},
+    onDeleteSamples: () async => false,
+    onExportGpx: () async {},
+    onExportIgc: () async {},
+    onExportPdf: () async {},
+    onShareCard: () async {},
+    onUploadToXContest: onUploadToXContest,
+    onUploadToParaBeaconServer: onUploadToParaBeaconServer,
+  ),
+);
 
 void main() {
   testWidgets('renders the redesigned route and scoring sections', (
@@ -131,6 +139,43 @@ void main() {
     expect(find.text('📄 IGC'), findsOneWidget);
     expect(find.text('📕 PDF'), findsOneWidget);
     expect(find.text('🖼 Share card'), findsOneWidget);
+    // No ParaBeacon Server action unless the caller provides one.
+    expect(find.text('Upload to ParaBeacon Server'), findsNothing);
+  });
+
+  testWidgets('uploads the record to ParaBeacon Server on request', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack();
+    var uploads = 0;
+    await tester.pumpWidget(
+      _app(
+        track,
+        _stats(),
+        onUploadToParaBeaconServer: () async {
+          uploads++;
+          track.paraBeaconSyncStatus = ParaBeaconFlightSyncStatus.synced;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final button = find.text('Upload to ParaBeacon Server');
+    expect(button, findsOneWidget);
+    expect(find.byIcon(Icons.dns_outlined), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(uploads, 1);
+    expect(find.text('On ParaBeacon Server'), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_done_outlined), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('takes its colours from the active theme preset', (tester) async {
@@ -195,5 +240,93 @@ void main() {
     expect(find.text('XContest Score (Optimal)'), findsNothing);
     expect(find.text('SPEED & GLIDE'), findsNothing);
     expect(find.text('EXPORT'), findsOneWidget);
+  });
+
+  testWidgets('disables the XContest upload for flights older than 14 days', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack(
+      start: DateTime.now().subtract(const Duration(days: 15)),
+    );
+    var uploads = 0;
+    await tester.pumpWidget(
+      _app(track, _stats(), onUploadToXContest: () async => uploads++),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Flights older than 14 days can no longer be uploaded to XContest.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('☁ Upload to XContest'));
+    await tester.pumpAndSettle();
+    expect(uploads, 0);
+  });
+
+  testWidgets('keeps the XContest upload enabled inside the 14-day window', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack(
+      start: DateTime.now().subtract(const Duration(days: 3)),
+    );
+    var uploads = 0;
+    await tester.pumpWidget(
+      _app(track, _stats(), onUploadToXContest: () async => uploads++),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Flights older than 14 days can no longer be uploaded to XContest.',
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.text('☁ Upload to XContest'));
+    await tester.pumpAndSettle();
+    expect(uploads, 1);
+  });
+
+  testWidgets('animates the XContest upload stage for this record only', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack();
+    final progress = XContestFlightUploadService.instance.progress;
+    addTearDown(() => progress.value = null);
+    progress.value = XContestUploadProgress(
+      trackId: track.localId,
+      stage: XContestUploadStage.claiming,
+    );
+
+    await tester.pumpWidget(_app(track, _stats()));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Confirming the claim with XContest…'), findsOneWidget);
+
+    // Another record's upload must not animate this card.
+    progress.value = XContestUploadProgress(
+      trackId: 'another-track',
+      stage: XContestUploadStage.uploading,
+    );
+    await tester.pump();
+    expect(find.text('Confirming the claim with XContest…'), findsNothing);
+    expect(find.text('Sending the tracklog…'), findsNothing);
   });
 }

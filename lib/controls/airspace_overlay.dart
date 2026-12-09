@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../data/airspace_alert/airspace_alert_engine.dart';
+import '../data/airspace_alert/airspace_alert_zone.dart';
 import '../data/airspace_editor_store.dart';
+import 'airspace_alert_banner.dart' show AirspaceAlertPalette;
 
 /// Rendering helpers that put the pilot's own (editor-created) airspaces on the
-/// dashboard Map control.
+/// dashboard Map control, plus the highlight for the airspace that is currently
+/// triggering an alert.
 ///
 /// Kept free of the Map control state so the conversion can be unit tested and
 /// so the editor canvas and the map share one colour palette.
@@ -83,3 +87,63 @@ List<CircleMarker> buildEditorAirspaceCircles({
 
 LatLng _shifted(LatLng point, LatLng Function(LatLng point)? shift) =>
     shift == null ? point : shift(point);
+
+// ── Alert highlight ─────────────────────────────────────────────────────────
+
+/// Bold polygons for the volume that currently triggers an airspace alert.
+///
+/// The highlight is drawn *on top of* the regular airspace layer so the pilot
+/// sees which boundary the banner is talking about, even in a dense CTR
+/// cluster. Only the triggered volume is highlighted — the rest keep their
+/// class palette (blue controlled, red restricted/prohibited, amber/yellow
+/// periodic).
+List<Polygon> buildAirspaceAlertPolygons({
+  required AirspaceZone? zone,
+  required AirspaceAlertTier tier,
+  LatLng Function(LatLng point)? shift,
+  int fillAlpha = 46,
+  double borderStrokeWidth = 3,
+}) {
+  if (zone == null || !tier.isAlert || zone.isCircle) return const [];
+  if (zone.polygon.length < 3) return const [];
+  final color = AirspaceAlertPalette.mapFill(tier);
+  return [
+    Polygon(
+      points: [
+        for (final point in zone.polygon)
+          _shifted(LatLng(point[0], point[1]), shift),
+      ],
+      borderColor: color,
+      borderStrokeWidth: borderStrokeWidth,
+      color: color.withAlpha(fillAlpha),
+    ),
+  ];
+}
+
+/// Bold circle for a circular volume that currently triggers an alert.
+List<CircleMarker> buildAirspaceAlertCircles({
+  required AirspaceZone? zone,
+  required AirspaceAlertTier tier,
+  LatLng Function(LatLng point)? shift,
+  int fillAlpha = 46,
+  double borderStrokeWidth = 3,
+}) {
+  if (zone == null || !tier.isAlert || !zone.isCircle) return const [];
+  final centre = zone.centerLat;
+  final lon = zone.centerLon;
+  final radius = zone.radiusM;
+  if (centre == null || lon == null || radius == null || radius <= 0) {
+    return const [];
+  }
+  final color = AirspaceAlertPalette.mapFill(tier);
+  return [
+    CircleMarker(
+      point: _shifted(LatLng(centre, lon), shift),
+      radius: radius,
+      useRadiusInMeter: true,
+      color: color.withAlpha(fillAlpha),
+      borderColor: color,
+      borderStrokeWidth: borderStrokeWidth,
+    ),
+  ];
+}

@@ -4,19 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'audio/airspace_alert_audio.dart';
+import 'audio/airspace_alert_voice.dart';
 import 'audio/altitude_announcement_bridge.dart';
 import 'audio/ble_sensor_announcement_bridge.dart';
 import 'audio/vario_audio_example.dart';
 import 'audio/vario_audio_service.dart';
 import 'audio/vario_sound_settings.dart';
-import 'controls/announcement_caption_overlay.dart';
 import 'controls/app_notice.dart';
+import 'controls/app_top_overlay.dart';
 import 'controls/app_update_progress_overlay.dart';
 import 'controls/chat_incoming_message_overlay.dart';
+import 'controls/flight_recovery_dialog.dart';
 import 'controls/map_picker_sheet.dart' show MapPickerDefaults;
 import 'controls/position_sharing_dialog.dart';
 import 'dash_grid_page.dart';
 import 'data/aircraft_settings.dart';
+import 'data/airspace_alert_bridge.dart';
+import 'data/airspace_alert_store.dart';
 import 'data/airspace_editor_store.dart';
 import 'data/airspace_store.dart';
 import 'data/app_update_service.dart';
@@ -27,9 +32,11 @@ import 'data/color_palette_settings.dart';
 import 'data/debug_settings.dart';
 import 'data/device_battery_service.dart';
 import 'data/display_settings.dart';
+import 'data/flight_battery_guard.dart';
 import 'data/flight_data_provider.dart';
 import 'data/flight_data_transformer.dart';
 import 'data/flight_details_settings.dart';
+import 'data/flight_log_sync_service.dart';
 import 'data/flight_recorder.dart';
 import 'data/flight_state.dart';
 import 'data/parabeacon_account_service.dart';
@@ -129,6 +136,12 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
   late final VarioAudioBridge _varioAudio;
   late final AltitudeAnnouncementBridge _altitudeAnnouncements;
 
+  // Evaluates the shared telemetry feed against the loaded airspace volumes and
+  // publishes the tiered proximity/intrusion state consumed by the top warning
+  // banner, the map highlight and the alarm audio. Driven by ticks, so it works
+  // with device GPS, a BLE instrument, the simulator or replay.
+  late final AirspaceAlertBridge _airspaceAlerts;
+
   // Forwards a connected BLE sensor's readings into [_dataSource] so that,
   // whenever a real sensor is connected, its vertical speed drives the app
   // (and the vario audio) instead of the development simulator.
@@ -150,6 +163,19 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
 
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final FlightRecorder _flightRecorder = FlightRecorder.instance;
+
+  /// The airspace warning banner and the spoken-announcement caption, hosted
+  /// together as an entry in the root navigator's [Overlay].
+  ///
+  /// They must *not* live in the `MaterialApp.builder` stack: that sits above
+  /// the Navigator, so the banner would have no `Overlay` ancestor (its tooltips
+  /// throw "No Overlay widget found") and no `Navigator` ancestor (tapping it
+  /// could not open the details sheet). Hosting both in one overlay entry also
+  /// keeps the two from painting over each other — as a single entry they are
+  /// laid out in one top-aligned column (see `AppTopOverlay`). As an overlay
+  /// entry they still paint above every route, and transient toasts in
+  /// `AppNoticeOverlay` stay above them.
+  OverlayEntry? _appTopOverlayEntry;
 
   /// On takeoff, if a competition task is loaded, makes the turnpoint nearest
   /// the launch position the current target.
@@ -260,6 +286,12 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // level indicator on the Status Line widget.
     DeviceBatteryService.instance.init();
 
+    // Protect a recording from a device that is about to power off: warn below
+    // 15%, and stop + save the flight below 5% (see FlightBatteryGuard).
+    unawaited(
+      FlightBatteryGuard.instance.init(onAlert: _onFlightBatteryAlert),
+    );
+
     // Start streaming the real device GPS into the unified data source. On
     // mobile this requests the location permission on first launch and then
     // continuously feeds position updates into the "other" raw tier — so the
@@ -326,8 +358,10 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     _takeoffTaskSub = _flightRecorder.transitions.listen(_onFlightTransition);
     // Restore previously-saved flight summaries so the Flights sheet
     // shows past flights across app restarts (best-effort; failures are
-    // silent so a corrupt on-disk log doesn't block startup).
-    FlightRecorder.instance.loadPersisted();
+    // silent so a corrupt on-disk log doesn't block startup). Once the log is
+    // in memory, look for recordings left behind by an app or device shutdown
+    // during a flight (dead battery, crash, OS kill) and offer to restore them.
+    unawaited(_restoreFlightLogAndCheckRecovery());
 
     // Load airspace data if the pilot has dropped an OpenAir file; failure is
     // best-effort and leaves the map without airspace overlays.
@@ -336,6 +370,17 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // Restore the pilot's own airspaces drawn in the Preferences editor so the
     // library list and counts are correct before the sheet is opened.
     AirspaceEditorStore.instance.load();
+
+    // Bring up the airspace proximity/intrusion alerts. The bridge converts the
+    // loaded volumes (OpenAir file + editor library) once per revision and
+    // evaluates the shared telemetry feed on every sample; the store throttles
+    // and deduplicates what reaches the UI and the alarm audio.
+    _airspaceAlerts = AirspaceAlertBridge(source: _transformer)..attach();
+    AirspaceAlertAudioController.instance.attach(AirspaceAlertStore.instance);
+    // Spoken warnings on top of the alarm: same state, on-device (offline) TTS
+    // so the pilot can stay heads-up. Repeated intrusion reminders stop as soon
+    // as the volume is exited, snoozed or the audio is muted.
+    AirspaceAlertVoiceAnnouncer.instance.attach(AirspaceAlertStore.instance);
 
     // Load the user's persisted Vario sound profile and apply it to the audio
     // engine (no-op beyond defaults on first launch).
@@ -362,10 +407,41 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // configured lift band. Speech is opt-in and follows the selected UI locale.
     _altitudeAnnouncements = AltitudeAnnouncementBridge(source: _transformer)
       ..attach();
+
+    // Mount the airspace warning and the voice-announcement caption once the
+    // first frame has produced the root navigator (and therefore its Overlay).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _installAppTopOverlay();
+    });
+  }
+
+  /// Puts the top status stack into the root navigator's [Overlay].
+  ///
+  /// Being a real overlay entry, its children have both an `Overlay` and a
+  /// `Navigator` ancestor — required by the banner's `Tooltip` (the quick-action
+  /// buttons) and by the modal sheets they open — while still floating above
+  /// every route. Keeping the banner and the announcement caption in the same
+  /// entry is what stops the spoken warnings from covering the banner.
+  void _installAppTopOverlay() {
+    if (!mounted || _appTopOverlayEntry != null) return;
+    final overlay = _navigatorKey.currentState?.overlay;
+    if (overlay == null) return;
+    final entry = OverlayEntry(builder: (context) => const AppTopOverlay());
+    _appTopOverlayEntry = entry;
+    overlay.insert(entry);
+  }
+
+  void _uninstallAppTopOverlay() {
+    final entry = _appTopOverlayEntry;
+    _appTopOverlayEntry = null;
+    if (entry != null && entry.mounted) {
+      entry.remove();
+    }
   }
 
   @override
   void dispose() {
+    _uninstallAppTopOverlay();
     _appUpdateMonitor?.cancel();
     unawaited(SessionMetricsService.instance.stop());
     ParaBeaconAccountService.instance.removeListener(_maintainChatPresence);
@@ -381,6 +457,9 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     _bleAnnouncements.dispose();
     _varioAudio.dispose();
     _altitudeAnnouncements.dispose();
+    _airspaceAlerts.dispose();
+    AirspaceAlertAudioController.instance.dispose();
+    AirspaceAlertVoiceAnnouncer.instance.dispose();
     VerticalSpeedSettings.instance.removeListener(
       _onVerticalSpeedSettingsChanged,
     );
@@ -744,6 +823,123 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     });
   }
 
+  /// Restores the persisted flight log, then offers any recording that the
+  /// crash-safe journal salvaged from an interrupted flight.
+  Future<void> _restoreFlightLogAndCheckRecovery() async {
+    await _flightRecorder.loadPersisted();
+    if (!mounted) return;
+    final interrupted = await _flightRecorder.recoverInterrupted();
+    if (!mounted || interrupted.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _navigatorKey.currentContext;
+      if (!mounted || context == null) return;
+      unawaited(_showFlightRecoveryPrompt(context, interrupted));
+    });
+  }
+
+  Future<void> _showFlightRecoveryPrompt(
+    BuildContext context,
+    List<InterruptedFlight> interrupted,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final choice = await showFlightRecoveryDialog(
+      context,
+      flights: interrupted,
+    );
+    if (!mounted || choice == null) return;
+
+    if (choice == FlightRecoveryChoice.discard) {
+      await _flightRecorder.discardInterrupted(interrupted);
+      AppNotice.show(l10n.flightRecoveryDiscarded);
+      return;
+    }
+
+    final restored = _flightRecorder.restoreInterrupted(interrupted);
+    if (restored > 0) {
+      AppNotice.show(l10n.flightRecoveryRestored(restored));
+    }
+
+    if (choice == FlightRecoveryChoice.restoreAndSyncServer) {
+      // The local recording is already safe at this point; anything the server
+      // holds but this device never wrote (an older, previously synced flight)
+      // is pulled in as a best-effort second step.
+      AppNotice.show(l10n.flightsImportingParaBeaconServer);
+      try {
+        final result = await FlightLogSyncService.instance.importTracks();
+        if (!mounted) return;
+        AppNotice.show(
+          l10n.flightsImportParaBeaconServerResult(
+            result.added,
+            result.skipped,
+            result.failed,
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+        AppNotice.show(l10n.flightsParaBeaconServerFailed('$error'));
+      }
+    }
+  }
+
+  void _onFlightBatteryAlert(
+    FlightBatteryAlert alert,
+    FlightTrack? savedTrack,
+  ) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _navigatorKey.currentContext;
+      if (!mounted || context == null) return;
+      final l10n = AppLocalizations.of(context);
+      final level = DeviceBatteryService.instance.level ?? 0;
+      switch (alert) {
+        case FlightBatteryAlert.warning:
+          AppNotice.show(
+            l10n.flightBatteryWarning(level),
+            duration: const Duration(seconds: 10),
+          );
+          unawaited(
+            VarioAudioService.instance.playChime().catchError((Object _) {}),
+          );
+        case FlightBatteryAlert.critical:
+          unawaited(_showBatteryCriticalPrompt(context, l10n, level));
+      }
+    });
+  }
+
+  Future<void> _showBatteryCriticalPrompt(
+    BuildContext context,
+    AppLocalizations l10n,
+    int level,
+  ) {
+    final backupPath = FlightBatteryGuard.instance.lastSafetyExportPath;
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.battery_alert_outlined),
+        title: Text(l10n.flightBatteryCriticalTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.flightBatteryCriticalBody(level)),
+            if (backupPath != null) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                l10n.flightBatteryCriticalBackup(backupPath),
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.done),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _checkForAppUpdateAfter(Future<void> startupPrompt) async {
     await startupPrompt;
     final updater = AppUpdateService.instance;
@@ -956,6 +1152,15 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     SessionMetricsService.instance.onLifecycleStateChanged(state);
     _gpsBridge.onAppLifecycleStateChanged(state);
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      // Leaving the foreground is the last chance to persist the in-progress
+      // recording: an orderly shutdown ("battery empty") gives the app this
+      // callback and then kills the process without resuming it.
+      unawaited(_flightRecorder.flushToDisk());
+    }
     if (state == AppLifecycleState.resumed) {
       XContestFlightUploadService.instance.onAppResumed();
       _maintainChatPresence();
@@ -1003,8 +1208,11 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
             locale: LocaleController.instance.current.locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            // App notices, pilot-chat alerts, and voice-announcement captions
-            // stay visible above every route, including sheets and dialogs.
+            // App notices and pilot-chat alerts stay visible above every route,
+            // including sheets and dialogs. The airspace banner and the
+            // voice-announcement caption are not here: they live together in the
+            // root navigator's overlay (`_installAppTopOverlay`), so stacking
+            // order cannot put one on top of the other.
             builder: (context, child) => AppUpdateProgressOverlay(
               child: AppNoticeOverlay(
                 child: ChatIncomingMessageOverlay(
@@ -1044,14 +1252,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
                       ),
                     );
                   },
-                  child: Stack(
-                    children: [
-                      ?child,
-                      const Positioned.fill(
-                        child: AnnouncementCaptionOverlay(),
-                      ),
-                    ],
-                  ),
+                  child: child ?? const SizedBox.shrink(),
                 ),
               ),
             ),

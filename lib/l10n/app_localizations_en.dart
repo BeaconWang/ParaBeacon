@@ -944,16 +944,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get xcontestUploadStatusUploading => 'Uploading';
 
   @override
-  String get xcontestUploadStatusPrivate => 'Uploaded (Private)';
+  String get xcontestUploadStatusPrivate => 'Private';
 
   @override
-  String get xcontestUploadStatusPublic => 'Uploaded (Public)';
+  String get xcontestUploadStatusPublic => 'Public';
 
   @override
   String get xcontestUploadStatusFailed => 'Upload failed';
 
   @override
-  String get xcontestUploadStatusAlreadyUploaded => 'Already on XContest';
+  String get xcontestUploadStatusAlreadyUploaded => 'Uploaded';
 
   @override
   String get xcontestUploadButton => 'Upload to XContest';
@@ -972,6 +972,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get xcontestUpload14DayWarning =>
       'Exceeds the XContest 14-day valid claim period and may not count toward points.';
+
+  @override
+  String get xcontestUploadExpiredDisabled =>
+      'Flights older than 14 days can no longer be uploaded to XContest.';
 
   @override
   String get xcontestUploadGlider => 'Glider model';
@@ -1909,6 +1913,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get autoDeleteShortFlightsSubtitle =>
       'Remove completed flight records shorter than the selected duration';
+
+  @override
+  String get lowBatteryProtection => 'Low-battery protection';
+
+  @override
+  String get lowBatteryProtectionSubtitle =>
+      'Warn when the device battery drops below 15% and save the flight automatically below 5%';
 
   @override
   String get shortFlightThreshold => 'Minimum duration to keep';
@@ -3845,6 +3856,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingLatestThermals => 'Show N latest thermals';
 
   @override
+  String get settingBubbleGrowDuration =>
+      'Bubble growth duration (0 = instant)';
+
+  @override
   String get settingShowTrack => 'Show flight track';
 
   @override
@@ -4313,6 +4328,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightsImportLibrary => 'Import library (.pbflights.zip)';
 
   @override
+  String get flightRecoveryTitle => 'Interrupted flight found';
+
+  @override
+  String get flightRecoveryBody =>
+      'Recording stopped without a landing, so this flight never reached the flight log. Restore it?';
+
+  @override
+  String get flightRecoveryRestore => 'Restore';
+
+  @override
+  String get flightRecoveryDiscard => 'Discard';
+
+  @override
+  String get flightRecoveryFromServer => 'Restore from server';
+
+  @override
+  String flightRecoveryRestored(int count) {
+    return 'Restored $count interrupted flights.';
+  }
+
+  @override
+  String get flightRecoveryDiscarded => 'Interrupted flight discarded.';
+
+  @override
+  String flightRecoveryMulti(int count) {
+    return '$count interrupted flights';
+  }
+
+  @override
+  String flightBatteryWarning(int level) {
+    return 'Device battery at $level%. Connect a charger to keep recording.';
+  }
+
+  @override
+  String get flightBatteryCriticalTitle => 'Battery critically low';
+
+  @override
+  String flightBatteryCriticalBody(int level) {
+    return 'Device battery at $level%. Recording was stopped and the flight saved.';
+  }
+
+  @override
+  String flightBatteryCriticalBackup(String path) {
+    return 'A safety copy was written to:\n$path';
+  }
+
+  @override
   String get flightsImportParaBeaconServer => 'Sync From ParaBeacon Server';
 
   @override
@@ -4336,19 +4398,39 @@ class AppLocalizationsEn extends AppLocalizations {
       'Synchronizing flight records with ParaBeacon Server…';
 
   @override
-  String flightsSyncParaBeaconServerResult(int synced) {
-    return 'Synchronized $synced flight records with ParaBeacon Server.';
+  String flightsSyncParaBeaconServerResult(
+    int uploaded,
+    int upToDate,
+    int removed,
+  ) {
+    return 'Uploaded $uploaded new flight records · $upToDate already on the server · removed $removed stale server records.';
   }
 
   @override
-  String get flightsSyncConfirmTitle => 'Replace server flight records?';
+  String get flightsSyncConfirmTitle =>
+      'Sync flight records to ParaBeacon Server?';
 
   @override
   String get flightsSyncConfirmMessage =>
-      'This makes the server match the flight records on this device. Server records not present here will be deleted. If this device has no records, all server flight records will be cleared.';
+      'Only flight records the server does not have yet are uploaded, so already synchronized flights are not sent again. Server records that no longer exist on this device are removed.';
 
   @override
-  String get flightsSyncConfirmAction => 'Sync and replace';
+  String get flightsSyncConfirmAction => 'Sync now';
+
+  @override
+  String get paraBeaconSyncStatusNotSynced => 'Not synced';
+
+  @override
+  String get paraBeaconSyncStatusUnknown => 'Unknown';
+
+  @override
+  String get paraBeaconSyncStatusSyncing => 'Syncing';
+
+  @override
+  String get paraBeaconSyncStatusSynced => 'Synced';
+
+  @override
+  String get paraBeaconSyncStatusFailed => 'Sync failed';
 
   @override
   String flightsParaBeaconServerFailed(String error) {
@@ -4818,6 +4900,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get flightExportShareCard => 'Share card';
+
+  @override
+  String get flightDetailServerUpload => 'Upload to ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploading => 'Uploading…';
+
+  @override
+  String get flightDetailServerUploaded => 'On ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploadDone =>
+      'Flight record uploaded to ParaBeacon Server.';
+
+  @override
+  String get flightDetailServerUploadUnsupported =>
+      'This ParaBeacon Server does not accept single-flight uploads.';
 
   @override
   String get flightShareCardNoTrack => 'No track';
@@ -6714,4 +6813,298 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get airspaceMapSourceGrid => 'Tactical grid (no basemap)';
+
+  @override
+  String get airspaceAlertApproaching => 'Airspace nearby';
+
+  @override
+  String get airspaceAlertImminent => 'Airspace entry imminent';
+
+  @override
+  String get airspaceAlertInside => 'Inside airspace';
+
+  @override
+  String airspaceAlertDistanceToBoundary(String distance) {
+    return '$distance to boundary';
+  }
+
+  @override
+  String airspaceAlertAboveCeiling(String distance) {
+    return '$distance above ceiling';
+  }
+
+  @override
+  String airspaceAlertBelowFloor(String distance) {
+    return '$distance below floor';
+  }
+
+  @override
+  String get airspaceAlertWithinBand => 'Within altitude band';
+
+  @override
+  String airspaceAlertEntryIn(String seconds) {
+    return 'Entry in $seconds';
+  }
+
+  @override
+  String get airspaceAlertNoEntryProjected => 'No entry projected';
+
+  @override
+  String get airspaceAlertSnooze => 'Snooze';
+
+  @override
+  String airspaceAlertSnoozeFor(String duration) {
+    return 'Snooze $duration';
+  }
+
+  @override
+  String get airspaceAlertDismissToday => 'Dismiss for today';
+
+  @override
+  String get airspaceAlertRestore => 'Restore';
+
+  @override
+  String get airspaceAlertRestoreAll => 'Restore all';
+
+  @override
+  String get airspaceAlertDetailsTitle => 'Airspace alert';
+
+  @override
+  String get airspaceAlertSectionAirspace => 'Airspace';
+
+  @override
+  String get airspaceAlertSectionPosition => 'Relative position';
+
+  @override
+  String get airspaceAlertHorizontalDistance => 'Horizontal distance';
+
+  @override
+  String get airspaceAlertVerticalClearance => 'Vertical clearance';
+
+  @override
+  String get airspaceAlertEntryTime => 'Projected entry';
+
+  @override
+  String get airspaceAlertStatusClear => 'No airspace alert';
+
+  @override
+  String airspaceAlertClassCode(String code) {
+    return 'Class $code';
+  }
+
+  @override
+  String get airspaceAlertBand => 'Band';
+
+  @override
+  String airspaceAlertBandValue(String floor, String ceiling) {
+    return '$floor – $ceiling';
+  }
+
+  @override
+  String get airspaceAlertActiveHours => 'Active hours';
+
+  @override
+  String get airspaceAlertFrequencyLabel => 'Frequency';
+
+  @override
+  String get airspaceAlertNoteLabel => 'Note';
+
+  @override
+  String get airspaceAlertAltitudeReference => 'Altitude reference';
+
+  @override
+  String get airspaceAlertRefAutomatic => 'Automatic';
+
+  @override
+  String get airspaceAlertRefBarometric => 'Barometric MSL';
+
+  @override
+  String get airspaceAlertRefGps => 'GPS MSL';
+
+  @override
+  String get airspaceAlertRefMsl => 'Effective MSL';
+
+  @override
+  String get airspaceAlertMuted => 'Alarm muted';
+
+  @override
+  String airspaceAlertSilencedHint(int count) {
+    return '$count silenced';
+  }
+
+  @override
+  String get airspaceAlertManageSilenced => 'Manage silenced airspaces';
+
+  @override
+  String get airspaceAlertSilencedTitle => 'Silenced airspaces';
+
+  @override
+  String get airspaceAlertSilencedEmpty =>
+      'No airspace alerts are silenced right now.';
+
+  @override
+  String airspaceAlertSilencedSnoozed(String time) {
+    return 'Snoozed until $time';
+  }
+
+  @override
+  String get airspaceAlertSilencedDismissed => 'Dismissed until midnight';
+
+  @override
+  String get airspaceAlertSettingsTitle => 'Airspace alerts';
+
+  @override
+  String get airspaceAlertSettingsEnabled =>
+      'Airspace proximity & intrusion alerts';
+
+  @override
+  String get airspaceAlertSettingsEnabledSubtitle =>
+      'Warn before entering an airspace, and while inside it.';
+
+  @override
+  String get airspaceAlertSettingsProximity => 'Far proximity distance';
+
+  @override
+  String get airspaceAlertSettingsProximitySubtitle =>
+      'Show the advisory banner when a boundary is this close.';
+
+  @override
+  String get airspaceAlertSettingsVertical => 'Altitude proximity band';
+
+  @override
+  String get airspaceAlertSettingsVerticalSubtitle =>
+      'Vertical clearance still counted as near the airspace band.';
+
+  @override
+  String get airspaceAlertSettingsImminent => 'Imminent warning';
+
+  @override
+  String get airspaceAlertSettingsImminentSubtitle =>
+      'Escalate to an audio warning when entry is projected within this time.';
+
+  @override
+  String get airspaceAlertSettingsSnooze => 'Snooze duration';
+
+  @override
+  String get airspaceAlertSettingsRepeat => 'Intrusion alarm repeat interval';
+
+  @override
+  String get airspaceAlertSettingsMute => 'Mute alarms';
+
+  @override
+  String get airspaceAlertSettingsMuteSubtitle =>
+      'Keep the banner but stop the audio.';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMute => 'Follow vario mute';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMuteSubtitle =>
+      'Silence airspace audio while the vario is muted.';
+
+  @override
+  String get airspaceAlertSettingsDuck => 'Lower vario while alarming';
+
+  @override
+  String get airspaceAlertSettingsDuckSubtitle =>
+      'Duck the climb tone so the intrusion alarm stays intelligible.';
+
+  @override
+  String get airspaceAlertSettingsVoice => 'Spoken warnings (offline voice)';
+
+  @override
+  String get airspaceAlertSettingsVoiceSubtitle =>
+      'Announce proximity and intrusion with the device voice so you can keep your eyes outside the cockpit.';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproaching =>
+      'Announce approaching airspace';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproachingSubtitle =>
+      'Speak once when a boundary enters the far-proximity band.';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeat => 'Intrusion reminder interval';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeatSubtitle =>
+      'How often the inside-airspace warning is repeated.';
+
+  @override
+  String get airspaceAlertVoicePhrases => 'Voice phrases';
+
+  @override
+  String airspaceAlertVoicePhrasesSubtitle(String language) {
+    return 'Spoken in the app language ($language). Each language keeps its own wording.';
+  }
+
+  @override
+  String get airspaceAlertVoicePhraseApproaching => 'Approaching airspace';
+
+  @override
+  String get airspaceAlertVoicePhraseImminent => 'Entry imminent';
+
+  @override
+  String get airspaceAlertVoicePhraseInside => 'Inside airspace';
+
+  @override
+  String airspaceAlertVoicePreview(String text) {
+    return 'Preview: $text';
+  }
+
+  @override
+  String get airspaceAlertVoiceEdit => 'Edit phrase';
+
+  @override
+  String get airspaceAlertVoiceReset => 'Reset to default';
+
+  @override
+  String airspaceAlertVoicePlaceholders(String tokens) {
+    return 'Placeholders: $tokens';
+  }
+
+  @override
+  String get airspaceAlertSettingsAltitude => 'Altitude reference';
+
+  @override
+  String get airspaceAlertSettingsAltitudeSubtitle =>
+      'Which altitude is compared with the airspace floor and ceiling (metres MSL).';
+
+  @override
+  String get airspaceAlertSettingsHideAbove => 'Ignore airspaces above';
+
+  @override
+  String get airspaceAlertSettingsHideAboveSubtitle =>
+      'Volumes whose floor is higher are not evaluated.';
+
+  @override
+  String get airspaceAlertOff => 'Off';
+
+  @override
+  String get airspaceAlertStatusNoFix => 'Alerts paused — no GPS fix';
+
+  @override
+  String get airspaceAlertStatusPoorAccuracy =>
+      'Alerts paused — low GPS accuracy';
+
+  @override
+  String get airspaceAlertDisclaimer =>
+      'Airspace alerts are situational-awareness and navigation aids only. Accuracy depends on airspace data currency, the selected altitude reference, and GPS/sensor accuracy. They do not replace pilot see-and-avoid or legal airspace compliance.';
+
+  @override
+  String get airspaceAlertSurfaceFloor => 'SFC';
+
+  @override
+  String get airspaceAlertUnlimitedCeiling => 'UNL';
+
+  @override
+  String airspaceAlertSecondsShort(int count) {
+    return '$count s';
+  }
+
+  @override
+  String airspaceAlertMinutesShort(int count) {
+    return '$count min';
+  }
 }

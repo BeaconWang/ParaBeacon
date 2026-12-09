@@ -6,6 +6,7 @@ import 'package:parabeacon/controls/control_catalog.dart';
 import 'package:parabeacon/controls/control_settings.dart';
 import 'package:parabeacon/controls/control_settings_sheet.dart';
 import 'package:parabeacon/controls/map_control.dart';
+import 'package:parabeacon/controls/thermal_assist.dart';
 import 'package:parabeacon/data/color_palette_settings.dart';
 import 'package:parabeacon/controls/placed_control.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
@@ -203,6 +204,44 @@ void main() {
     })!;
     expect(savedMap.doubleSetting('pilotTrailOpacity'), 75.0);
   });
+
+  test(
+    'bubble growth duration defaults to 2 s and stays within 0-5 s',
+    () async {
+      final setting = settingsSchemaFor(
+        'map',
+      ).singleWhere((setting) => setting.key == 'bubbleGrowSeconds');
+      final english = await AppLocalizations.delegate.load(const Locale('en'));
+      final chinese = await AppLocalizations.delegate.load(const Locale('zh'));
+      final map = PlacedControl.fromType(
+        ControlCatalog.byId('map')!,
+        instanceId: 'map-bubble-grow',
+      );
+      final restoredMap = PlacedControl.fromJson({
+        'typeId': 'map',
+        'settings': <String, dynamic>{},
+      })!;
+
+      expect(setting.defaultValue, 2.0);
+      expect(setting.min, 0.0);
+      expect(setting.max, 5.0);
+      expect(setting.unit, 's');
+      expect(setting.visibleWhenKey, 'showTrack');
+      expect(setting.labelOf(english), 'Bubble growth duration (0 = instant)');
+      expect(setting.labelOf(chinese), '气泡生长时长（0 = 立即）');
+      expect(map.doubleSetting('bubbleGrowSeconds'), 2.0);
+      expect(restoredMap.doubleSetting('bubbleGrowSeconds'), 2.0);
+      expect(kDefaultBubbleGrowSeconds, setting.defaultValue);
+      expect(kMaxBubbleGrowSeconds, setting.max);
+
+      map.settings['bubbleGrowSeconds'] = 4.5;
+      final savedMap = PlacedControl.fromJson({
+        'typeId': 'map',
+        'settings': map.settings,
+      })!;
+      expect(savedMap.doubleSetting('bubbleGrowSeconds'), 4.5);
+    },
+  );
 
   test('pilot trail opacity maps percent to alpha safely', () {
     expect(pilotTrailAlpha(0.5), 128);

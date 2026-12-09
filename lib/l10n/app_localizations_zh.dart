@@ -889,16 +889,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xcontestUploadStatusUploading => '上传中';
 
   @override
-  String get xcontestUploadStatusPrivate => '已上传（私有）';
+  String get xcontestUploadStatusPrivate => '私有';
 
   @override
-  String get xcontestUploadStatusPublic => '已上传（公开）';
+  String get xcontestUploadStatusPublic => '公开';
 
   @override
   String get xcontestUploadStatusFailed => '上传失败';
 
   @override
-  String get xcontestUploadStatusAlreadyUploaded => 'XContest 已有该飞行';
+  String get xcontestUploadStatusAlreadyUploaded => '已上传';
 
   @override
   String get xcontestUploadButton => '上传到 XContest';
@@ -914,6 +914,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get xcontestUpload14DayWarning => '已超过 XContest 14 天有效认领期限，可能无法计入积分。';
+
+  @override
+  String get xcontestUploadExpiredDisabled => '飞行日期超过 14 天的记录无法再上传至 XContest。';
 
   @override
   String get xcontestUploadGlider => '滑翔伞型号';
@@ -1804,6 +1807,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoDeleteShortFlightsSubtitle => '删除飞行时长短于所选时间的已完成记录';
+
+  @override
+  String get lowBatteryProtection => '低电量飞行保护';
+
+  @override
+  String get lowBatteryProtectionSubtitle => '电量低于 15% 时提醒，低于 5% 时自动保存并停止记录';
 
   @override
   String get shortFlightThreshold => '保留记录的最短飞行时长';
@@ -3672,6 +3681,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingLatestThermals => '显示最近 N 个热气流';
 
   @override
+  String get settingBubbleGrowDuration => '气泡生长时长（0 = 立即）';
+
+  @override
   String get settingShowTrack => '显示飞行航迹';
 
   @override
@@ -4123,6 +4135,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightsImportLibrary => '导入库（.pbflights.zip）';
 
   @override
+  String get flightRecoveryTitle => '发现中断的飞行记录';
+
+  @override
+  String get flightRecoveryBody => '记录未正常落地结束，这段飞行还没有进入飞行记录。要恢复吗？';
+
+  @override
+  String get flightRecoveryRestore => '恢复';
+
+  @override
+  String get flightRecoveryDiscard => '丢弃';
+
+  @override
+  String get flightRecoveryFromServer => '从服务器找回';
+
+  @override
+  String flightRecoveryRestored(int count) {
+    return '已恢复 $count 段中断的飞行。';
+  }
+
+  @override
+  String get flightRecoveryDiscarded => '已丢弃中断的飞行记录。';
+
+  @override
+  String flightRecoveryMulti(int count) {
+    return '$count 段中断的飞行';
+  }
+
+  @override
+  String flightBatteryWarning(int level) {
+    return '设备电量仅剩 $level%，请接入充电宝以继续记录。';
+  }
+
+  @override
+  String get flightBatteryCriticalTitle => '电量极低';
+
+  @override
+  String flightBatteryCriticalBody(int level) {
+    return '设备电量仅剩 $level%，已停止记录并保存本次飞行。';
+  }
+
+  @override
+  String flightBatteryCriticalBackup(String path) {
+    return '已写入安全备份：\n$path';
+  }
+
+  @override
   String get flightsImportParaBeaconServer => '从 ParaBeacon Server 同步';
 
   @override
@@ -4144,19 +4202,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightsSyncingParaBeaconServer => '正在与 ParaBeacon Server 同步飞行记录…';
 
   @override
-  String flightsSyncParaBeaconServerResult(int synced) {
-    return '已与 ParaBeacon Server 同步 $synced 条飞行记录。';
+  String flightsSyncParaBeaconServerResult(
+    int uploaded,
+    int upToDate,
+    int removed,
+  ) {
+    return '已上传 $uploaded 条新记录 · $upToDate 条已在服务器上 · 删除 $removed 条服务器多余记录。';
   }
 
   @override
-  String get flightsSyncConfirmTitle => '替换服务器上的飞行记录？';
+  String get flightsSyncConfirmTitle => '同步飞行记录到 ParaBeacon Server？';
 
   @override
   String get flightsSyncConfirmMessage =>
-      '服务器上的记录将与此设备上的记录保持一致。此设备上不存在的服务器记录将被删除。如果此设备没有记录，服务器上的全部飞行记录都会被清除。';
+      '只上传服务器上还没有的飞行记录，已同步的记录不会重复上传；此设备上已不存在的服务器记录会被删除。';
 
   @override
-  String get flightsSyncConfirmAction => '同步并替换';
+  String get flightsSyncConfirmAction => '立即同步';
+
+  @override
+  String get paraBeaconSyncStatusNotSynced => '未同步';
+
+  @override
+  String get paraBeaconSyncStatusUnknown => '未知';
+
+  @override
+  String get paraBeaconSyncStatusSyncing => '同步中';
+
+  @override
+  String get paraBeaconSyncStatusSynced => '已同步';
+
+  @override
+  String get paraBeaconSyncStatusFailed => '同步失败';
 
   @override
   String flightsParaBeaconServerFailed(String error) {
@@ -4614,6 +4691,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get flightExportShareCard => '分享卡片';
+
+  @override
+  String get flightDetailServerUpload => '上传到 ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploading => '上传中…';
+
+  @override
+  String get flightDetailServerUploaded => '已在 ParaBeacon Server';
+
+  @override
+  String get flightDetailServerUploadDone => '已将该飞行记录上传到 ParaBeacon Server。';
+
+  @override
+  String get flightDetailServerUploadUnsupported =>
+      '此 ParaBeacon Server 不支持单条飞行上传。';
 
   @override
   String get flightShareCardNoTrack => '无航迹';
@@ -6439,4 +6532,284 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get airspaceMapSourceGrid => '战术网格（无底图）';
+
+  @override
+  String get airspaceAlertApproaching => '附近有空域';
+
+  @override
+  String get airspaceAlertImminent => '即将进入空域';
+
+  @override
+  String get airspaceAlertInside => '已进入空域';
+
+  @override
+  String airspaceAlertDistanceToBoundary(String distance) {
+    return '距边界 $distance';
+  }
+
+  @override
+  String airspaceAlertAboveCeiling(String distance) {
+    return '高于上限 $distance';
+  }
+
+  @override
+  String airspaceAlertBelowFloor(String distance) {
+    return '低于下限 $distance';
+  }
+
+  @override
+  String get airspaceAlertWithinBand => '在高度范围内';
+
+  @override
+  String airspaceAlertEntryIn(String seconds) {
+    return '$seconds 后进入';
+  }
+
+  @override
+  String get airspaceAlertNoEntryProjected => '未预测到进入';
+
+  @override
+  String get airspaceAlertSnooze => '暂停提醒';
+
+  @override
+  String airspaceAlertSnoozeFor(String duration) {
+    return '暂停 $duration';
+  }
+
+  @override
+  String get airspaceAlertDismissToday => '今日不再提醒';
+
+  @override
+  String get airspaceAlertRestore => '恢复';
+
+  @override
+  String get airspaceAlertRestoreAll => '全部恢复';
+
+  @override
+  String get airspaceAlertDetailsTitle => '空域告警';
+
+  @override
+  String get airspaceAlertSectionAirspace => '空域';
+
+  @override
+  String get airspaceAlertSectionPosition => '相对位置';
+
+  @override
+  String get airspaceAlertHorizontalDistance => '水平距离';
+
+  @override
+  String get airspaceAlertVerticalClearance => '垂直间隔';
+
+  @override
+  String get airspaceAlertEntryTime => '预测进入';
+
+  @override
+  String get airspaceAlertStatusClear => '当前无空域告警';
+
+  @override
+  String airspaceAlertClassCode(String code) {
+    return '等级 $code';
+  }
+
+  @override
+  String get airspaceAlertBand => '高度范围';
+
+  @override
+  String airspaceAlertBandValue(String floor, String ceiling) {
+    return '$floor – $ceiling';
+  }
+
+  @override
+  String get airspaceAlertActiveHours => '生效时段';
+
+  @override
+  String get airspaceAlertFrequencyLabel => '频率';
+
+  @override
+  String get airspaceAlertNoteLabel => '备注';
+
+  @override
+  String get airspaceAlertAltitudeReference => '高度基准';
+
+  @override
+  String get airspaceAlertRefAutomatic => '自动';
+
+  @override
+  String get airspaceAlertRefBarometric => '气压高度 (MSL)';
+
+  @override
+  String get airspaceAlertRefGps => 'GPS 高度 (MSL)';
+
+  @override
+  String get airspaceAlertRefMsl => '有效 MSL 高度';
+
+  @override
+  String get airspaceAlertMuted => '告警已静音';
+
+  @override
+  String airspaceAlertSilencedHint(int count) {
+    return '已静默 $count 个';
+  }
+
+  @override
+  String get airspaceAlertManageSilenced => '管理已静默的空域';
+
+  @override
+  String get airspaceAlertSilencedTitle => '已静默的空域';
+
+  @override
+  String get airspaceAlertSilencedEmpty => '当前没有已静默的空域告警。';
+
+  @override
+  String airspaceAlertSilencedSnoozed(String time) {
+    return '暂停至 $time';
+  }
+
+  @override
+  String get airspaceAlertSilencedDismissed => '今日不再提醒（至零点）';
+
+  @override
+  String get airspaceAlertSettingsTitle => '空域告警';
+
+  @override
+  String get airspaceAlertSettingsEnabled => '空域接近与入侵告警';
+
+  @override
+  String get airspaceAlertSettingsEnabledSubtitle => '在进入空域前以及进入后发出提醒。';
+
+  @override
+  String get airspaceAlertSettingsProximity => '远距离接近阈值';
+
+  @override
+  String get airspaceAlertSettingsProximitySubtitle => '边界距离小于该值时显示提示横幅。';
+
+  @override
+  String get airspaceAlertSettingsVertical => '高度接近范围';
+
+  @override
+  String get airspaceAlertSettingsVerticalSubtitle => '仍视为接近空域高度范围的垂直间隔。';
+
+  @override
+  String get airspaceAlertSettingsImminent => '紧急提醒';
+
+  @override
+  String get airspaceAlertSettingsImminentSubtitle => '预测进入时间小于该值时升级为声音告警。';
+
+  @override
+  String get airspaceAlertSettingsSnooze => '暂停时长';
+
+  @override
+  String get airspaceAlertSettingsRepeat => '入侵告警重复间隔';
+
+  @override
+  String get airspaceAlertSettingsMute => '告警静音';
+
+  @override
+  String get airspaceAlertSettingsMuteSubtitle => '保留横幅但关闭声音。';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMute => '跟随气压计静音';
+
+  @override
+  String get airspaceAlertSettingsRespectVarioMuteSubtitle =>
+      '气压计静音时同时静默空域告警声音。';
+
+  @override
+  String get airspaceAlertSettingsDuck => '告警时降低气压计音量';
+
+  @override
+  String get airspaceAlertSettingsDuckSubtitle => '降低爬升音，使入侵告警更清晰。';
+
+  @override
+  String get airspaceAlertSettingsVoice => '语音播报（离线）';
+
+  @override
+  String get airspaceAlertSettingsVoiceSubtitle => '使用设备语音播报接近与入侵告警，无需低头看屏幕。';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproaching => '播报接近空域';
+
+  @override
+  String get airspaceAlertSettingsVoiceApproachingSubtitle =>
+      '边界进入远距离接近范围时播报一次。';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeat => '入侵提醒间隔';
+
+  @override
+  String get airspaceAlertSettingsVoiceRepeatSubtitle => '已进入空域警告的重复间隔。';
+
+  @override
+  String get airspaceAlertVoicePhrases => '语音文案';
+
+  @override
+  String airspaceAlertVoicePhrasesSubtitle(String language) {
+    return '按当前应用语言（$language）播报，各语言分别保存文案。';
+  }
+
+  @override
+  String get airspaceAlertVoicePhraseApproaching => '接近空域';
+
+  @override
+  String get airspaceAlertVoicePhraseImminent => '即将进入';
+
+  @override
+  String get airspaceAlertVoicePhraseInside => '已进入空域';
+
+  @override
+  String airspaceAlertVoicePreview(String text) {
+    return '预览：$text';
+  }
+
+  @override
+  String get airspaceAlertVoiceEdit => '编辑文案';
+
+  @override
+  String get airspaceAlertVoiceReset => '恢复默认';
+
+  @override
+  String airspaceAlertVoicePlaceholders(String tokens) {
+    return '占位符：$tokens';
+  }
+
+  @override
+  String get airspaceAlertSettingsAltitude => '高度基准';
+
+  @override
+  String get airspaceAlertSettingsAltitudeSubtitle => '与空域下限/上限比较所用的高度（MSL 米）。';
+
+  @override
+  String get airspaceAlertSettingsHideAbove => '忽略高于此高度的空域';
+
+  @override
+  String get airspaceAlertSettingsHideAboveSubtitle => '下限高于该高度的空域不参与评估。';
+
+  @override
+  String get airspaceAlertOff => '关闭';
+
+  @override
+  String get airspaceAlertStatusNoFix => '告警已暂停 — 无 GPS 定位';
+
+  @override
+  String get airspaceAlertStatusPoorAccuracy => '告警已暂停 — GPS 精度不足';
+
+  @override
+  String get airspaceAlertDisclaimer =>
+      '空域告警仅用于态势感知与辅助导航。其准确性取决于空域数据的时效性、所选高度基准以及 GPS/传感器精度。它不能替代飞行员的目视避让与法定空域合规责任。';
+
+  @override
+  String get airspaceAlertSurfaceFloor => 'SFC';
+
+  @override
+  String get airspaceAlertUnlimitedCeiling => 'UNL';
+
+  @override
+  String airspaceAlertSecondsShort(int count) {
+    return '$count 秒';
+  }
+
+  @override
+  String airspaceAlertMinutesShort(int count) {
+    return '$count 分钟';
+  }
 }

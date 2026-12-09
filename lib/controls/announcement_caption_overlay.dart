@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../audio/altitude_announcement_speaker.dart';
 
-/// Shows the text of the current voice announcement as a caption at the top
-/// of the screen. Purely visual: it never intercepts touches.
+/// Shows the text of the current voice announcement as a caption at the top of
+/// the screen. Purely visual: it never intercepts touches.
+///
+/// Mounted by `AppTopOverlay` *below* the airspace warning banner, so a spoken
+/// airspace warning never covers the banner it is reading out.
 class AnnouncementCaptionOverlay extends StatelessWidget {
   const AnnouncementCaptionOverlay({super.key, this.speaker});
 
@@ -16,6 +19,9 @@ class AnnouncementCaptionOverlay extends StatelessWidget {
       child: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
+          // Shrink-wrap vertically: this caption is one row in the top overlay's
+          // column and must not claim the full height available to it.
+          heightFactor: 1,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: ValueListenableBuilder<String?>(

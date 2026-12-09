@@ -11,9 +11,8 @@ import 'audio/ble_sensor_announcement_bridge.dart';
 import 'audio/vario_audio_example.dart';
 import 'audio/vario_audio_service.dart';
 import 'audio/vario_sound_settings.dart';
-import 'controls/airspace_alert_banner.dart';
-import 'controls/announcement_caption_overlay.dart';
 import 'controls/app_notice.dart';
+import 'controls/app_top_overlay.dart';
 import 'controls/app_update_progress_overlay.dart';
 import 'controls/chat_incoming_message_overlay.dart';
 import 'controls/flight_recovery_dialog.dart';
@@ -165,15 +164,18 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final FlightRecorder _flightRecorder = FlightRecorder.instance;
 
-  /// Airspace proximity / intrusion banner, hosted as an entry in the root
-  /// navigator's [Overlay].
+  /// The airspace warning banner and the spoken-announcement caption, hosted
+  /// together as an entry in the root navigator's [Overlay].
   ///
-  /// It must *not* live in the `MaterialApp.builder` stack: that sits above the
-  /// Navigator, so the banner would have no `Overlay` ancestor (its tooltips
+  /// They must *not* live in the `MaterialApp.builder` stack: that sits above
+  /// the Navigator, so the banner would have no `Overlay` ancestor (its tooltips
   /// throw "No Overlay widget found") and no `Navigator` ancestor (tapping it
-  /// could not open the details sheet). As an overlay entry it still paints
-  /// above every route, and transient toasts in `AppNoticeOverlay` stay above it.
-  OverlayEntry? _airspaceAlertEntry;
+  /// could not open the details sheet). Hosting both in one overlay entry also
+  /// keeps the two from painting over each other — as a single entry they are
+  /// laid out in one top-aligned column (see `AppTopOverlay`). As an overlay
+  /// entry they still paint above every route, and transient toasts in
+  /// `AppNoticeOverlay` stay above them.
+  OverlayEntry? _appTopOverlayEntry;
 
   /// On takeoff, if a competition task is loaded, makes the turnpoint nearest
   /// the launch position the current target.
@@ -406,32 +408,32 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     _altitudeAnnouncements = AltitudeAnnouncementBridge(source: _transformer)
       ..attach();
 
-    // Mount the airspace warning once the first frame has produced the root
-    // navigator (and therefore its Overlay).
+    // Mount the airspace warning and the voice-announcement caption once the
+    // first frame has produced the root navigator (and therefore its Overlay).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _installAirspaceAlertBanner();
+      _installAppTopOverlay();
     });
   }
 
-  /// Puts the airspace banner into the root navigator's [Overlay].
+  /// Puts the top status stack into the root navigator's [Overlay].
   ///
-  /// Being a real overlay entry, the banner has both an `Overlay` and a
-  /// `Navigator` ancestor — required by `Tooltip` (the quick-action buttons) and
-  /// by the modal sheets it opens — while still floating above every route.
-  void _installAirspaceAlertBanner() {
-    if (!mounted || _airspaceAlertEntry != null) return;
+  /// Being a real overlay entry, its children have both an `Overlay` and a
+  /// `Navigator` ancestor — required by the banner's `Tooltip` (the quick-action
+  /// buttons) and by the modal sheets they open — while still floating above
+  /// every route. Keeping the banner and the announcement caption in the same
+  /// entry is what stops the spoken warnings from covering the banner.
+  void _installAppTopOverlay() {
+    if (!mounted || _appTopOverlayEntry != null) return;
     final overlay = _navigatorKey.currentState?.overlay;
     if (overlay == null) return;
-    final entry = OverlayEntry(
-      builder: (context) => const AirspaceAlertBanner(),
-    );
-    _airspaceAlertEntry = entry;
+    final entry = OverlayEntry(builder: (context) => const AppTopOverlay());
+    _appTopOverlayEntry = entry;
     overlay.insert(entry);
   }
 
-  void _uninstallAirspaceAlertBanner() {
-    final entry = _airspaceAlertEntry;
-    _airspaceAlertEntry = null;
+  void _uninstallAppTopOverlay() {
+    final entry = _appTopOverlayEntry;
+    _appTopOverlayEntry = null;
     if (entry != null && entry.mounted) {
       entry.remove();
     }
@@ -439,7 +441,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
 
   @override
   void dispose() {
-    _uninstallAirspaceAlertBanner();
+    _uninstallAppTopOverlay();
     _appUpdateMonitor?.cancel();
     unawaited(SessionMetricsService.instance.stop());
     ParaBeaconAccountService.instance.removeListener(_maintainChatPresence);
@@ -1206,8 +1208,11 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
             locale: LocaleController.instance.current.locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            // App notices, pilot-chat alerts, and voice-announcement captions
-            // stay visible above every route, including sheets and dialogs.
+            // App notices and pilot-chat alerts stay visible above every route,
+            // including sheets and dialogs. The airspace banner and the
+            // voice-announcement caption are not here: they live together in the
+            // root navigator's overlay (`_installAppTopOverlay`), so stacking
+            // order cannot put one on top of the other.
             builder: (context, child) => AppUpdateProgressOverlay(
               child: AppNoticeOverlay(
                 child: ChatIncomingMessageOverlay(
@@ -1247,14 +1252,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
                       ),
                     );
                   },
-                  child: Stack(
-                    children: [
-                      ?child,
-                      const Positioned.fill(
-                        child: AnnouncementCaptionOverlay(),
-                      ),
-                    ],
-                  ),
+                  child: child ?? const SizedBox.shrink(),
                 ),
               ),
             ),

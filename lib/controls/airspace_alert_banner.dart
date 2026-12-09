@@ -47,9 +47,11 @@ abstract final class AirspaceAlertPalette {
 /// The top-of-screen airspace warning banner.
 ///
 /// Renders nothing unless the alert engine reports a tier above
-/// [AirspaceAlertTier.clear]. It is mounted once, app-wide, in `main.dart`'s
-/// overlay stack, so it stays visible above every dashboard page and sheet —
-/// exactly where an airspace warning belongs on a flight instrument.
+/// [AirspaceAlertTier.clear]. It is mounted once, app-wide, by `AppTopOverlay`
+/// in the root navigator's overlay, so it stays visible above every dashboard
+/// page and sheet — exactly where an airspace warning belongs on a flight
+/// instrument. It is stacked above the voice-announcement caption there, so the
+/// caption can never cover it.
 ///
 /// Live values come from [AirspaceAlertStore]; the widget keeps no alert state
 /// of its own beyond the pulse animation.
@@ -147,6 +149,9 @@ class _AirspaceAlertBannerState extends State<AirspaceAlertBanner>
       bottom: false,
       child: Align(
         alignment: Alignment.topCenter,
+        // Shrink-wrap vertically so the banner also works stacked in a column
+        // (`AppTopOverlay`) instead of claiming the overlay's full height.
+        heightFactor: 1,
         child: Padding(
           padding: EdgeInsetsDirectional.only(start: 10, end: 10, top: top),
           child: ConstrainedBox(

@@ -98,6 +98,7 @@ const Set<String> _thermalTabKeys = {
   'thermalDetect',
   'thermalActionSound',
   'latestThermals',
+  'bubbleGrowSeconds',
   'windAlgorithm',
 };
 

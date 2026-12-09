@@ -3856,6 +3856,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingLatestThermals => 'Show N latest thermals';
 
   @override
+  String get settingBubbleGrowDuration =>
+      'Bubble growth duration (0 = instant)';
+
+  @override
   String get settingShowTrack => 'Show flight track';
 
   @override

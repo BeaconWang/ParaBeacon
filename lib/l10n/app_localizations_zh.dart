@@ -3681,6 +3681,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingLatestThermals => '显示最近 N 个热气流';
 
   @override
+  String get settingBubbleGrowDuration => '气泡生长时长（0 = 立即）';
+
+  @override
   String get settingShowTrack => '显示飞行航迹';
 
   @override

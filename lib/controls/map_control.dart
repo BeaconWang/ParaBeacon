@@ -330,6 +330,11 @@ class MapControl extends StatefulWidget {
   /// Play a chime when the assistant detects a strong climb.
   final bool thermalActionSound;
 
+  /// How long, in seconds, a trail bubble takes to grow from nothing to its
+  /// own diameter. 0 disables the grow-in. Bounded by
+  /// [kDefaultBubbleGrowSeconds]/[kMaxBubbleGrowSeconds] on the settings side.
+  final double bubbleGrowSeconds;
+
   /// Draw airspace volumes: the OpenAir file *and* the pilot's own
   /// airspace-editor library. Toggled by the control's "Show airspace" setting;
   /// when false no airspace layer is built at all.
@@ -450,6 +455,7 @@ class MapControl extends StatefulWidget {
     this.thermalAssist = 'bubbles',
     this.thermalDetect = true,
     this.thermalActionSound = false,
+    this.bubbleGrowSeconds = kDefaultBubbleGrowSeconds,
     this.showAirspace = true,
     this.airspaceCount = 20,
     this.trackUp = false,
@@ -599,7 +605,8 @@ class _MapControlState extends State<MapControl> {
   Timer? _thermalZoomTimer;
 
   /// Repaints the trail while the newest bubble is still growing in. Only
-  /// alive during the [kBubbleGrowSpan] that follows a recorded sample.
+  /// alive during the [MapControl.bubbleGrowSeconds] that follow a recorded
+  /// sample.
   Timer? _bubbleGrowTimer;
 
   /// Turn hint shown while circling a known core, if any.
@@ -1042,11 +1049,12 @@ class _MapControlState extends State<MapControl> {
   /// True while the latest recorded sample is still inside its grow-in window,
   /// i.e. while its bubble is expanding towards its own diameter.
   bool _hasGrowingBubble() {
+    if (!(widget.bubbleGrowSeconds > 0)) return false;
     final samples = _trackSamples();
     if (samples.isEmpty) return false;
     final ageSeconds =
         DateTime.now().difference(samples.last.time).inMilliseconds / 1000.0;
-    return ageSeconds >= 0 && ageSeconds < kBubbleGrowSpan.inSeconds;
+    return ageSeconds >= 0 && ageSeconds < widget.bubbleGrowSeconds;
   }
 
   /// Repaints the map while a bubble grows in.
@@ -2246,8 +2254,8 @@ class _MapControlState extends State<MapControl> {
   /// Each bubble also grows in: it starts as a point when its sample is
   /// recorded and expands at a constant rate until it reaches its own size,
   /// which for the strongest climb (vario peaking at
-  /// [kBubbleGrowPeakVarioMps]) happens within [kBubbleGrowSpan]. From then on
-  /// its diameter is fixed - it only fades, never resizes.
+  /// [kBubbleGrowPeakVarioMps]) happens within [MapControl.bubbleGrowSeconds].
+  /// From then on its diameter is fixed - it only fades, never resizes.
   ///
   /// Each bubble is a dark rim disc with the coloured disc drawn on top, rather
   /// than a `borderStrokeWidth`: flutter_map paints a faded circle's border
@@ -2284,7 +2292,11 @@ class _MapControlState extends State<MapControl> {
       final targetRadius = thermalBubbleRadiusPx(vario);
       // A fresh sample grows in from nothing; older ones are already at their
       // target radius and never change again.
-      final radius = thermalBubbleGrowthRadiusPx(targetRadius, ageSeconds);
+      final radius = thermalBubbleGrowthRadiusPx(
+        targetRadius,
+        ageSeconds,
+        durationSeconds: widget.bubbleGrowSeconds,
+      );
       if (radius <= 0) return;
       rims.add(
         CircleMarker(

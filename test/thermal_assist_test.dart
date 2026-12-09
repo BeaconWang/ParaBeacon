@@ -45,44 +45,77 @@ void main() {
     expect(thermalBubbleRadiusPx(1.0), closeTo(2.6 + 1.8 / 4.3 * 5.6, 0.001));
   });
 
+  test('the grow-in duration defaults to two seconds', () {
+    expect(kDefaultBubbleGrowSeconds, 2.0);
+    expect(kMaxBubbleGrowSeconds, 5.0);
+    // The default parameter is what the map uses when the pilot changes
+    // nothing.
+    expect(
+      thermalBubbleGrowthRadiusPx(kBubbleMaxRadiusPx, 1.0),
+      closeTo(kBubbleMaxRadiusPx / 2, 1e-9),
+    );
+  });
+
   test('a bubble grows from nothing to its own size and then freezes', () {
     final target = thermalBubbleRadiusPx(1.0);
-    // Zero at birth, then a straight ramp.
+    // Zero at birth, then a straight ramp over the default two seconds.
     expect(thermalBubbleGrowthRadiusPx(target, 0), 0.0);
-    expect(thermalBubbleGrowthRadiusPx(target, 0.1), closeTo(0.82, 1e-9));
-    // Weaker climbs reach their smaller size sooner than the one-second span.
+    expect(thermalBubbleGrowthRadiusPx(target, 0.1), closeTo(0.41, 1e-9));
+    // Weaker climbs reach their smaller size sooner than the full duration.
     final weak = thermalBubbleRadiusPx(-2.0);
-    final weakFullAt = weak / kBubbleGrowRadiusPxPerSecond;
-    expect(weakFullAt, lessThan(kBubbleGrowSpan.inSeconds));
+    final weakFullAt = weak / (kBubbleMaxRadiusPx / kDefaultBubbleGrowSeconds);
+    expect(weakFullAt, lessThan(kDefaultBubbleGrowSeconds));
     expect(thermalBubbleGrowthRadiusPx(weak, weakFullAt), closeTo(weak, 1e-9));
     // Past the grow-in window the diameter never changes again.
-    for (final age in [1.0, 2.0, 60.0, 7200.0]) {
+    for (final age in [2.0, 5.0, 60.0, 7200.0]) {
       expect(thermalBubbleGrowthRadiusPx(target, age), target);
     }
     // A sample timestamped slightly in the future is already at full size.
     expect(thermalBubbleGrowthRadiusPx(target, -0.5), target);
   });
 
-  test('the strongest climb fills the largest diameter within one second', () {
-    // 7 m/s is past where the radius ramp saturates, so it is the worst case.
-    final strongest = thermalBubbleRadiusPx(kBubbleGrowPeakVarioMps);
-    expect(strongest, closeTo(kBubbleMaxRadiusPx, 1e-9));
-    expect(kBubbleMaxRadiusPx, closeTo(8.2, 1e-9));
-    // Still short of the maximum just before the window closes...
-    expect(
-      thermalBubbleGrowthRadiusPx(strongest, 0.99),
-      lessThan(kBubbleMaxRadiusPx),
-    );
-    // ...and fully grown exactly at its end, then unchanged for ever.
-    expect(
-      thermalBubbleGrowthRadiusPx(
-        strongest,
-        kBubbleGrowSpan.inSeconds.toDouble(),
-      ),
-      closeTo(kBubbleMaxRadiusPx, 1e-9),
-    );
-    expect(thermalBubbleGrowthRadiusPx(strongest, 30), kBubbleMaxRadiusPx);
-  });
+  test(
+    'the strongest climb fills the largest diameter within the duration',
+    () {
+      // 7 m/s is past where the radius ramp saturates, so it is the worst case.
+      final strongest = thermalBubbleRadiusPx(kBubbleGrowPeakVarioMps);
+      expect(strongest, closeTo(kBubbleMaxRadiusPx, 1e-9));
+      expect(kBubbleMaxRadiusPx, closeTo(8.2, 1e-9));
+      for (final duration in [0.5, 1.0, kDefaultBubbleGrowSeconds, 5.0]) {
+        // Still short of the maximum just before the window closes...
+        expect(
+          thermalBubbleGrowthRadiusPx(
+            strongest,
+            duration - 0.01,
+            durationSeconds: duration,
+          ),
+          lessThan(kBubbleMaxRadiusPx),
+        );
+        // ...and fully grown exactly at its end, then unchanged for ever.
+        expect(
+          thermalBubbleGrowthRadiusPx(
+            strongest,
+            duration,
+            durationSeconds: duration,
+          ),
+          closeTo(kBubbleMaxRadiusPx, 1e-9),
+        );
+        expect(
+          thermalBubbleGrowthRadiusPx(strongest, 30, durationSeconds: duration),
+          kBubbleMaxRadiusPx,
+        );
+      }
+      // A zero duration turns the animation off: bubbles are born full size.
+      expect(
+        thermalBubbleGrowthRadiusPx(strongest, 0, durationSeconds: 0),
+        kBubbleMaxRadiusPx,
+      );
+      expect(
+        thermalBubbleGrowthRadiusPx(strongest, 0, durationSeconds: -1),
+        kBubbleMaxRadiusPx,
+      );
+    },
+  );
 
   test('bubbles fade to a 20% floor and stay there', () {
     // The trail and the path both fade out over the last minute.

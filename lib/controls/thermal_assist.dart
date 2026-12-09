@@ -50,15 +50,13 @@ const double kBubbleMaxRadiusPx = kBubbleMinRadiusPx + kBubbleLiftRadiusPx;
 /// at [kBubbleMaxRadiusPx].
 const double kBubbleGrowPeakVarioMps = 7.0;
 
-/// Time a bubble takes to grow from nothing to [kBubbleMaxRadiusPx]. Every
-/// smaller bubble therefore finishes growing sooner, and no bubble is still
-/// expanding one [kBubbleGrowSpan] after it was recorded.
-const Duration kBubbleGrowSpan = Duration(seconds: 1);
+/// Default time a bubble takes to grow from nothing to [kBubbleMaxRadiusPx],
+/// in seconds. Every smaller bubble therefore finishes growing sooner, and no
+/// bubble is still expanding once this long has passed since it was recorded.
+const double kDefaultBubbleGrowSeconds = 2.0;
 
-/// Radius the grow-in animation adds per second: the whole grow-in window is
-/// exactly what the largest bubble needs to reach [kBubbleMaxRadiusPx].
-const double kBubbleGrowRadiusPxPerSecond =
-    kBubbleMaxRadiusPx / 1.0; // kBubbleGrowSpan is one second.
+/// Longest grow-in the pilot can configure from the map settings.
+const double kMaxBubbleGrowSeconds = 5.0;
 
 /// Frame interval used while a bubble is growing in. Coarser than 60 fps on
 /// purpose: the trail is rebuilt from scratch on every frame.
@@ -112,19 +110,27 @@ double thermalBubbleRadiusPx(double climbMps) {
 
 /// Radius of a bubble [ageSeconds] after its sample was recorded.
 ///
-/// A freshly recorded bubble grows in from nothing at a constant
-/// [kBubbleGrowRadiusPxPerSecond], so even the largest bubble on the scale -
-/// the one a climb peaking at [kBubbleGrowPeakVarioMps] produces - reaches its
-/// full diameter inside [kBubbleGrowSpan]. A weaker climb reaches its smaller
+/// A freshly recorded bubble grows in from nothing, expanding at a constant
+/// rate chosen so that the largest bubble on the scale - the one a climb
+/// peaking at [kBubbleGrowPeakVarioMps] produces - reaches its full diameter
+/// within [durationSeconds]. A weaker climb reaches its smaller
 /// [targetRadiusPx] sooner. Once the target is reached the radius stops
 /// changing and stays there for the rest of the bubble's life.
+///
+/// [durationSeconds] is the pilot's grow-in duration, defaulting to
+/// [kDefaultBubbleGrowSeconds]; zero (or less) turns the animation off so every
+/// bubble appears at its final size straight away.
 ///
 /// A sample whose timestamp sits slightly in the future (device clock behind
 /// the GPS clock) is treated as already grown rather than as a zero-radius
 /// bubble, which would otherwise hide it until the clocks realign.
-double thermalBubbleGrowthRadiusPx(double targetRadiusPx, double ageSeconds) {
-  if (ageSeconds < 0) return targetRadiusPx;
-  final grownRadius = kBubbleGrowRadiusPxPerSecond * ageSeconds;
+double thermalBubbleGrowthRadiusPx(
+  double targetRadiusPx,
+  double ageSeconds, {
+  double durationSeconds = kDefaultBubbleGrowSeconds,
+}) {
+  if (!(durationSeconds > 0) || ageSeconds < 0) return targetRadiusPx;
+  final grownRadius = kBubbleMaxRadiusPx * (ageSeconds / durationSeconds);
   return grownRadius >= targetRadiusPx ? targetRadiusPx : grownRadius;
 }
 

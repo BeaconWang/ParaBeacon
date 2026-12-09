@@ -1333,6 +1333,7 @@
   "settingLineThickness": "线条粗细",
   "settingTracklogLength": "航迹长度（0 = 全部）",
   "settingLatestThermals": "显示最近 N 个热气流",
+  "settingBubbleGrowDuration": "气泡生长时长（0 = 立即）",
   "settingShowTrack": "显示飞行航迹",
   "settingThermalAssist": "热气流助手",
   "settingThermalAssistOff": "禁用",

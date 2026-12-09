@@ -1411,6 +1411,7 @@
   "settingLineThickness": "Thickness of lines",
   "settingTracklogLength": "Tracklog length (0 = all)",
   "settingLatestThermals": "Show N latest thermals",
+  "settingBubbleGrowDuration": "Bubble growth duration (0 = instant)",
   "settingShowTrack": "Show flight track",
   "settingThermalAssist": "Thermal assistant",
   "settingThermalAssistOff": "Disabled",

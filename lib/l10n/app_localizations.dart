@@ -7196,6 +7196,12 @@ abstract class AppLocalizations {
   /// **'Show N latest thermals'**
   String get settingLatestThermals;
 
+  /// No description provided for @settingBubbleGrowDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubble growth duration (0 = instant)'**
+  String get settingBubbleGrowDuration;
+
   /// No description provided for @settingShowTrack.
   ///
   /// In en, this message translates to:

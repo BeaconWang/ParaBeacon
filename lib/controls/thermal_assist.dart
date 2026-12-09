@@ -134,6 +134,26 @@ double thermalBubbleGrowthRadiusPx(
   return grownRadius >= targetRadiusPx ? targetRadiusPx : grownRadius;
 }
 
+/// How far a bubble has grown in, as a fraction in [0,1]: 0 at birth, 1 once
+/// it has reached [targetRadiusPx].
+///
+/// This is the progress of the grow-in animation, so the same curve drives the
+/// bubble's opacity: it fades in from fully transparent while it expands and is
+/// fully opaque the moment it is fully grown.
+double thermalBubbleGrowFraction(
+  double targetRadiusPx,
+  double ageSeconds, {
+  double durationSeconds = kDefaultBubbleGrowSeconds,
+}) {
+  if (!(targetRadiusPx > 0)) return 1.0;
+  final radius = thermalBubbleGrowthRadiusPx(
+    targetRadiusPx,
+    ageSeconds,
+    durationSeconds: durationSeconds,
+  );
+  return (radius / targetRadiusPx).clamp(0.0, 1.0);
+}
+
 /// Opacity of a bubble recorded [ageSeconds] ago: fully opaque when new, then
 /// a straight fade to [kBubbleFloorOpacity] over [kBubbleFadeSpan], where it
 /// stays so the whole path remains visible.

@@ -2251,11 +2251,12 @@ class _MapControlState extends State<MapControl> {
   /// they stay exactly on the path - and only fade with age down to
   /// [kBubbleFloorOpacity] (20 %) over [kBubbleFadeSpan] (one minute).
   ///
-  /// Each bubble also grows in: it starts as a point when its sample is
-  /// recorded and expands at a constant rate until it reaches its own size,
-  /// which for the strongest climb (vario peaking at
-  /// [kBubbleGrowPeakVarioMps]) happens within [MapControl.bubbleGrowSeconds].
-  /// From then on its diameter is fixed - it only fades, never resizes.
+  /// Each bubble also grows in: it starts as a transparent point when its
+  /// sample is recorded and expands at a constant rate while fading up to full
+  /// opacity, reaching both its own size and 100 % opacity together - which for
+  /// the strongest climb (vario peaking at [kBubbleGrowPeakVarioMps]) happens
+  /// within [MapControl.bubbleGrowSeconds]. From then on its diameter is fixed -
+  /// it only fades with age, never resizes.
   ///
   /// Each bubble is a dark rim disc with the coloured disc drawn on top, rather
   /// than a `borderStrokeWidth`: flutter_map paints a faded circle's border
@@ -2281,7 +2282,6 @@ class _MapControlState extends State<MapControl> {
       final data = sample.data;
       if (data.hasFix != true) return;
       final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
-      final opacity = thermalBubbleOpacity(ageSeconds);
       final vario = data.verticalSpeed as double;
       final point = _shift(
         LatLng(data.latitude, data.longitude),
@@ -2298,6 +2298,15 @@ class _MapControlState extends State<MapControl> {
         durationSeconds: widget.bubbleGrowSeconds,
       );
       if (radius <= 0) return;
+      // The grow-in also fades the disc in: fully transparent at birth, fully
+      // opaque once it is fully grown, then only the age fade applies.
+      final opacity =
+          thermalBubbleOpacity(ageSeconds) *
+          thermalBubbleGrowFraction(
+            targetRadius,
+            ageSeconds,
+            durationSeconds: widget.bubbleGrowSeconds,
+          );
       rims.add(
         CircleMarker(
           point: point,

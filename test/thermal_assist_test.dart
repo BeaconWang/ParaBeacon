@@ -45,6 +45,46 @@ void main() {
     expect(thermalBubbleRadiusPx(1.0), closeTo(2.6 + 1.8 / 4.3 * 5.6, 0.001));
   });
 
+  test('a growing bubble fades in from 0 to full opacity', () {
+    // The grow-in progress multiplies the age fade, so a bubble is fully
+    // transparent at birth and fully opaque the moment it is grown.
+    expect(thermalBubbleGrowFraction(kBubbleMaxRadiusPx, 0), 0.0);
+    expect(
+      thermalBubbleGrowFraction(kBubbleMaxRadiusPx, 1.0),
+      closeTo(0.5, 1e-9),
+    );
+    expect(
+      thermalBubbleGrowFraction(kBubbleMaxRadiusPx, kDefaultBubbleGrowSeconds),
+      1.0,
+    );
+    // Small bubbles reach full opacity sooner, alongside their own diameter.
+    final weak = thermalBubbleRadiusPx(-2.0);
+    final weakFullAt = weak / (kBubbleMaxRadiusPx / kDefaultBubbleGrowSeconds);
+    expect(thermalBubbleGrowFraction(weak, weakFullAt), 1.0);
+    expect(thermalBubbleGrowFraction(weak, weakFullAt / 2), closeTo(0.5, 1e-9));
+    // Old, fully grown bubbles keep their plain age fade.
+    for (final age in [2.0, 60.0, 7200.0]) {
+      expect(thermalBubbleGrowFraction(kBubbleMaxRadiusPx, age), 1.0);
+    }
+    // The animation being off (or a future timestamp) means fully opaque.
+    expect(
+      thermalBubbleGrowFraction(kBubbleMaxRadiusPx, 0, durationSeconds: 0),
+      1.0,
+    );
+    expect(thermalBubbleGrowFraction(kBubbleMaxRadiusPx, -0.5), 1.0);
+    // Combined with the age fade, a new bubble ramps from nothing to 100 %.
+    final ramp = [
+      for (final age in [0.0, 0.5, 1.0, 1.5, 2.0])
+        thermalBubbleOpacity(age) *
+            thermalBubbleGrowFraction(kBubbleMaxRadiusPx, age),
+    ];
+    expect(ramp.first, 0.0);
+    expect(ramp.last, greaterThan(0.95));
+    for (var i = 1; i < ramp.length; i++) {
+      expect(ramp[i], greaterThan(ramp[i - 1]));
+    }
+  });
+
   test('the grow-in duration defaults to two seconds', () {
     expect(kDefaultBubbleGrowSeconds, 2.0);
     expect(kMaxBubbleGrowSeconds, 5.0);

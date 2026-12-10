@@ -615,6 +615,25 @@ class _MapControlState extends State<MapControl> {
   /// sample.
   Timer? _bubbleGrowTimer;
 
+  /// Drives only the live growth overlay, so the grow timer does not rebuild
+  /// (or re-project) the whole trail on every frame.
+  final ValueNotifier<int> _bubbleGrowTick = ValueNotifier<int>(0);
+
+  /// Memoised track layers plus the signature they were built from. Long
+  /// flights must not re-project thousands of points on every vario tick.
+  Object? _trackLayerSignature;
+  List<Widget> _trackLayerCache = const [];
+
+  /// Render caps for the on-screen trail. Full samples are still kept for
+  /// storage, replay and export; only this display geometry is thinned.
+  static const int _maxTrackPoints = 1200;
+  static const int _maxTrackBubbles = 800;
+
+  /// Upper bound for the live growth overlay. A dense raw feed can put many
+  /// samples inside the grow window, and only this many newest bubbles are
+  /// animated; older ones are folded into the cached trail.
+  static const int _maxGrowingBubbles = 60;
+
   /// Turn hint shown while circling a known core, if any.
   ThermalTurnHint? _thermalHint;
 
@@ -981,6 +1000,7 @@ class _MapControlState extends State<MapControl> {
     _stopThermalZoom();
     _bubbleGrowTimer?.cancel();
     _bubbleGrowTimer = null;
+    _bubbleGrowTick.dispose();
     _tileRetryTimer?.cancel();
     _serverPilotRefreshTimer?.cancel();
     _serverPilotDebounceTimer?.cancel();
@@ -1065,20 +1085,20 @@ class _MapControlState extends State<MapControl> {
   /// i.e. while its bubble is expanding towards its own diameter.
   bool _hasGrowingBubble() {
     if (!(widget.bubbleGrowSeconds > 0)) return false;
-    final samples = _trackSamples();
-    if (samples.isEmpty) return false;
+    final track = FlightRecorder.instance.currentTrack;
+    if (track == null || track.samples.isEmpty) return false;
     final ageSeconds =
-        DateTime.now().difference(samples.last.time).inMilliseconds / 1000.0;
+        DateTime.now().difference(track.samples.last.time).inMilliseconds /
+        1000.0;
     return ageSeconds >= 0 && ageSeconds < widget.bubbleGrowSeconds;
   }
 
-  /// Repaints the map while a bubble grows in.
+  /// Animates the newest bubbles while they grow in.
   ///
   /// The recorder appends samples at roughly 1 Hz, so without this the newest
   /// bubble would step from zero to full size once per sample instead of
-  /// expanding smoothly. Frames are throttled to
-  /// [kBubbleGrowFrameInterval] because the trail is rebuilt from scratch on
-  /// every repaint, and the timer dies as soon as the last bubble is grown.
+  /// expanding smoothly. Only the small live-growth overlay listens to the
+  /// [ValueNotifier], so the cached trail layers are not rebuilt on every tick.
   void _startBubbleGrowAnimation() {
     if (_bubbleGrowTimer != null) return;
     if (!mounted || !widget.showTrack || !widget.thermalBubblesEnabled) return;
@@ -1092,9 +1112,12 @@ class _MapControlState extends State<MapControl> {
       if (done) {
         timer.cancel();
         if (identical(_bubbleGrowTimer, timer)) _bubbleGrowTimer = null;
+        // The overlay's last frame is now full size; let the next build fold
+        // these bubbles into the cached static trail.
+        _trackLayerSignature = null;
         return;
       }
-      setState(() {});
+      _bubbleGrowTick.value++;
     });
   }
 
@@ -1795,10 +1818,20 @@ class _MapControlState extends State<MapControl> {
 
                 // Recorded flight path, drawn exactly like the prototype:
                 // a cased vario-coloured line with the bubble trail on top.
-                if (widget.showTrack)
-                  PolylineLayer(polylines: _buildTrackPolylines()),
-                if (widget.showTrack && widget.thermalBubblesEnabled)
-                  CircleLayer(circles: _buildTrackBubbles()),
+                // Memoised, so unrelated rebuilds do not re-project the trail.
+                ..._buildTrackLayers(),
+                // Only the bubbles still growing in are rebuilt by the grow
+                // timer; the rest of the trail stays cached.
+                if (widget.showTrack &&
+                    widget.thermalBubblesEnabled &&
+                    widget.bubbleGrowSeconds > 0)
+                  ValueListenableBuilder<int>(
+                    valueListenable: _bubbleGrowTick,
+                    builder: (context, _, _) => CircleLayer(
+                      key: const ValueKey('map-track-growing-bubbles'),
+                      circles: _buildGrowingBubbles(),
+                    ),
+                  ),
                 if (otherPilotTrails.isNotEmpty)
                   PolylineLayer(polylines: otherPilotTrails),
 
@@ -2138,21 +2171,87 @@ class _MapControlState extends State<MapControl> {
 
   // ── Overlay builders ───────────────────────────────────────────────────────
 
+  /// Memoised track layers. The signature covers everything the trail depends
+  /// on, plus a coarse fade bucket, so a vario tick or an unrelated rebuild
+  /// reuses the already built widgets instead of re-projecting thousands of
+  /// points.
+  List<Widget> _buildTrackLayers() {
+    if (!widget.showTrack) {
+      _trackLayerSignature = null;
+      _trackLayerCache = const [];
+      return const [];
+    }
+    final track = FlightRecorder.instance.currentTrack;
+    final lastSampleTime = track == null || track.samples.isEmpty
+        ? null
+        : track.samples.last.time;
+    final signature = (
+      track?.localId,
+      track?.samples.length ?? 0,
+      lastSampleTime,
+      widget.tracklogMinutes,
+      widget.lineThickness,
+      widget.tileSource,
+      _offlineActive,
+      Theme.of(context).brightness,
+      widget.thermalAssistEnabled,
+      widget.thermalBubblesEnabled,
+      widget.bubbleGrowSeconds,
+      // Fade is a slow function of age; a coarse bucket refreshes it without
+      // reintroducing per-tick rebuilds.
+      DateTime.now().millisecondsSinceEpoch ~/ 5000,
+    );
+    if (signature == _trackLayerSignature) return _trackLayerCache;
+
+    _trackLayerSignature = signature;
+    _trackLayerCache = [
+      PolylineLayer(
+        key: const ValueKey('map-track-polylines'),
+        polylines: _buildTrackPolylines(),
+      ),
+      if (widget.thermalBubblesEnabled)
+        CircleLayer(
+          key: const ValueKey('map-track-bubbles'),
+          circles: _buildTrackBubbles(),
+        ),
+    ];
+    return _trackLayerCache;
+  }
+
   /// The recorded track samples inside the "tracklog length" window.
   ///
   /// `tracklogMinutes == 0` keeps the whole flight; otherwise only the most
   /// recent N minutes are returned (one sample of lead-in kept so the path
   /// still reaches the window edge).
-  List<dynamic> _trackSamples() {
+  List<FlightSample> _trackSamples() {
     final track = FlightRecorder.instance.currentTrack;
-    final all = track?.samples ?? const [];
+    final all = track?.samples ?? const <FlightSample>[];
     if (all.isEmpty || widget.tracklogMinutes <= 0) return all;
     final cutoff = DateTime.now().subtract(
       Duration(seconds: (widget.tracklogMinutes * 60).round()),
     );
-    final start = all.indexWhere((s) => s.time.isAfter(cutoff));
+    final start = _firstSampleAtOrAfter(all, cutoff);
     if (start <= 0) return all;
     return all.sublist(math.max(0, start - 1));
+  }
+
+  /// Index of the first sample at or after [cutoff]. Samples are time-ordered,
+  /// so this is a binary search rather than a full scan.
+  static int _firstSampleAtOrAfter(
+    List<FlightSample> samples,
+    DateTime cutoff,
+  ) {
+    var low = 0;
+    var high = samples.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (samples[mid].time.isBefore(cutoff)) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
   }
 
   /// Builds the recorded flight path line exactly like the prototype: a dark
@@ -2171,8 +2270,8 @@ class _MapControlState extends State<MapControl> {
     if (samples.length < 2) return const [];
 
     // Lightly decimate very long tracks to keep rendering smooth.
-    const cap = 2000;
-    final List<dynamic> pts;
+    const cap = _maxTrackPoints;
+    final List<FlightSample> pts;
     if (samples.length <= cap) {
       pts = samples;
     } else {
@@ -2188,7 +2287,7 @@ class _MapControlState extends State<MapControl> {
       return _shift(LatLng(d.latitude, d.longitude), widget.tileSource);
     }
 
-    double vario(int i) => (pts[i].data.verticalSpeed as double);
+    double vario(int i) => pts[i].data.verticalSpeed;
 
     final assistantOn = widget.thermalAssistEnabled;
     final strokeWidth = (assistantOn ? 3.2 : 2.6) * widget.lineThickness;
@@ -2282,74 +2381,129 @@ class _MapControlState extends State<MapControl> {
     final samples = _trackSamples();
     if (samples.isEmpty) return const [];
 
-    // Bound the circle count on long flights by thinning the trail rather than
-    // truncating it, so the path still reaches back to take-off.
-    const maxBubbles = 2000;
-    final stride = (samples.length / maxBubbles).ceil().clamp(1, 1000);
+    final now = DateTime.now();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final rim = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
-    // How much of the rim stays visible around the coloured disc.
-    const rimWidth = 0.75;
-    final now = DateTime.now();
+
+    // Bubbles still inside their grow-in window are drawn by the live growth
+    // overlay so they can animate without rebuilding the whole trail. Only the
+    // newest [_maxGrowingBubbles] are excluded; any older ones are already
+    // almost fully grown and stay in the cached trail.
+    var end = samples.length;
+    var excluded = 0;
+    while (end > 0 && excluded < _maxGrowingBubbles) {
+      if (!_isBubbleGrowing(samples[end - 1], now)) break;
+      end--;
+      excluded++;
+    }
+    if (end == 0) return const [];
+
+    // Bound the circle count on long flights by thinning the trail rather than
+    // truncating it, so the path still reaches back to take-off.
+    final stride = (end / _maxTrackBubbles).ceil().clamp(1, 1000);
     final rims = <CircleMarker>[];
     final bubbles = <CircleMarker>[];
-    void addBubble(int i) {
-      final sample = samples[i];
-      final data = sample.data;
-      if (data.hasFix != true) return;
-      final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
-      final vario = data.verticalSpeed as double;
-      final point = _shift(
-        LatLng(data.latitude, data.longitude),
-        widget.tileSource,
-      );
-      // Pixels, not metres: the bubbles keep their on-screen size (2.6 px of
-      // sink up to 16.4 px of strong lift) at any zoom.
-      final targetRadius = thermalBubbleRadiusPx(vario);
-      // A fresh sample grows in from nothing; older ones are already at their
-      // target radius and never change again.
-      final radius = thermalBubbleGrowthRadiusPx(
-        targetRadius,
-        ageSeconds,
-        durationSeconds: widget.bubbleGrowSeconds,
-      );
-      if (radius <= 0) return;
-      // The grow-in also fades the disc in: fully transparent at birth, fully
-      // opaque once it is fully grown, then only the age fade applies.
-      final opacity =
-          thermalBubbleOpacity(ageSeconds) *
-          thermalBubbleGrowFraction(
-            targetRadius,
-            ageSeconds,
-            durationSeconds: widget.bubbleGrowSeconds,
-          );
-      rims.add(
-        CircleMarker(
-          point: point,
-          radius: radius + rimWidth,
-          color: rim.withValues(alpha: opacity),
-        ),
-      );
-      bubbles.add(
-        CircleMarker(
-          point: point,
-          radius: radius,
-          color: thermalPathColorFor(vario).withValues(alpha: opacity),
-        ),
-      );
+    for (var i = 0; i < end; i += stride) {
+      _addBubbleMarkers(rims, bubbles, samples[i], now, rim);
     }
-
-    for (var i = 0; i < samples.length; i += stride) {
-      addBubble(i);
+    // Keep the newest fully grown bubble even when stride thinning skipped it.
+    if ((end - 1) % stride != 0) {
+      _addBubbleMarkers(rims, bubbles, samples[end - 1], now, rim);
     }
-    // The newest point always gets a bubble - it is the one that grows in -
-    // even when the stride thinning skipped its index.
-    if ((samples.length - 1) % stride != 0) addBubble(samples.length - 1);
 
     // Rims are listed first. flutter_map groups circles by colour and draws
     // those groups in first-seen order, so every rim is painted before any
     // coloured disc and none of them is buried under its own bubble.
     return [...rims, ...bubbles];
+  }
+
+  /// Bubbles still inside their grow-in window. Rebuilt on the grow timer's
+  /// [ValueNotifier] so only these few markers repaint, not the whole trail.
+  List<CircleMarker> _buildGrowingBubbles() {
+    if (widget.bubbleGrowSeconds <= 0) return const [];
+    final track = FlightRecorder.instance.currentTrack;
+    if (track == null || track.samples.isEmpty) return const [];
+    final samples = track.samples;
+    final now = DateTime.now();
+    if (!_isBubbleGrowing(samples.last, now)) return const [];
+
+    // A dense raw feed can have several samples inside the grow window; bound
+    // the overlay so it stays a small fixed cost.
+    var start = samples.length - 1;
+    while (start > 0 && samples.length - start < _maxGrowingBubbles) {
+      if (!_isBubbleGrowing(samples[start - 1], now)) break;
+      start--;
+    }
+
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rim = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
+    final rims = <CircleMarker>[];
+    final bubbles = <CircleMarker>[];
+    for (var i = start; i < samples.length; i++) {
+      _addBubbleMarkers(rims, bubbles, samples[i], now, rim);
+    }
+    return [...rims, ...bubbles];
+  }
+
+  bool _isBubbleGrowing(FlightSample sample, DateTime now) {
+    if (widget.bubbleGrowSeconds <= 0) return false;
+    final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
+    return ageSeconds >= 0 && ageSeconds < widget.bubbleGrowSeconds;
+  }
+
+  /// Appends the rim + coloured disc for one bubble. Shared by the cached
+  /// trail and the live growth overlay so both stay visually identical.
+  void _addBubbleMarkers(
+    List<CircleMarker> rims,
+    List<CircleMarker> bubbles,
+    FlightSample sample,
+    DateTime now,
+    Color rim,
+  ) {
+    final data = sample.data;
+    if (data.hasFix != true) return;
+    final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
+    final vario = data.verticalSpeed;
+    final point = _shift(
+      LatLng(data.latitude, data.longitude),
+      widget.tileSource,
+    );
+    // Pixels, not metres: the bubbles keep their on-screen size (2.6 px of
+    // sink up to 16.4 px of strong lift) at any zoom.
+    final targetRadius = thermalBubbleRadiusPx(vario);
+    // A fresh sample grows in from nothing; older ones are already at their
+    // target radius and never change again.
+    final radius = thermalBubbleGrowthRadiusPx(
+      targetRadius,
+      ageSeconds,
+      durationSeconds: widget.bubbleGrowSeconds,
+    );
+    if (radius <= 0) return;
+    // The grow-in also fades the disc in: fully transparent at birth, fully
+    // opaque once it is fully grown, then only the age fade applies.
+    final opacity =
+        thermalBubbleOpacity(ageSeconds) *
+        thermalBubbleGrowFraction(
+          targetRadius,
+          ageSeconds,
+          durationSeconds: widget.bubbleGrowSeconds,
+        );
+    // How much of the rim stays visible around the coloured disc.
+    const rimWidth = 0.75;
+    rims.add(
+      CircleMarker(
+        point: point,
+        radius: radius + rimWidth,
+        color: rim.withValues(alpha: opacity),
+      ),
+    );
+    bubbles.add(
+      CircleMarker(
+        point: point,
+        radius: radius,
+        color: thermalPathColorFor(vario).withValues(alpha: opacity),
+      ),
+    );
   }
 
   /// Builds a bearing (course) line extending ahead of the aircraft along its

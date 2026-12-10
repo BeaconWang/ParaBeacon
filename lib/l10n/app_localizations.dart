@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -7208,29 +7205,17 @@ abstract class AppLocalizations {
   /// **'Show flight track'**
   String get settingShowTrack;
 
-  /// No description provided for @settingThermalAssist.
+  /// No description provided for @settingThermalZoom.
   ///
   /// In en, this message translates to:
-  /// **'Thermal assistant'**
-  String get settingThermalAssist;
+  /// **'Zoom'**
+  String get settingThermalZoom;
 
-  /// No description provided for @settingThermalAssistOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Disabled'**
-  String get settingThermalAssistOff;
-
-  /// No description provided for @settingThermalAssistZoom.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom only'**
-  String get settingThermalAssistZoom;
-
-  /// No description provided for @settingThermalAssistBubbles.
+  /// No description provided for @settingThermalBubbles.
   ///
   /// In en, this message translates to:
   /// **'Bubbles'**
-  String get settingThermalAssistBubbles;
+  String get settingThermalBubbles;
 
   /// No description provided for @settingThermalDetect.
   ///

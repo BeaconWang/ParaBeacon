@@ -132,8 +132,10 @@ class PlacedControl {
     // Start from the type defaults, then overlay any persisted settings so a
     // layout saved before a new setting existed still gets sensible defaults.
     final settings = defaultSettingsFor(typeId);
-    final saved = json['settings'];
-    if (saved is Map) {
+    final rawSaved = json['settings'];
+    if (rawSaved is Map) {
+      final saved = Map<String, dynamic>.from(rawSaved);
+      if (typeId == 'map') migrateLegacyThermalSettings(saved);
       if (typeId == 'map' && saved['showLandingPoints'] is bool) {
         final legacyVisibility = saved['showLandingPoints'] as bool;
         if (saved['showDefaultLandingPoint'] is! bool) {

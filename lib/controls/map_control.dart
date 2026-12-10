@@ -312,20 +312,25 @@ class MapControl extends StatefulWidget {
   /// Draw the recorded flight track (coloured by vertical speed).
   final bool showTrack;
 
-  /// Thermal assistant mode: `off` disables it, `zoom` keeps the strong-lift
-  /// auto-zoom and turn hints, and `bubbles` additionally draws the
-  /// climb-coloured bubble trail over the recorded track.
-  final String thermalAssist;
+  /// Auto-zoom the map (and show the turn hints) while the pilot circles in
+  /// strong lift.
+  final bool thermalZoom;
+
+  /// Draw the climb-coloured bubble trail over the recorded track.
+  final bool thermalBubbles;
 
   /// Whether detected thermal cores (the current core ring and the previously
   /// worked cores) are marked on the map.
   final bool thermalDetect;
 
   /// True when the assistant runs at all (auto-zoom, hints, chips).
-  bool get thermalAssistEnabled => thermalAssist != 'off';
+  bool get thermalAssistEnabled => thermalZoom || thermalBubbles;
+
+  /// True when the strong-lift auto-zoom is part of the assistant.
+  bool get thermalZoomEnabled => thermalZoom;
 
   /// True when the bubble trail is part of the assistant.
-  bool get thermalBubblesEnabled => thermalAssist == 'bubbles';
+  bool get thermalBubblesEnabled => thermalBubbles;
 
   /// Play a chime when the assistant detects a strong climb.
   final bool thermalActionSound;
@@ -452,7 +457,8 @@ class MapControl extends StatefulWidget {
     this.follow = true,
     String? tileSource,
     this.showTrack = true,
-    this.thermalAssist = 'bubbles',
+    this.thermalZoom = true,
+    this.thermalBubbles = true,
     this.thermalDetect = true,
     this.thermalActionSound = false,
     this.bubbleGrowSeconds = kDefaultBubbleGrowSeconds,
@@ -753,7 +759,11 @@ class _MapControlState extends State<MapControl> {
         : climb >= kThermalStrongLiftMps;
     if (strong != _thermalStrongLift) {
       _thermalStrongLift = strong;
-      _startThermalZoomRamp();
+      // Only the zoom leg needs the ramp; when it is off the camera must not
+      // move, but an in-flight ramp still has to finish restoring the zoom.
+      if (widget.thermalZoom || _thermalZoomBase != null) {
+        _startThermalZoomRamp();
+      }
     }
 
     _updateThermalHint(position, data);
@@ -803,7 +813,7 @@ class _MapControlState extends State<MapControl> {
       _stopThermalZoom();
       return;
     }
-    final target = _thermalStrongLift ? 1.0 : 0.0;
+    final target = (widget.thermalZoom && _thermalStrongLift) ? 1.0 : 0.0;
     // Remember the zoom the pilot was using before the assistant took over.
     _thermalZoomBase ??= _map.camera.zoom;
     final base = _thermalZoomBase!;
@@ -954,10 +964,15 @@ class _MapControlState extends State<MapControl> {
     // their zoom back instead of leaving the map zoomed in.
     if (oldWidget.thermalAssistEnabled && !widget.thermalAssistEnabled) {
       _thermalHint = null;
-      if (_thermalStrongLift) {
-        _thermalStrongLift = false;
-        _startThermalZoomRamp();
-      }
+      _thermalStrongLift = false;
+    }
+    // Ease to the new zoom target instead of jumping: zoom in when the toggle
+    // came on during strong lift, or back out when it went off while a ramp
+    // was in flight.
+    if (oldWidget.thermalZoom != widget.thermalZoom &&
+        ((widget.thermalZoom && _thermalStrongLift) ||
+            _thermalZoomBase != null)) {
+      _startThermalZoomRamp();
     }
   }
 

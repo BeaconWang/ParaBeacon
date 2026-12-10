@@ -524,19 +524,24 @@ void main() {
     expect(control.boolSetting('showAirspace'), isTrue);
     expect(find.text('Nearest airspaces to plot'), findsOneWidget);
 
-    // The thermal tab holds the assist-mode selector (off / zoom / bubbles)
-    // and an independent detection switch.
+    // The thermal tab holds two independent assistant toggles (zoom and
+    // bubbles) plus a detection switch.
     await reveal('Thermal action sound', tab: 'Thermal assistant');
+    expect(find.text('Zoom'), findsOneWidget);
     expect(find.text('Bubbles'), findsOneWidget);
     expect(find.text('Thermal detection'), findsOneWidget);
     expect(find.text('Thermal action sound'), findsOneWidget);
+    expect(control.boolSetting('thermalZoom'), isTrue);
+    expect(control.boolSetting('thermalBubbles'), isTrue);
 
-    final zoomOnly = find.text('Zoom only');
-    await tester.ensureVisible(zoomOnly);
-    await tester.pump();
-    await tester.tap(zoomOnly);
+    await tester.tap(find.text('Zoom'));
     await tester.pumpAndSettle();
-    expect(control.setting('thermalAssist'), 'zoom');
+    expect(control.boolSetting('thermalZoom'), isFalse);
+    expect(control.boolSetting('thermalBubbles'), isTrue);
+
+    await tester.tap(find.text('Bubbles'));
+    await tester.pumpAndSettle();
+    expect(control.boolSetting('thermalBubbles'), isFalse);
 
     expect(find.text('Show landing points'), findsNothing);
 

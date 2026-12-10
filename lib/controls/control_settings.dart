@@ -282,8 +282,10 @@ String? _settingLabel(AppLocalizations l10n, String key) {
       return l10n.settingBubbleGrowDuration;
     case 'showTrack':
       return l10n.settingShowTrack;
-    case 'thermalAssist':
-      return l10n.settingThermalAssist;
+    case 'thermalZoom':
+      return l10n.settingThermalZoom;
+    case 'thermalBubbles':
+      return l10n.settingThermalBubbles;
     case 'thermalDetect':
       return l10n.settingThermalDetect;
     case 'thermalActionSound':
@@ -584,20 +586,37 @@ String? _settingOptionLabel(
           return l10n.settingWindAlgorithmParticle;
       }
       return null;
-    case 'thermalAssist':
-      switch (optionKey) {
-        case 'off':
-          return l10n.settingThermalAssistOff;
-        case 'zoom':
-          return l10n.settingThermalAssistZoom;
-        case 'bubbles':
-          return l10n.settingThermalAssistBubbles;
-      }
-      return null;
 
     default:
       return null;
   }
+}
+
+/// Migrates the legacy tri-state thermal-assistant setting to the independent
+/// `thermalZoom` / `thermalBubbles` toggles.
+///
+/// Pass the *persisted* settings map so values already stored under the new
+/// keys are never overwritten. The legacy `thermalAssist` mode
+/// (`off` / `zoom` / `bubbles`) and the even older `showThermal` flag are
+/// removed once read.
+void migrateLegacyThermalSettings(Map<String, dynamic> settings) {
+  final hasZoom = settings['thermalZoom'] is bool;
+  final hasBubbles = settings['thermalBubbles'] is bool;
+  final legacyMode = settings['thermalAssist'];
+  final bool? legacyEnabled = legacyMode is String
+      ? legacyMode != 'off'
+      : settings['showThermal'] is bool
+      ? settings['showThermal'] as bool
+      : null;
+  if (legacyEnabled != null) {
+    if (!hasZoom) settings['thermalZoom'] = legacyEnabled;
+    if (!hasBubbles) {
+      settings['thermalBubbles'] =
+          legacyMode == 'bubbles' || (legacyMode == null && legacyEnabled);
+    }
+  }
+  settings.remove('thermalAssist');
+  settings.remove('showThermal');
 }
 
 /// Common settings that every control shares.
@@ -1197,11 +1216,15 @@ const Map<String, List<ControlSetting>> _typeSettings = {
       label: 'Show flight track',
       defaultValue: true,
     ),
-    ControlSetting.choice(
-      key: 'thermalAssist',
-      label: 'Thermal assistant',
-      defaultValue: 'bubbles',
-      options: {'off': 'Disabled', 'zoom': 'Zoom only', 'bubbles': 'Bubbles'},
+    ControlSetting.toggle(
+      key: 'thermalZoom',
+      label: 'Zoom',
+      defaultValue: true,
+    ),
+    ControlSetting.toggle(
+      key: 'thermalBubbles',
+      label: 'Bubbles',
+      defaultValue: true,
     ),
     ControlSetting.toggle(
       key: 'thermalDetect',

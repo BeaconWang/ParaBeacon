@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/flight_derived_stats.dart';
@@ -12,33 +11,20 @@ import '../l10n/aircraft_l10n.dart';
 import '../l10n/app_localizations.dart';
 import 'map_picker_sheet.dart' show showMapLocationSheet;
 
-/// Computes the flight-details metrics off the UI isolate.
-Future<FlightDerivedStats> computeFlightDetailsStats(FlightTrack track) async {
+/// Computes the flight-details metrics off the UI isolate when the flight is
+/// long enough for the route search to be noticeable.
+Future<FlightDerivedStats> computeFlightDetailsStats(FlightTrack track) {
   final settings = FlightDetailsSettings.instance;
-  final request = FlightDetailsStatsRequest(
-    track: track,
-    filterVarioOutliers: settings.filterVarioOutliers,
-    madMultiplier: settings.madMultiplier,
-    windowSeconds: settings.windowSeconds,
-    maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+  return computeFlightDerivedStatsInBackground(
+    FlightDetailsStatsRequest(
+      track: track,
+      filterVarioOutliers: settings.filterVarioOutliers,
+      madMultiplier: settings.madMultiplier,
+      windowSeconds: settings.windowSeconds,
+      maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+    ),
   );
-  if (kIsWeb) {
-    await Future<void>.delayed(Duration.zero);
-    return _flightDerivedStatsWorker(request);
-  }
-  return compute(_flightDerivedStatsWorker, request);
 }
-
-@pragma('vm:entry-point')
-FlightDerivedStats _flightDerivedStatsWorker(
-  FlightDetailsStatsRequest request,
-) => FlightDerivedStats.compute(
-  request.track,
-  filterVarioOutliers: request.filterVarioOutliers,
-  madMultiplier: request.madMultiplier,
-  windowSeconds: request.windowSeconds,
-  maximumVerticalSpeedMs: request.maximumVerticalSpeedMs,
-);
 
 /// Full-screen flight log page: flight window, route geometry with XC scoring,
 /// altitude, aircraft, performance and export actions.
@@ -686,12 +672,7 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             style: _mono(p.textMuted, size: 10),
           ),
         ),
-        _AltitudeSparkline(
-          altitudes: [
-            for (final sample in _track.samples) sample.data.preferredAltitude,
-          ],
-          palette: p,
-        ),
+        _AltitudeSparkline(altitudes: _sparklineAltitudes(_track), palette: p),
         _detailRow(
           l10n.flightDetailMaxAltitude,
           '${maxAlt.toStringAsFixed(0)} m',
@@ -1643,6 +1624,24 @@ class _SegmentBar extends StatelessWidget {
   }
 }
 
+/// Wide tracks carry tens of thousands of samples; the sparkline is a few
+/// hundred pixels wide, so thinning it to one point per pixel-ish keeps the
+/// same silhouette without walking every sample on each paint.
+const int _maxSparklinePoints = 400;
+
+List<double> _sparklineAltitudes(FlightTrack track) {
+  final samples = track.samples;
+  if (samples.length <= _maxSparklinePoints) {
+    return [for (final sample in samples) sample.data.preferredAltitude];
+  }
+  final step = (samples.length - 1) / (_maxSparklinePoints - 1);
+  return [
+    for (var i = 0; i < _maxSparklinePoints - 1; i++)
+      samples[(i * step).floor()].data.preferredAltitude,
+    samples.last.data.preferredAltitude,
+  ];
+}
+
 /// Miniature altitude profile for the altitude card.
 class _AltitudeSparkline extends StatelessWidget {
   const _AltitudeSparkline({required this.altitudes, required this.palette});
@@ -1663,6 +1662,7 @@ class _AltitudeSparkline extends StatelessWidget {
         border: Border.all(color: palette.border.withValues(alpha: 0.7)),
       ),
       child: CustomPaint(
+        key: const ValueKey<String>('flight-details-altitude-sparkline'),
         painter: _AltitudeSparklinePainter(
           altitudes: altitudes,
           lineColor: palette.chartPrimary,

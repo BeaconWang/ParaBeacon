@@ -55,6 +55,29 @@ List<ReplayGap> replayGapsFor(FlightTrack track, List<FlightSample> samples) {
   return out;
 }
 
+/// Index of the sample whose track-relative offset is closest to [targetMs].
+///
+/// [offsetsMs] holds each sample's offset from the first sample, in order, so a
+/// binary search keeps dragging a trim handle cheap even on a long flight.
+int nearestSampleIndexByOffset(List<double> offsetsMs, double targetMs) {
+  if (offsetsMs.isEmpty) return 0;
+  var low = 0;
+  var high = offsetsMs.length;
+  while (low < high) {
+    final mid = (low + high) >> 1;
+    if (offsetsMs[mid] < targetMs) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  if (low == 0) return 0;
+  if (low >= offsetsMs.length) return offsetsMs.length - 1;
+  return (targetMs - offsetsMs[low - 1]) <= (offsetsMs[low] - targetMs)
+      ? low - 1
+      : low;
+}
+
 /// The gap containing [cursorMs], if any.
 ReplayGap? replayGapAt(List<ReplayGap> gaps, double cursorMs) {
   for (final gap in gaps) {

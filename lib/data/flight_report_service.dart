@@ -34,12 +34,14 @@ class FlightReportService {
   /// font is loaded so the content renders in the current language.
   Future<List<int>> buildPdf(FlightTrack track, AppLocalizations l10n) async {
     final settings = FlightDetailsSettings.instance;
-    final stats = FlightDerivedStats.compute(
-      track,
-      filterVarioOutliers: settings.filterVarioOutliers,
-      madMultiplier: settings.madMultiplier,
-      windowSeconds: settings.windowSeconds,
-      maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+    final stats = await computeFlightDerivedStatsInBackground(
+      FlightDetailsStatsRequest(
+        track: track,
+        filterVarioOutliers: settings.filterVarioOutliers,
+        madMultiplier: settings.madMultiplier,
+        windowSeconds: settings.windowSeconds,
+        maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+      ),
     );
     final theme = await _themeFor(l10n);
     final doc = pw.Document();

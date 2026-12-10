@@ -114,6 +114,35 @@ void main() {
     expect(find.text('3% (2.5%)'), findsOneWidget);
   });
 
+  testWidgets('thins the altitude sparkline of a very long track', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _sampleTrack();
+    final start = track.startTime;
+    for (var i = 60; i < 5000; i++) {
+      track.add(
+        FlightSample(
+          time: start.add(Duration(seconds: i * 30)),
+          data: FlightData(altitude: 400 + 60 * math.sin(i / 6), hasFix: true),
+        ),
+      );
+    }
+    track.endTime = track.samples.last.time;
+
+    await tester.pumpWidget(_app(track, _stats()));
+    await tester.pumpAndSettle();
+
+    final sparkline = tester.widget<CustomPaint>(
+      find.byKey(const ValueKey<String>('flight-details-altitude-sparkline')),
+    );
+    expect((sparkline.painter as dynamic).altitudes, hasLength(400));
+  });
+
   testWidgets('renders altitude, aircraft, performance and export cards', (
     tester,
   ) async {

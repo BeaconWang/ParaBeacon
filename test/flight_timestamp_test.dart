@@ -148,17 +148,20 @@ void main() {
         await FlightStore.instance.flush([track]);
 
         final preferences = await SharedPreferences.getInstance();
-        final saved =
-            jsonDecode(preferences.getString('pb.tracks.v1')!)
-                as Map<String, dynamic>;
         final savedTrack =
-            (saved['tracks'] as List).single as Map<String, dynamic>;
+            jsonDecode(
+                  preferences.getString(FlightStore.trackKey(track.localId))!,
+                )
+                as Map<String, dynamic>;
         final firstSample =
             (savedTrack['samples'] as List).first as Map<String, dynamic>;
         final savedData = firstSample['d'] as Map<String, dynamic>;
         final loaded = await FlightStore.instance.load();
 
-        expect(saved['version'], 4);
+        expect(jsonDecode(preferences.getString('pb.tracks.index.v1')!), {
+          'version': 1,
+          'ids': [track.localId],
+        });
         expect(savedTrack['startTime'], start.millisecondsSinceEpoch);
         expect(firstSample['t'], start.millisecondsSinceEpoch);
         expect(savedData['ts'], start.millisecondsSinceEpoch + 12);
@@ -201,17 +204,19 @@ void main() {
 
         final loaded = await FlightStore.instance.load();
         final preferences = await SharedPreferences.getInstance();
-        final saved =
-            jsonDecode(preferences.getString('pb.tracks.v1')!)
-                as Map<String, dynamic>;
         final savedTrack =
-            (saved['tracks'] as List).single as Map<String, dynamic>;
+            jsonDecode(
+                  preferences.getString(
+                    FlightStore.trackKey(loaded.single.localId),
+                  )!,
+                )
+                as Map<String, dynamic>;
         final savedSample =
             (savedTrack['samples'] as List).single as Map<String, dynamic>;
         final savedData = savedSample['d'] as Map<String, dynamic>;
 
         expect(loaded, hasLength(1));
-        expect(saved['version'], 4);
+        expect(preferences.getString('pb.tracks.v1'), isNull);
         expect(savedTrack['startTime'], start.millisecondsSinceEpoch);
         expect(savedSample['t'], start.millisecondsSinceEpoch);
         expect(savedData['ts'], start.millisecondsSinceEpoch);
@@ -244,11 +249,13 @@ void main() {
 
         final loaded = await FlightStore.instance.load();
         final preferences = await SharedPreferences.getInstance();
-        final saved =
-            jsonDecode(preferences.getString('pb.tracks.v1')!)
-                as Map<String, dynamic>;
         final savedTrack =
-            (saved['tracks'] as List).single as Map<String, dynamic>;
+            jsonDecode(
+                  preferences.getString(
+                    FlightStore.trackKey(loaded.single.localId),
+                  )!,
+                )
+                as Map<String, dynamic>;
         final savedSample =
             (savedTrack['samples'] as List).single as Map<String, dynamic>;
         final savedData = savedSample['d'] as Map<String, dynamic>;
@@ -258,7 +265,7 @@ void main() {
           loaded.single.startTime.millisecondsSinceEpoch,
           startSeconds * 1000,
         );
-        expect(saved['version'], 4);
+        expect(preferences.getString('pb.tracks.v1'), isNull);
         expect(savedTrack['startTime'], startSeconds * 1000);
         expect(savedSample['t'], startSeconds * 1000);
         expect(savedData['ts'], startSeconds * 1000);

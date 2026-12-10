@@ -2033,6 +2033,25 @@ class _ReplayTrimTimelineState extends State<_ReplayTrimTimeline> {
   static const double _horizontalInset = 9;
   _TrimDragTarget _dragTarget = _TrimDragTarget.cursor;
 
+  /// Per-sample offsets from the first sample, cached for the current list so
+  /// dragging a handle does not rescan a long flight on every pointer move.
+  List<double>? _elapsedMs;
+  List<FlightSample>? _elapsedSource;
+
+  List<double> _sampleElapsedMs() {
+    final cached = _elapsedMs;
+    if (cached != null && identical(_elapsedSource, widget.samples)) {
+      return cached;
+    }
+    final first = widget.samples.first.time;
+    final elapsed = [
+      for (final sample in widget.samples)
+        sample.time.difference(first).inMilliseconds.toDouble(),
+    ];
+    _elapsedSource = widget.samples;
+    return _elapsedMs = elapsed;
+  }
+
   double _fractionForIndex(double index) {
     if (widget.samples.length < 2 || widget.spanMs <= 0) return 0;
     final safeIndex = index.round().clamp(0, widget.samples.length - 1);
@@ -2054,21 +2073,12 @@ class _ReplayTrimTimelineState extends State<_ReplayTrimTimeline> {
   }
 
   int _nearestSampleIndex(double fraction) {
+    if (widget.samples.length < 2) return 0;
+    final elapsed = _sampleElapsedMs();
     final targetMs = fraction.clamp(0.0, 1.0) * widget.spanMs;
-    var nearest = 0;
-    var nearestDistance = double.infinity;
-    for (var i = 0; i < widget.samples.length; i++) {
-      final sampleMs = widget.samples[i].time
-          .difference(widget.samples.first.time)
-          .inMilliseconds
-          .toDouble();
-      final distance = (sampleMs - targetMs).abs();
-      if (distance < nearestDistance) {
-        nearest = i;
-        nearestDistance = distance;
-      }
-    }
-    return nearest;
+    // Samples are time-ordered: a binary search keeps the handle cheap instead
+    // of rescanning every sample on each pointer move.
+    return nearestSampleIndexByOffset(elapsed, targetMs);
   }
 
   void _startDrag(DragStartDetails details, double width) {

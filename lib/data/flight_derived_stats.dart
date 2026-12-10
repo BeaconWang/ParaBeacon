@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' as foundation;
+
 import 'flight_recorder.dart';
 
 /// A stable, human-facing identifier for a flight, derived purely from its
@@ -191,7 +193,18 @@ class FlightDerivedStats {
   /// Below this ground speed (km/h) a sample is treated as stationary.
   static const double _movingSpeedKph = 2.0;
 
-  /// Computes the derived stats for [track]. Cheap enough to call on demand.
+  /// Memoizes the last result per track object. The flight-details page, the
+  /// statistics sheet and the share card all ask for the same flight, and the
+  /// route search is the expensive part, so a repeat visit is nearly free.
+  static final Expando<_StatsCacheEntry> _cache = Expando<_StatsCacheEntry>(
+    'flightDerivedStats',
+  );
+
+  /// Computes the derived stats for [track].
+  ///
+  /// Results are cached against the track's identity and sample revision, so
+  /// asking twice for an unchanged flight (reopening a sheet, revisiting the
+  /// details page) does not rerun the O(n³) route search.
   ///
   /// Outlier filtering is opt-in so aggregate/export callers retain their current
   /// behavior; the flight-details view supplies its persisted filter settings.
@@ -201,6 +214,42 @@ class FlightDerivedStats {
     double madMultiplier = 4.0,
     int windowSeconds = 30,
     double maximumVerticalSpeedMs = 20.0,
+  }) {
+    final samples = track.samples;
+    final key = _StatsCacheKey(
+      filterVarioOutliers: filterVarioOutliers,
+      madMultiplier: madMultiplier,
+      windowSeconds: windowSeconds,
+      maximumVerticalSpeedMs: maximumVerticalSpeedMs,
+      sampleCount: samples.length,
+      firstSampleMs: samples.isEmpty
+          ? 0
+          : samples.first.time.millisecondsSinceEpoch,
+      lastSampleMs: samples.isEmpty
+          ? 0
+          : samples.last.time.millisecondsSinceEpoch,
+      dataGapCount: track.dataGaps.length,
+    );
+    final cached = _cache[track];
+    if (cached != null && cached.key == key) return cached.stats;
+
+    final stats = _compute(
+      track,
+      filterVarioOutliers: filterVarioOutliers,
+      madMultiplier: madMultiplier,
+      windowSeconds: windowSeconds,
+      maximumVerticalSpeedMs: maximumVerticalSpeedMs,
+    );
+    _cache[track] = _StatsCacheEntry(key, stats);
+    return stats;
+  }
+
+  static FlightDerivedStats _compute(
+    FlightTrack track, {
+    required bool filterVarioOutliers,
+    required double madMultiplier,
+    required int windowSeconds,
+    required double maximumVerticalSpeedMs,
   }) {
     final s = track.samples.where((sample) => sample.data.hasFix).toList();
     if (s.length < 2) {
@@ -657,6 +706,93 @@ class FlightDerivedStats {
 
   static double _rad(double deg) => deg * (math.pi / 180.0);
 }
+
+/// Identity-keyed cache entry: recompute as soon as the samples or the filter
+/// options change, but reuse the previous result otherwise.
+class _StatsCacheEntry {
+  const _StatsCacheEntry(this.key, this.stats);
+
+  final _StatsCacheKey key;
+  final FlightDerivedStats stats;
+}
+
+/// Everything that can change the computed metrics for one track object.
+class _StatsCacheKey {
+  const _StatsCacheKey({
+    required this.filterVarioOutliers,
+    required this.madMultiplier,
+    required this.windowSeconds,
+    required this.maximumVerticalSpeedMs,
+    required this.sampleCount,
+    required this.firstSampleMs,
+    required this.lastSampleMs,
+    required this.dataGapCount,
+  });
+
+  final bool filterVarioOutliers;
+  final double madMultiplier;
+  final int windowSeconds;
+  final double maximumVerticalSpeedMs;
+  final int sampleCount;
+  final int firstSampleMs;
+  final int lastSampleMs;
+  final int dataGapCount;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _StatsCacheKey &&
+      other.filterVarioOutliers == filterVarioOutliers &&
+      other.madMultiplier == madMultiplier &&
+      other.windowSeconds == windowSeconds &&
+      other.maximumVerticalSpeedMs == maximumVerticalSpeedMs &&
+      other.sampleCount == sampleCount &&
+      other.firstSampleMs == firstSampleMs &&
+      other.lastSampleMs == lastSampleMs &&
+      other.dataGapCount == dataGapCount;
+
+  @override
+  int get hashCode => Object.hash(
+    filterVarioOutliers,
+    madMultiplier,
+    windowSeconds,
+    maximumVerticalSpeedMs,
+    sampleCount,
+    firstSampleMs,
+    lastSampleMs,
+    dataGapCount,
+  );
+}
+
+/// Tracks shorter than this are cheap enough to evaluate on the UI isolate;
+/// longer ones pay for the isolate hand-off with a more responsive frame.
+const int _backgroundStatsSampleThreshold = 400;
+
+/// Computes [request] without blocking the UI isolate when the track is long.
+///
+/// The XC route search evaluates triangles over up to 500 points (an O(n³)
+/// loop), which is the dominant cost for a normal flight. Running it on a
+/// background isolate keeps the details page and the export/share actions
+/// from hitching.
+Future<FlightDerivedStats> computeFlightDerivedStatsInBackground(
+  FlightDetailsStatsRequest request,
+) async {
+  if (foundation.kIsWeb ||
+      request.track.samples.length < _backgroundStatsSampleThreshold) {
+    return _computeDerivedStatsInWorker(request);
+  }
+  return foundation.compute(_computeDerivedStatsInWorker, request);
+}
+
+@pragma('vm:entry-point')
+FlightDerivedStats _computeDerivedStatsInWorker(
+  FlightDetailsStatsRequest request,
+) => FlightDerivedStats.compute(
+  request.track,
+  filterVarioOutliers: request.filterVarioOutliers,
+  madMultiplier: request.madMultiplier,
+  windowSeconds: request.windowSeconds,
+  maximumVerticalSpeedMs: request.maximumVerticalSpeedMs,
+);
 
 Set<int> _detectVarioOutliers(
   FlightTrack track,

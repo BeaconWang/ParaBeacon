@@ -53,12 +53,14 @@ class FlightShareCardService {
     required ColorScheme colorScheme,
   }) async {
     final settings = FlightDetailsSettings.instance;
-    final stats = FlightDerivedStats.compute(
-      track,
-      filterVarioOutliers: settings.filterVarioOutliers,
-      madMultiplier: settings.madMultiplier,
-      windowSeconds: settings.windowSeconds,
-      maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+    final stats = await computeFlightDerivedStatsInBackground(
+      FlightDetailsStatsRequest(
+        track: track,
+        filterVarioOutliers: settings.filterVarioOutliers,
+        madMultiplier: settings.madMultiplier,
+        windowSeconds: settings.windowSeconds,
+        maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+      ),
     );
     // Pass 1: measure the content so the poster is exactly as tall as needed.
     final contentBottom = await _paintCard(

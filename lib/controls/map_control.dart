@@ -624,10 +624,12 @@ class _MapControlState extends State<MapControl> {
   Object? _trackLayerSignature;
   List<Widget> _trackLayerCache = const [];
 
-  /// First sample index the last built bubble trail excluded — the start of the
-  /// live grow overlay's range. When it advances, a bubble finished growing and
-  /// must move into the cached trail before the overlay drops it.
-  int _trailBubblesGrowingFrom = 0;
+  /// Index, in the recorder's full sample list, of the first sample the last
+  /// built bubble trail left out. The live grow overlay draws exactly
+  /// `[start, samples.length)`, so the two layers always add up to the whole
+  /// trail: even while the cached trail lags behind, no bubble can be in
+  /// neither layer.
+  int _trailGrowingStart = 0;
 
   /// Render caps for the on-screen trail. Full samples are still kept for
   /// storage, replay and export; only this display geometry is thinned.
@@ -1125,11 +1127,11 @@ class _MapControlState extends State<MapControl> {
       }
       final samples = FlightRecorder.instance.currentTrack?.samples;
       if (samples == null || samples.isEmpty) return;
-      if (_growingStartIndex(samples, DateTime.now()) >
-          _trailBubblesGrowingFrom) {
-        // A bubble just reached its final size. Repaint the trail now so it
-        // takes the bubble over in the same frame the overlay drops it;
-        // otherwise it vanishes until the next recorded sample arrives.
+      if (_growingStartIndex(samples, DateTime.now()) > _trailGrowingStart) {
+        // A bubble has just left the grow window. Refresh the cached trail now
+        // so it paints that bubble itself and the overlay can stop drawing it.
+        // The overlay only ever draws what the cached trail omitted, so this is
+        // about keeping the trail current, not about covering a gap.
         _invalidateTrackLayers();
         return;
       }
@@ -2400,8 +2402,12 @@ class _MapControlState extends State<MapControl> {
   /// *under* its fill, which hides the inner half of the stroke, so a stroked
   /// border nearly vanishes on the translucent trail.
   List<CircleMarker> _buildTrackBubbles() {
+    final all = FlightRecorder.instance.currentTrack?.samples;
     final samples = _trackSamples();
-    if (samples.isEmpty) return const [];
+    if (samples.isEmpty) {
+      _trailGrowingStart = 0;
+      return const [];
+    }
 
     final now = DateTime.now();
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -2412,7 +2418,9 @@ class _MapControlState extends State<MapControl> {
     // newest [_maxGrowingBubbles] are excluded; any older ones are already
     // almost fully grown and stay in the cached trail.
     final end = _growingStartIndex(samples, now);
-    _trailBubblesGrowingFrom = end;
+    // Stored against the full sample list, because the overlay reads that one:
+    // `_trackSamples()` may have trimmed the head of the flight.
+    _trailGrowingStart = (all?.length ?? samples.length) - samples.length + end;
     if (end == 0) return const [];
 
     // Bound the circle count on long flights by thinning the trail rather than
@@ -2434,19 +2442,23 @@ class _MapControlState extends State<MapControl> {
     return [...rims, ...bubbles];
   }
 
-  /// Bubbles still inside their grow-in window. Rebuilt on the grow timer's
+  /// Bubbles the cached trail does not contain yet. Rebuilt on the grow timer's
   /// [ValueNotifier] so only these few markers repaint, not the whole trail.
+  ///
+  /// The range comes from [_trailGrowingStart] rather than from a fresh age
+  /// test on purpose: the overlay then draws exactly what the trail left out.
+  /// Judging each layer by its own clock left a frame - sometimes two - where a
+  /// bubble that had just left the grow window was already gone from the
+  /// overlay but not yet in the cached trail, which showed up as a flicker.
   List<CircleMarker> _buildGrowingBubbles() {
     if (widget.bubbleGrowSeconds <= 0) return const [];
     final track = FlightRecorder.instance.currentTrack;
     if (track == null || track.samples.isEmpty) return const [];
     final samples = track.samples;
-    final now = DateTime.now();
-    // A dense raw feed can have several samples inside the grow window; bound
-    // the overlay so it stays a small fixed cost.
-    final start = _growingStartIndex(samples, now);
+    final start = _trailGrowingStart.clamp(0, samples.length);
     if (start >= samples.length) return const [];
 
+    final now = DateTime.now();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final rim = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
     final rims = <CircleMarker>[];
@@ -2463,9 +2475,10 @@ class _MapControlState extends State<MapControl> {
     return ageSeconds >= 0 && ageSeconds < widget.bubbleGrowSeconds;
   }
 
-  /// Index of the oldest sample still inside the grow-in window. The live
-  /// overlay draws `[start, samples.length)` and the cached trail everything
-  /// before it; [start] equals `samples.length` when no bubble is growing.
+  /// Index of the oldest sample still inside the grow-in window. The cached
+  /// trail omits `[start, samples.length)` and the grow overlay redraws that
+  /// same range until the next trail build; [start] equals `samples.length`
+  /// when no bubble is growing.
   int _growingStartIndex(List<FlightSample> samples, DateTime now) {
     var start = samples.length;
     var growing = 0;

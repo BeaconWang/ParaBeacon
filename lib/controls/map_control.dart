@@ -624,6 +624,11 @@ class _MapControlState extends State<MapControl> {
   Object? _trackLayerSignature;
   List<Widget> _trackLayerCache = const [];
 
+  /// First sample index the last built bubble trail excluded — the start of the
+  /// live grow overlay's range. When it advances, a bubble finished growing and
+  /// must move into the cached trail before the overlay drops it.
+  int _trailBubblesGrowingFrom = 0;
+
   /// Render caps for the on-screen trail. Full samples are still kept for
   /// storage, replay and export; only this display geometry is thinned.
   static const int _maxTrackPoints = 1200;
@@ -1112,13 +1117,30 @@ class _MapControlState extends State<MapControl> {
       if (done) {
         timer.cancel();
         if (identical(_bubbleGrowTimer, timer)) _bubbleGrowTimer = null;
-        // The overlay's last frame is now full size; let the next build fold
-        // these bubbles into the cached static trail.
-        _trackLayerSignature = null;
+        // The overlay's last frame is now full size; fold these bubbles into
+        // the cached static trail right away instead of waiting for the next
+        // recorded sample.
+        if (mounted) _invalidateTrackLayers();
+        return;
+      }
+      final samples = FlightRecorder.instance.currentTrack?.samples;
+      if (samples == null || samples.isEmpty) return;
+      if (_growingStartIndex(samples, DateTime.now()) >
+          _trailBubblesGrowingFrom) {
+        // A bubble just reached its final size. Repaint the trail now so it
+        // takes the bubble over in the same frame the overlay drops it;
+        // otherwise it vanishes until the next recorded sample arrives.
+        _invalidateTrackLayers();
         return;
       }
       _bubbleGrowTick.value++;
     });
+  }
+
+  /// Rebuilds the memoised trail on the next frame and repaints.
+  void _invalidateTrackLayers() {
+    _trackLayerSignature = null;
+    setState(() {});
   }
 
   void _onThresholdsChanged() {
@@ -2389,13 +2411,8 @@ class _MapControlState extends State<MapControl> {
     // overlay so they can animate without rebuilding the whole trail. Only the
     // newest [_maxGrowingBubbles] are excluded; any older ones are already
     // almost fully grown and stay in the cached trail.
-    var end = samples.length;
-    var excluded = 0;
-    while (end > 0 && excluded < _maxGrowingBubbles) {
-      if (!_isBubbleGrowing(samples[end - 1], now)) break;
-      end--;
-      excluded++;
-    }
+    final end = _growingStartIndex(samples, now);
+    _trailBubblesGrowingFrom = end;
     if (end == 0) return const [];
 
     // Bound the circle count on long flights by thinning the trail rather than
@@ -2425,15 +2442,10 @@ class _MapControlState extends State<MapControl> {
     if (track == null || track.samples.isEmpty) return const [];
     final samples = track.samples;
     final now = DateTime.now();
-    if (!_isBubbleGrowing(samples.last, now)) return const [];
-
     // A dense raw feed can have several samples inside the grow window; bound
     // the overlay so it stays a small fixed cost.
-    var start = samples.length - 1;
-    while (start > 0 && samples.length - start < _maxGrowingBubbles) {
-      if (!_isBubbleGrowing(samples[start - 1], now)) break;
-      start--;
-    }
+    final start = _growingStartIndex(samples, now);
+    if (start >= samples.length) return const [];
 
     final dark = Theme.of(context).brightness == Brightness.dark;
     final rim = dark ? const Color(0xFF020617) : const Color(0xFF1E293B);
@@ -2449,6 +2461,20 @@ class _MapControlState extends State<MapControl> {
     if (widget.bubbleGrowSeconds <= 0) return false;
     final ageSeconds = now.difference(sample.time).inMilliseconds / 1000.0;
     return ageSeconds >= 0 && ageSeconds < widget.bubbleGrowSeconds;
+  }
+
+  /// Index of the oldest sample still inside the grow-in window. The live
+  /// overlay draws `[start, samples.length)` and the cached trail everything
+  /// before it; [start] equals `samples.length` when no bubble is growing.
+  int _growingStartIndex(List<FlightSample> samples, DateTime now) {
+    var start = samples.length;
+    var growing = 0;
+    while (start > 0 && growing < _maxGrowingBubbles) {
+      if (!_isBubbleGrowing(samples[start - 1], now)) break;
+      start--;
+      growing++;
+    }
+    return start;
   }
 
   /// Appends the rim + coloured disc for one bubble. Shared by the cached

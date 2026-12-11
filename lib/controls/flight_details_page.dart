@@ -117,6 +117,9 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
   @override
   void initState() {
     super.initState();
+    // Every flight starts on its pressure altitude; the GPS source is a choice
+    // for the flight being viewed, not a stored default.
+    FlightDetailsSettings.instance.resetForceGpsAltitude();
     if (_track.hasSamples) {
       _statsLoading = true;
       _loadStats();

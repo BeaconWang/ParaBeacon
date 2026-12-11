@@ -403,6 +403,53 @@ void main() {
     final altitudes = (sparkline.painter as dynamic).altitudes as List<double>;
     expect(altitudes.first, closeTo(1500, 0.001));
   });
+
+  testWidgets('opens the next flight on pressure altitude again', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = FlightDetailsSettings.instance;
+    await settings.setForceGpsAltitude(true);
+    addTearDown(() => settings.setForceGpsAltitude(false));
+
+    tester.view.physicalSize = const Size(900, 4200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_app(_gpsPressureTrack(), _stats()));
+    await tester.pumpAndSettle();
+
+    // A GPS choice made on another flight does not carry over.
+    expect(settings.forceGpsAltitude, isFalse);
+    expect(find.text('1020 m'), findsOneWidget);
+    expect(find.text('980 m'), findsOneWidget);
+    expect(find.text('1000 m'), findsOneWidget);
+    expect(find.text('1520 m'), findsNothing);
+  });
+
+  testWidgets('does not store the GPS altitude choice', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = FlightDetailsSettings.instance;
+    await settings.setForceGpsAltitude(false);
+    addTearDown(() => settings.setForceGpsAltitude(false));
+
+    tester.view.physicalSize = const Size(900, 4200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_app(_gpsPressureTrack(), _stats()));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('flight-details-gps-altitude')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(settings.forceGpsAltitude, isTrue);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('pb.flightDetails.forceGpsAltitude'), isNull);
+  });
 }
 
 /// Track whose pressure and GPS altitudes both swing 20 m but sit 500 m apart.

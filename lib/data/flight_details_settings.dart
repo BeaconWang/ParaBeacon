@@ -10,7 +10,8 @@ class FlightDetailsSettings extends ChangeNotifier {
   static const _madMultiplierKey = 'pb.flightDetails.outlierMadMultiplier';
   static const _windowSecondsKey = 'pb.flightDetails.outlierWindowSeconds';
   static const _maximumRateKey = 'pb.flightDetails.maximumVerticalSpeed';
-  static const _forceGpsAltitudeKey = 'pb.flightDetails.forceGpsAltitude';
+  // Written by an earlier build that remembered the choice across flights.
+  static const _legacyForceGpsAltitudeKey = 'pb.flightDetails.forceGpsAltitude';
 
   bool _filterVarioOutliers = true;
   double _madMultiplier = 4.0;
@@ -26,7 +27,9 @@ class FlightDetailsSettings extends ChangeNotifier {
 
   /// When set, the flight-details view reads altitudes from the GPS fix instead
   /// of the pressure sensor, for flights recorded with an out-of-calibration
-  /// (or missing) barometer.
+  /// (or missing) barometer. The choice belongs to the flight being viewed: it
+  /// is kept in memory only, and every flight-details page starts from the
+  /// pressure sensor (see [resetForceGpsAltitude]).
   bool get forceGpsAltitude => _forceGpsAltitude;
 
   Future<void> load() async {
@@ -45,7 +48,9 @@ class FlightDetailsSettings extends ChangeNotifier {
       );
       _maximumVerticalSpeedMs = (preferences.getDouble(_maximumRateKey) ?? 20.0)
           .clamp(5.0, 40.0);
-      _forceGpsAltitude = preferences.getBool(_forceGpsAltitudeKey) ?? false;
+      // A saved choice must not switch later flights to GPS behind the pilot's
+      // back now that the altitude source is decided per flight.
+      await preferences.remove(_legacyForceGpsAltitudeKey);
     } catch (_) {
       // Keep the safe defaults when preference storage is unavailable.
     }
@@ -103,15 +108,18 @@ class FlightDetailsSettings extends ChangeNotifier {
     }
   }
 
+  /// Switches the flight being viewed to or from the GPS fixes. The choice is
+  /// not persisted, so it lasts until the next flight-details page opens.
   Future<void> setForceGpsAltitude(bool enabled) async {
     if (_forceGpsAltitude == enabled) return;
     _forceGpsAltitude = enabled;
     notifyListeners();
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setBool(_forceGpsAltitudeKey, enabled);
-    } catch (_) {
-      // The in-memory choice still applies for this session.
-    }
+  }
+
+  /// Puts the altitude source back on the pressure sensor without notifying
+  /// listeners, for a flight-details page that is only now opening - nothing
+  /// can have reacted to the previous flight's choice yet.
+  void resetForceGpsAltitude() {
+    _forceGpsAltitude = false;
   }
 }

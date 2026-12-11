@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../data/aircraft_settings.dart';
 import '../data/flight_aircraft_editor.dart';
 import '../data/flight_derived_stats.dart';
+import '../data/flight_details_settings.dart';
 import '../data/flight_export_service.dart';
 import '../data/flight_library_io.dart';
 import '../data/flight_log_sync_service.dart';
@@ -814,13 +815,27 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     }
   }
 
-  Future<void> _replay(FlightTrack track) async {
+  Future<void> _replay(
+    FlightTrack track, {
+    bool keepAltitudeSource = false,
+  }) async {
+    // A different flight starts from its pressure altitude; only a replay
+    // opened from the details page inherits the source chosen there.
+    if (!keepAltitudeSource) {
+      FlightDetailsSettings.instance.resetForceGpsAltitude();
+    }
     if (!await _ensureSamples(track)) return;
     if (!mounted) return;
     showFlightReplaySheet(context, track);
   }
 
-  Future<void> _replay3D(FlightTrack track) async {
+  Future<void> _replay3D(
+    FlightTrack track, {
+    bool keepAltitudeSource = false,
+  }) async {
+    if (!keepAltitudeSource) {
+      FlightDetailsSettings.instance.resetForceGpsAltitude();
+    }
     if (!await _ensureSamples(track)) return;
     if (!mounted) return;
     showTrack3DSheet(context, track);
@@ -1835,13 +1850,13 @@ class _FlightsSheetState extends State<_FlightsSheet> {
           onReplay: track.samples.length >= 2
               ? () {
                   Navigator.of(dialogContext).pop();
-                  _replay(track);
+                  _replay(track, keepAltitudeSource: true);
                 }
               : null,
           onReplay3D: track.hasSamples
               ? () {
                   Navigator.of(dialogContext).pop();
-                  _replay3D(track);
+                  _replay3D(track, keepAltitudeSource: true);
                 }
               : null,
           onUploadToXContest: () => _uploadToXContest(track),

@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../audio/vario_audio_service.dart';
 import '../data/flight_data.dart';
+import '../data/flight_details_settings.dart';
 import '../data/flight_recorder.dart';
 import '../data/gcj02.dart';
 import '../data/map_source.dart' show defaultMapSourceIdForLocale;
@@ -112,6 +113,11 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
   // Track-wide extrema for the speed/altitude color ramps (computed once).
   double _minAlt = 0, _maxAlt = 0, _minSpd = 0, _maxSpd = 0;
 
+  /// Mirrors the flight details' "use GPS altitude" option so the profile,
+  /// the altitude ramp, the readouts and the 3D pane all read the same source
+  /// as the statistics shown for this flight.
+  late final bool _useGpsAltitude;
+
   /// The samples we replay, captured once so the list can't change under us.
   late final List<FlightSample> _samples;
   late final List<double> _sampleOffsetsMs;
@@ -135,6 +141,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
   void initState() {
     super.initState();
     _samples = List<FlightSample>.of(widget.track.samples);
+    _useGpsAltitude = FlightDetailsSettings.instance.forceGpsAltitude;
     _trimRange = RangeValues(0, math.max(0, _samples.length - 1).toDouble());
     final first = _samples.isNotEmpty ? _samples.first.time : DateTime.now();
     _sampleOffsetsMs = [
@@ -170,6 +177,10 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     _tileSourceId = defaultMapSourceIdForLocale();
   }
 
+  /// Altitude of [sample] under the selected source (see [_useGpsAltitude]).
+  double _altitudeOf(FlightSample sample) =>
+      sample.data.altitudeFor(useGpsAltitude: _useGpsAltitude);
+
   void _computeExtrema() {
     if (_samples.isEmpty) return;
     _minAlt = double.infinity;
@@ -177,7 +188,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
     _minSpd = double.infinity;
     _maxSpd = double.negativeInfinity;
     for (final s in _samples) {
-      final a = s.data.altitude;
+      final a = _altitudeOf(s);
       final sp = s.data.groundSpeed;
       if (a < _minAlt) _minAlt = a;
       if (a > _maxAlt) _maxAlt = a;
@@ -559,6 +570,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                               Positioned.fill(
                                 child: ReplayTrack3DView(
                                   samples: _samples,
+                                  useGpsAltitude: _useGpsAltitude,
                                   cursorIndex: _currentIndex(),
                                   cursorInGap: activeGap != null,
                                   gapAfterIndices: _gapAfterIndices,
@@ -717,7 +729,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
                                                 key: const ValueKey<String>(
                                                   'replay-basic-data-altitude',
                                                 ),
-                                                altitude: cur.data.altitude,
+                                                altitude: _altitudeOf(cur),
                                                 label: l10n.replay3dStatAlt,
                                                 hasData: !inGap,
                                                 size: instrumentSize,
@@ -812,6 +824,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
           if (_samples.length >= 2)
             _AltitudeProfile(
               samples: _samples,
+              useGpsAltitude: _useGpsAltitude,
               cursorIndex: _currentIndex(),
               cursorFraction: (_cursorMs / _spanMs).clamp(0.0, 1.0),
               gaps: _gaps,
@@ -1063,8 +1076,9 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
         ? '—'
         : '${data.baroAltitude! >= data.gpsAltitude! ? '+' : ''}${(data.baroAltitude! - data.gpsAltitude!).toStringAsFixed(1)} m';
     final speedMs = data.groundSpeed / 3.6;
-    final totalEnergyAltitude =
-        (data.altitude + speedMs * speedMs / (2 * 9.80665)).toStringAsFixed(1);
+    final altitude = data.altitudeFor(useGpsAltitude: _useGpsAltitude);
+    final totalEnergyAltitude = (altitude + speedMs * speedMs / (2 * 9.80665))
+        .toStringAsFixed(1);
     final metrics = <(String, String)>[
       (l10n.dataMonitorTimestamp, _formatSampleTime(sampleTime)),
       (
@@ -1079,7 +1093,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
         l10n.dataMonitorGroundSpeed,
         '${data.groundSpeed.toStringAsFixed(1)} km/h',
       ),
-      (l10n.dataMonitorAltitude, '${data.altitude.toStringAsFixed(1)} m'),
+      (l10n.dataMonitorAltitude, '${altitude.toStringAsFixed(1)} m'),
       (
         l10n.dataMonitorBaroAltitude,
         '${optionalNumber(data.baroAltitude, 1)} m',
@@ -1405,6 +1419,7 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
             ),
             _ReplayTrimTimeline(
               samples: _samples,
+              useGpsAltitude: _useGpsAltitude,
               trimRange: _trimRange,
               cursorFraction: (_cursorMs / _spanMs).clamp(0.0, 1.0),
               spanMs: _spanMs,
@@ -1669,7 +1684,12 @@ class _FlightReplaySheetState extends State<_FlightReplaySheet>
       case TrackColorMode.speed:
         return _rampColor(d.groundSpeed, _minSpd, _maxSpd, dimmed: dimmed);
       case TrackColorMode.altitude:
-        return _rampColor(d.altitude, _minAlt, _maxAlt, dimmed: dimmed);
+        return _rampColor(
+          _altitudeOf(_samples[i]),
+          _minAlt,
+          _maxAlt,
+          dimmed: dimmed,
+        );
     }
   }
 
@@ -1743,6 +1763,7 @@ class _CursorMarker extends StatelessWidget {
 class _AltitudeProfile extends StatelessWidget {
   const _AltitudeProfile({
     required this.samples,
+    required this.useGpsAltitude,
     required this.cursorIndex,
     required this.cursorFraction,
     required this.gaps,
@@ -1758,6 +1779,7 @@ class _AltitudeProfile extends StatelessWidget {
   });
 
   final List<FlightSample> samples;
+  final bool useGpsAltitude;
   final int cursorIndex;
   final double cursorFraction;
   final List<ReplayGap> gaps;
@@ -1794,6 +1816,7 @@ class _AltitudeProfile extends StatelessWidget {
                   child: CustomPaint(
                     painter: _AltitudeProfilePainter(
                       samples: samples,
+                      useGpsAltitude: useGpsAltitude,
                       gaps: gaps,
                       gapAfterIndices: gapAfterIndices,
                       spanMs: spanMs,
@@ -1808,6 +1831,7 @@ class _AltitudeProfile extends StatelessWidget {
                 CustomPaint(
                   painter: _AltitudeCursorPainter(
                     samples: samples,
+                    useGpsAltitude: useGpsAltitude,
                     cursorIndex: cursorIndex,
                     cursorFraction: cursorFraction,
                     inGap: replayGapAt(gaps, cursorFraction * spanMs) != null,
@@ -1828,6 +1852,7 @@ class _AltitudeProfile extends StatelessWidget {
 class _AltitudeProfilePainter extends CustomPainter {
   _AltitudeProfilePainter({
     required this.samples,
+    required this.useGpsAltitude,
     required this.gaps,
     required this.gapAfterIndices,
     required this.spanMs,
@@ -1839,6 +1864,7 @@ class _AltitudeProfilePainter extends CustomPainter {
   });
 
   final List<FlightSample> samples;
+  final bool useGpsAltitude;
   final List<ReplayGap> gaps;
   final Set<int> gapAfterIndices;
   final double spanMs;
@@ -1866,7 +1892,12 @@ class _AltitudeProfilePainter extends CustomPainter {
           padTop +
               h *
                   (1.0 -
-                      ((sample.data.altitude - minAlt) / span).clamp(0.0, 1.0)),
+                      ((sample.data.altitudeFor(
+                                    useGpsAltitude: useGpsAltitude,
+                                  ) -
+                                  minAlt) /
+                              span)
+                          .clamp(0.0, 1.0)),
         ),
     ];
 
@@ -1924,6 +1955,7 @@ class _AltitudeProfilePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AltitudeProfilePainter old) {
     return old.samples != samples ||
+        old.useGpsAltitude != useGpsAltitude ||
         old.gaps != gaps ||
         old.spanMs != spanMs ||
         old.minAlt != minAlt ||
@@ -1937,6 +1969,7 @@ class _AltitudeProfilePainter extends CustomPainter {
 class _AltitudeCursorPainter extends CustomPainter {
   const _AltitudeCursorPainter({
     required this.samples,
+    required this.useGpsAltitude,
     required this.cursorIndex,
     required this.cursorFraction,
     required this.inGap,
@@ -1946,6 +1979,7 @@ class _AltitudeCursorPainter extends CustomPainter {
   });
 
   final List<FlightSample> samples;
+  final bool useGpsAltitude;
   final int cursorIndex;
   final double cursorFraction;
   final bool inGap;
@@ -1976,7 +2010,9 @@ class _AltitudeCursorPainter extends CustomPainter {
       ..strokeWidth = 1.5;
     canvas.drawLine(Offset(x, padTop), Offset(x, padTop + h), paint);
     if (inGap) return;
-    final norm = (sample.data.altitude - minAlt) / span;
+    final norm =
+        (sample.data.altitudeFor(useGpsAltitude: useGpsAltitude) - minAlt) /
+        span;
     final y = padTop + h * (1.0 - norm.clamp(0.0, 1.0));
     canvas.drawCircle(Offset(x, y), 3.5, Paint()..color = color);
   }
@@ -1984,6 +2020,7 @@ class _AltitudeCursorPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AltitudeCursorPainter old) =>
       old.samples != samples ||
+      old.useGpsAltitude != useGpsAltitude ||
       old.cursorIndex != cursorIndex ||
       old.cursorFraction != cursorFraction ||
       old.inGap != inGap ||
@@ -1997,6 +2034,7 @@ enum _TrimDragTarget { start, end, cursor }
 class _ReplayTrimTimeline extends StatefulWidget {
   const _ReplayTrimTimeline({
     required this.samples,
+    required this.useGpsAltitude,
     required this.trimRange,
     required this.cursorFraction,
     required this.spanMs,
@@ -2012,6 +2050,7 @@ class _ReplayTrimTimeline extends StatefulWidget {
   });
 
   final List<FlightSample> samples;
+  final bool useGpsAltitude;
   final RangeValues trimRange;
   final double cursorFraction;
   final double spanMs;
@@ -2148,6 +2187,7 @@ class _ReplayTrimTimelineState extends State<_ReplayTrimTimeline> {
                   child: CustomPaint(
                     painter: _ReplayTrimTimelinePainter(
                       samples: widget.samples,
+                      useGpsAltitude: widget.useGpsAltitude,
                       trimRange: widget.trimRange,
                       spanMs: widget.spanMs,
                       gaps: widget.gaps,
@@ -2191,6 +2231,7 @@ class _ReplayTrimTimelineState extends State<_ReplayTrimTimeline> {
 class _ReplayTrimTimelinePainter extends CustomPainter {
   _ReplayTrimTimelinePainter({
     required this.samples,
+    required this.useGpsAltitude,
     required this.trimRange,
     required this.spanMs,
     required this.gaps,
@@ -2203,6 +2244,7 @@ class _ReplayTrimTimelinePainter extends CustomPainter {
   });
 
   final List<FlightSample> samples;
+  final bool useGpsAltitude;
   final RangeValues trimRange;
   final double spanMs;
   final List<ReplayGap> gaps;
@@ -2263,8 +2305,11 @@ class _ReplayTrimTimelinePainter extends CustomPainter {
     final points = <Offset>[];
     for (var i = 0; i < samples.length; i++) {
       final fraction = _fractionForIndex(i);
-      final normalized = ((samples[i].data.altitude - minAlt) / altitudeSpan)
-          .clamp(0.0, 1.0);
+      final normalized =
+          ((samples[i].data.altitudeFor(useGpsAltitude: useGpsAltitude) -
+                      minAlt) /
+                  altitudeSpan)
+              .clamp(0.0, 1.0);
       points.add(
         Offset(
           xForFraction(fraction),
@@ -2374,6 +2419,7 @@ class _ReplayTrimTimelinePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ReplayTrimTimelinePainter old) {
     return old.samples != samples ||
+        old.useGpsAltitude != useGpsAltitude ||
         old.trimRange != trimRange ||
         old.spanMs != spanMs ||
         old.gaps != gaps ||

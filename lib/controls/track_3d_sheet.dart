@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../audio/vario_audio_service.dart';
 import '../data/flight_data.dart';
+import '../data/flight_details_settings.dart';
 import '../data/flight_recorder.dart';
 import '../data/map_source.dart';
 import '../data/track_3d_settings.dart';
@@ -67,6 +68,10 @@ class _Track3DSheetState extends State<_Track3DSheet>
   late final List<FlightSample> _samples;
   late final List<double> _sampleOffsetsMs;
   late final Track3DGeometryCache _geometryCache;
+
+  /// Mirrors the flight details' "use GPS altitude" option so the vertical axis
+  /// and readouts match the statistics shown for the same flight.
+  late final bool _useGpsAltitude;
   late final Ticker _ticker;
   Track3DGroundMap? _groundMap;
   int _groundMapLoadGeneration = 0;
@@ -118,7 +123,11 @@ class _Track3DSheetState extends State<_Track3DSheet>
       1.0,
       _sampleOffsetsMs.isEmpty ? 0.0 : _sampleOffsetsMs.last,
     );
-    _geometryCache = Track3DGeometryCache(_samples);
+    _useGpsAltitude = FlightDetailsSettings.instance.forceGpsAltitude;
+    _geometryCache = Track3DGeometryCache(
+      _samples,
+      useGpsAltitude: _useGpsAltitude,
+    );
     _gaps = replayGapsFor(widget.track, _samples);
     _gapAfterIndices = {for (final gap in _gaps) gap.afterIndex};
     _ticker = createTicker(_onTick);
@@ -804,7 +813,9 @@ class _Track3DSheetState extends State<_Track3DSheet>
           _stat(
             theme,
             l10n.replay3dStatAlt,
-            inGap ? noData : '${d.altitude.round()} m',
+            inGap
+                ? noData
+                : '${d.altitudeFor(useGpsAltitude: _useGpsAltitude).round()} m',
           ),
           _stat(
             theme,

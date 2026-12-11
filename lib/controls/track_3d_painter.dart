@@ -20,10 +20,18 @@ import 'track_3d_map.dart';
 /// Self-contained port of the reference project's `Track3DPainter`, adapted to
 /// this project's [FlightSample] model.
 class Track3DGeometryCache {
-  Track3DGeometryCache(this.samples);
+  Track3DGeometryCache(this.samples, {this.useGpsAltitude = false});
 
   final List<FlightSample> samples;
+
+  /// Read the Z values from the GPS fix instead of the recorded altitude, so
+  /// the 3D scene matches the flight details when "use GPS altitude" is on.
+  final bool useGpsAltitude;
+
   _Track3DGeometry? _cached;
+
+  double _altitudeOf(FlightSample sample) =>
+      sample.data.altitudeFor(useGpsAltitude: useGpsAltitude);
 
   /// Screen-space offset of the projected sample at [index] from the canvas
   /// centre, ignoring [panOffset] — so the pan that centres it is the negation
@@ -81,7 +89,7 @@ class Track3DGeometryCache {
     for (final sample in samples) {
       latitudeSum += sample.data.latitude;
       longitudeSum += sample.data.longitude;
-      minAltitude = math.min(minAltitude, sample.data.altitude);
+      minAltitude = math.min(minAltitude, _altitudeOf(sample));
     }
     final lat0 = latitudeSum / samples.length;
     final lon0 = longitudeSum / samples.length;
@@ -96,7 +104,7 @@ class Track3DGeometryCache {
     for (final sample in samples) {
       final e = (sample.data.longitude - lon0) * mPerDegLon;
       final n = (sample.data.latitude - lat0) * mPerDegLat;
-      points3d.add(_V3(e, n, sample.data.altitude - minAltitude));
+      points3d.add(_V3(e, n, _altitudeOf(sample) - minAltitude));
       minE = math.min(minE, e);
       maxE = math.max(maxE, e);
       minN = math.min(minN, n);
@@ -521,6 +529,7 @@ class Track3DPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant Track3DPainter old) {
     return old.samples != samples ||
+        old.geometryCache != geometryCache ||
         old.yaw != yaw ||
         old.pitch != pitch ||
         old.zScale != zScale ||

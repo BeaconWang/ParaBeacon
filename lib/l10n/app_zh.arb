@@ -1623,6 +1623,8 @@
   "flightDetailDistance": "距离",
   "flightDetailMaxAltitude": "最高海拔",
   "flightDetailMinAltitude": "最低海拔",
+  "flightDetailGpsAltitude": "使用 GPS 海拔",
+  "flightDetailGpsAltitudeHint": "用 GPS 定位海拔代替气压海拔显示本次飞行",
   "flightDetailMaxClimb": "最大爬升",
   "flightDetailMaxSink": "最大下沉",
   "flightDetailSamples": "采样点",

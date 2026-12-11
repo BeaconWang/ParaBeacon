@@ -1739,6 +1739,8 @@
   "flightDetailDistance": "Distance",
   "flightDetailMaxAltitude": "Max altitude",
   "flightDetailMinAltitude": "Min altitude",
+  "flightDetailGpsAltitude": "Use GPS altitude",
+  "flightDetailGpsAltitudeHint": "Read this flight's altitudes from the GPS fix instead of the pressure sensor",
   "flightDetailMaxClimb": "Max climb",
   "flightDetailMaxSink": "Max sink",
   "flightDetailSamples": "Samples",

@@ -8695,6 +8695,18 @@ abstract class AppLocalizations {
   /// **'Min altitude'**
   String get flightDetailMinAltitude;
 
+  /// No description provided for @flightDetailGpsAltitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Use GPS altitude'**
+  String get flightDetailGpsAltitude;
+
+  /// No description provided for @flightDetailGpsAltitudeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read this flight\'s altitudes from the GPS fix instead of the pressure sensor'**
+  String get flightDetailGpsAltitudeHint;
+
   /// No description provided for @flightDetailMaxClimb.
   ///
   /// In en, this message translates to:

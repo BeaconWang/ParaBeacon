@@ -4490,6 +4490,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightDetailMinAltitude => '最低海拔';
 
   @override
+  String get flightDetailGpsAltitude => '使用 GPS 海拔';
+
+  @override
+  String get flightDetailGpsAltitudeHint => '用 GPS 定位海拔代替气压海拔显示本次飞行';
+
+  @override
   String get flightDetailMaxClimb => '最大爬升';
 
   @override

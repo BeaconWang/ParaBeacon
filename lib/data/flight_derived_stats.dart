@@ -26,6 +26,7 @@ class FlightDetailsStatsRequest {
     this.madMultiplier = 4.0,
     this.windowSeconds = 30,
     this.maximumVerticalSpeedMs = 20.0,
+    this.useGpsAltitude = false,
   });
 
   final FlightTrack track;
@@ -33,6 +34,10 @@ class FlightDetailsStatsRequest {
   final double madMultiplier;
   final int windowSeconds;
   final double maximumVerticalSpeedMs;
+
+  /// Read the altitude-derived metrics from GPS altitude instead of the
+  /// barometric one; see [FlightData.gpsFirstAltitude].
+  final bool useGpsAltitude;
 }
 
 /// Performance metrics derived from a [FlightTrack].
@@ -214,6 +219,7 @@ class FlightDerivedStats {
     double madMultiplier = 4.0,
     int windowSeconds = 30,
     double maximumVerticalSpeedMs = 20.0,
+    bool useGpsAltitude = false,
   }) {
     final samples = track.samples;
     final key = _StatsCacheKey(
@@ -221,6 +227,7 @@ class FlightDerivedStats {
       madMultiplier: madMultiplier,
       windowSeconds: windowSeconds,
       maximumVerticalSpeedMs: maximumVerticalSpeedMs,
+      useGpsAltitude: useGpsAltitude,
       sampleCount: samples.length,
       firstSampleMs: samples.isEmpty
           ? 0
@@ -239,6 +246,7 @@ class FlightDerivedStats {
       madMultiplier: madMultiplier,
       windowSeconds: windowSeconds,
       maximumVerticalSpeedMs: maximumVerticalSpeedMs,
+      useGpsAltitude: useGpsAltitude,
     );
     _cache[track] = _StatsCacheEntry(key, stats);
     return stats;
@@ -250,6 +258,7 @@ class FlightDerivedStats {
     required double madMultiplier,
     required int windowSeconds,
     required double maximumVerticalSpeedMs,
+    required bool useGpsAltitude,
   }) {
     final s = track.samples.where((sample) => sample.data.hasFix).toList();
     if (s.length < 2) {
@@ -301,8 +310,9 @@ class FlightDerivedStats {
     double gained = 0;
     double lost = 0;
 
-    // All altitude-derived statistics share the track's barometric-first source.
-    final launchAlt = _statisticsAltitude(first);
+    // All altitude-derived statistics share one source: the barometric-first
+    // altitude, or the GPS altitude when the pilot forces it for this flight.
+    final launchAlt = _statisticsAltitude(first, useGpsAltitude);
     double minSoFar = launchAlt;
     double maxAltGain = 0;
 
@@ -349,14 +359,16 @@ class FlightDerivedStats {
 
       if (b.data.groundSpeed > maxSpeed) maxSpeed = b.data.groundSpeed;
 
-      final dAlt = _statisticsAltitude(b) - _statisticsAltitude(a);
+      final dAlt =
+          _statisticsAltitude(b, useGpsAltitude) -
+          _statisticsAltitude(a, useGpsAltitude);
       if (dAlt > 0) {
         gained += dAlt;
       } else {
         lost += -dAlt;
       }
 
-      final alt = _statisticsAltitude(b);
+      final alt = _statisticsAltitude(b, useGpsAltitude);
       final gain = alt - minSoFar;
       if (gain > maxAltGain) maxAltGain = gain;
       if (alt < minSoFar) minSoFar = alt;
@@ -446,7 +458,7 @@ class FlightDerivedStats {
       threeTurnpointM: routes.threeTurnpointM,
       threeTurnpointLegsM: routes.threeTurnpointLegsM,
       maxAltGainM: maxAltGain,
-      elevationDropM: launchAlt - _statisticsAltitude(last),
+      elevationDropM: launchAlt - _statisticsAltitude(last, useGpsAltitude),
     );
   }
 
@@ -682,8 +694,10 @@ class FlightDerivedStats {
     return cross * cross / segmentLengthSquared;
   }
 
-  static double _statisticsAltitude(FlightSample sample) =>
-      sample.data.preferredAltitude;
+  static double _statisticsAltitude(FlightSample sample, bool useGpsAltitude) =>
+      useGpsAltitude
+      ? sample.data.gpsFirstAltitude
+      : sample.data.preferredAltitude;
 
   static double _haversineM(
     double lat1,
@@ -723,6 +737,7 @@ class _StatsCacheKey {
     required this.madMultiplier,
     required this.windowSeconds,
     required this.maximumVerticalSpeedMs,
+    required this.useGpsAltitude,
     required this.sampleCount,
     required this.firstSampleMs,
     required this.lastSampleMs,
@@ -733,6 +748,7 @@ class _StatsCacheKey {
   final double madMultiplier;
   final int windowSeconds;
   final double maximumVerticalSpeedMs;
+  final bool useGpsAltitude;
   final int sampleCount;
   final int firstSampleMs;
   final int lastSampleMs;
@@ -745,6 +761,7 @@ class _StatsCacheKey {
       other.madMultiplier == madMultiplier &&
       other.windowSeconds == windowSeconds &&
       other.maximumVerticalSpeedMs == maximumVerticalSpeedMs &&
+      other.useGpsAltitude == useGpsAltitude &&
       other.sampleCount == sampleCount &&
       other.firstSampleMs == firstSampleMs &&
       other.lastSampleMs == lastSampleMs &&
@@ -756,6 +773,7 @@ class _StatsCacheKey {
     madMultiplier,
     windowSeconds,
     maximumVerticalSpeedMs,
+    useGpsAltitude,
     sampleCount,
     firstSampleMs,
     lastSampleMs,
@@ -792,6 +810,7 @@ FlightDerivedStats _computeDerivedStatsInWorker(
   madMultiplier: request.madMultiplier,
   windowSeconds: request.windowSeconds,
   maximumVerticalSpeedMs: request.maximumVerticalSpeedMs,
+  useGpsAltitude: request.useGpsAltitude,
 );
 
 Set<int> _detectVarioOutliers(

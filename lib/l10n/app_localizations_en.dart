@@ -4698,6 +4698,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightDetailMinAltitude => 'Min altitude';
 
   @override
+  String get flightDetailGpsAltitude => 'Use GPS altitude';
+
+  @override
+  String get flightDetailGpsAltitudeHint =>
+      'Read this flight\'s altitudes from the GPS fix instead of the pressure sensor';
+
+  @override
   String get flightDetailMaxClimb => 'Max climb';
 
   @override

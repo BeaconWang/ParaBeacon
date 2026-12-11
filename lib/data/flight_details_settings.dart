@@ -10,17 +10,24 @@ class FlightDetailsSettings extends ChangeNotifier {
   static const _madMultiplierKey = 'pb.flightDetails.outlierMadMultiplier';
   static const _windowSecondsKey = 'pb.flightDetails.outlierWindowSeconds';
   static const _maximumRateKey = 'pb.flightDetails.maximumVerticalSpeed';
+  static const _forceGpsAltitudeKey = 'pb.flightDetails.forceGpsAltitude';
 
   bool _filterVarioOutliers = true;
   double _madMultiplier = 4.0;
   int _windowSeconds = 30;
   double _maximumVerticalSpeedMs = 20.0;
+  bool _forceGpsAltitude = false;
   bool _loaded = false;
 
   bool get filterVarioOutliers => _filterVarioOutliers;
   double get madMultiplier => _madMultiplier;
   int get windowSeconds => _windowSeconds;
   double get maximumVerticalSpeedMs => _maximumVerticalSpeedMs;
+
+  /// When set, the flight-details view reads altitudes from the GPS fix instead
+  /// of the pressure sensor, for flights recorded with an out-of-calibration
+  /// (or missing) barometer.
+  bool get forceGpsAltitude => _forceGpsAltitude;
 
   Future<void> load() async {
     if (_loaded) return;
@@ -38,6 +45,7 @@ class FlightDetailsSettings extends ChangeNotifier {
       );
       _maximumVerticalSpeedMs = (preferences.getDouble(_maximumRateKey) ?? 20.0)
           .clamp(5.0, 40.0);
+      _forceGpsAltitude = preferences.getBool(_forceGpsAltitudeKey) ?? false;
     } catch (_) {
       // Keep the safe defaults when preference storage is unavailable.
     }
@@ -90,6 +98,18 @@ class FlightDetailsSettings extends ChangeNotifier {
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setDouble(_maximumRateKey, normalized);
+    } catch (_) {
+      // The in-memory choice still applies for this session.
+    }
+  }
+
+  Future<void> setForceGpsAltitude(bool enabled) async {
+    if (_forceGpsAltitude == enabled) return;
+    _forceGpsAltitude = enabled;
+    notifyListeners();
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_forceGpsAltitudeKey, enabled);
     } catch (_) {
       // The in-memory choice still applies for this session.
     }

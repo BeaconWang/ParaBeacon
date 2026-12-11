@@ -57,6 +57,56 @@ void main() {
       isFalse,
     );
   });
+
+  test('derives the altitude metrics from GPS when asked to', () {
+    final track = _driftedBaroTrack();
+
+    final baro = FlightDerivedStats.compute(track);
+    final gps = FlightDerivedStats.compute(track, useGpsAltitude: true);
+
+    // The GPS fixes drift away from the pressure sensor, so the altitude
+    // metrics must differ between the two sources.
+    expect(gps.elevationDropM, isNot(baro.elevationDropM));
+    expect(gps.maxAltGainM, isNot(baro.maxAltGainM));
+  });
+
+  test('never serves the other altitude source from the cache', () {
+    final track = _driftedBaroTrack();
+
+    final baro = FlightDerivedStats.compute(track);
+    final gps = FlightDerivedStats.compute(track, useGpsAltitude: true);
+    expect(identical(baro, gps), isFalse);
+
+    // Switching back must not hand out the GPS numbers still in the cache.
+    final baroAgain = FlightDerivedStats.compute(track);
+    expect(baroAgain.elevationDropM, baro.elevationDropM);
+    expect(baroAgain.elevationDropM, isNot(gps.elevationDropM));
+  });
+}
+
+/// Pressure altitude repeats a five-sample ramp while the GPS altitude drifts
+/// 0.5 m per sample, so every altitude metric depends on the chosen source.
+FlightTrack _driftedBaroTrack() {
+  final start = DateTime.utc(2026, 6, 1, 9);
+  final track = FlightTrack(startTime: start);
+  for (var i = 0; i < 40; i++) {
+    final baro = 1000.0 + 10 * (i % 5);
+    track.add(
+      FlightSample(
+        time: start.add(Duration(seconds: i * 10)),
+        data: FlightData(
+          altitude: baro,
+          baroAltitude: baro,
+          gpsAltitude: 1200 + 10 * (i % 5) + i * 0.5,
+          latitude: 46.5 + i * 0.0002,
+          longitude: 6.6,
+          hasFix: true,
+        ),
+      ),
+    );
+  }
+  track.endTime = track.samples.last.time;
+  return track;
 }
 
 FlightTrack _track(int samples) {

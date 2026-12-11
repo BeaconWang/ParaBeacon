@@ -22,6 +22,7 @@ Future<FlightDerivedStats> computeFlightDetailsStats(FlightTrack track) {
       madMultiplier: settings.madMultiplier,
       windowSeconds: settings.windowSeconds,
       maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+      useGpsAltitude: settings.forceGpsAltitude,
     ),
   );
 }
@@ -82,7 +83,36 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
   bool _statsFailed = false;
   bool _serverUploading = false;
 
+  /// Altitude summary for the selected source, rebuilt only when the samples or
+  /// that source change - a long flight is otherwise walked on every frame.
+  Object? _altitudeKey;
+  _FlightAltitudes? _altitudeCache;
+
   FlightTrack get _track => widget.track;
+
+  /// When set, the altitude figures on this page come from the GPS fix instead
+  /// of the pressure sensor (see [FlightDetailsSettings.forceGpsAltitude]).
+  bool get _forceGpsAltitude => FlightDetailsSettings.instance.forceGpsAltitude;
+
+  /// Min/max/gain/drop for the altitude source currently displayed, or null for
+  /// a track without samples.
+  _FlightAltitudes? get _altitudes {
+    final samples = _track.samples;
+    if (samples.isEmpty) return null;
+    final key = (
+      samples.length,
+      samples.last.time.millisecondsSinceEpoch,
+      _forceGpsAltitude,
+    );
+    if (key == _altitudeKey) return _altitudeCache;
+    final summary = _FlightAltitudes.of(
+      samples,
+      useGpsAltitude: _forceGpsAltitude,
+    );
+    _altitudeKey = key;
+    _altitudeCache = summary;
+    return summary;
+  }
 
   @override
   void initState() {
@@ -129,7 +159,18 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
       _stats = null;
       _statsLoading = false;
       _statsFailed = false;
+      _altitudeKey = null;
     });
+  }
+
+  Future<void> _setForceGpsAltitude(bool enabled) async {
+    if (_forceGpsAltitude == enabled) return;
+    await FlightDetailsSettings.instance.setForceGpsAltitude(enabled);
+    if (!mounted) return;
+    setState(() => _altitudeKey = null);
+    // The altitude totals in the performance card come from the stats worker,
+    // which reads the same source.
+    if (_track.hasSamples) _loadStats();
   }
 
   Future<void> _uploadToXContest() async {
@@ -314,6 +355,9 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
       _track.landingLatitude,
       _track.landingLongitude,
     );
+    final gpsAltitudes = _forceGpsAltitude ? _altitudes : null;
+    final takeoffAltitude = gpsAltitudes?.firstM ?? _track.takeoffAltitude;
+    final landingAltitude = gpsAltitudes?.lastM ?? _track.landingAltitude;
 
     return _Card(
       palette: p,
@@ -363,10 +407,10 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             palette: p,
             l10n: l10n,
           ),
-        if (_track.takeoffAltitude != null)
+        if (takeoffAltitude != null)
           _detailRow(
             l10n.flightDetailTakeoffAltitude,
-            '${_track.takeoffAltitude!.round()} m',
+            '${takeoffAltitude.round()} m',
             p,
           ),
         if (landing != null)
@@ -378,10 +422,10 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             palette: p,
             l10n: l10n,
           ),
-        if (_track.landingAltitude != null)
+        if (landingAltitude != null)
           _detailRow(
             l10n.flightDetailLandingAltitude,
-            '${_track.landingAltitude!.round()} m',
+            '${landingAltitude.round()} m',
             p,
           ),
         Padding(
@@ -659,8 +703,10 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
   // ── Altitude ──────────────────────────────────────────────────────────────
 
   Widget _buildAltitudeCard(_FlightPalette p, AppLocalizations l10n) {
-    final maxAlt = _track.maxAltitude;
-    final minAlt = _track.minAltitude;
+    final altitudes = _altitudes;
+    final gps = _forceGpsAltitude ? altitudes : null;
+    final maxAlt = gps?.maxM ?? _track.maxAltitude;
+    final minAlt = gps?.minM ?? _track.minAltitude;
     return _Card(
       palette: p,
       children: [
@@ -672,7 +718,13 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
             style: _mono(p.textMuted, size: 10),
           ),
         ),
-        _AltitudeSparkline(altitudes: _sparklineAltitudes(_track), palette: p),
+        _AltitudeSparkline(
+          altitudes: _sparklineAltitudes(
+            _track,
+            useGpsAltitude: _forceGpsAltitude,
+          ),
+          palette: p,
+        ),
         _detailRow(
           l10n.flightDetailMaxAltitude,
           '${maxAlt.toStringAsFixed(0)} m',
@@ -693,7 +745,37 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
           '${_track.maxSink.toStringAsFixed(1)} m/s',
           p,
         ),
+        _divider(p),
+        _buildAltitudeSourceRow(p, l10n),
       ],
+    );
+  }
+
+  /// Lets the pilot re-read the whole page from the GPS fixes, which is what
+  /// they need when the pressure sensor was uncalibrated or drifting.
+  Widget _buildAltitudeSourceRow(_FlightPalette p, AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Tooltip(
+              message: l10n.flightDetailGpsAltitudeHint,
+              child: Text(
+                l10n.flightDetailGpsAltitude,
+                style: TextStyle(fontSize: 13, color: p.textMuted),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Switch(
+            key: const ValueKey<String>('flight-details-gps-altitude'),
+            value: _forceGpsAltitude,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: _setForceGpsAltitude,
+          ),
+        ],
+      ),
     );
   }
 
@@ -785,9 +867,10 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
 
   Widget _buildPerformanceCard(_FlightPalette p, AppLocalizations l10n) {
     final stats = _stats;
+    final gpsAltitudes = _forceGpsAltitude ? _altitudes : null;
     if (stats == null) {
-      final maxAltGainM = _track.maxAltGainM;
-      final elevationDropM = _track.elevationDropM;
+      final maxAltGainM = gpsAltitudes?.maxGainM ?? _track.maxAltGainM;
+      final elevationDropM = gpsAltitudes?.dropM ?? _track.elevationDropM;
       if (maxAltGainM == null && elevationDropM == null) {
         return const SizedBox.shrink();
       }
@@ -871,12 +954,12 @@ class _FlightDetailsPageState extends State<FlightDetailsPage> {
         ),
         _detailRow(
           l10n.flightDetailMaxAltGain,
-          '${(_track.maxAltGainM ?? stats.maxAltGainM).toStringAsFixed(0)} m',
+          '${(gpsAltitudes?.maxGainM ?? _track.maxAltGainM ?? stats.maxAltGainM).toStringAsFixed(0)} m',
           p,
         ),
         _detailRow(
           l10n.flightDetailElevationDrop,
-          '${(_track.elevationDropM ?? stats.elevationDropM).toStringAsFixed(0)} m',
+          '${(gpsAltitudes?.dropM ?? _track.elevationDropM ?? stats.elevationDropM).toStringAsFixed(0)} m',
           p,
         ),
         _divider(p),
@@ -1629,17 +1712,87 @@ class _SegmentBar extends StatelessWidget {
 /// same silhouette without walking every sample on each paint.
 const int _maxSparklinePoints = 400;
 
-List<double> _sparklineAltitudes(FlightTrack track) {
+List<double> _sparklineAltitudes(
+  FlightTrack track, {
+  required bool useGpsAltitude,
+}) {
+  double altitudeOf(FlightSample sample) => useGpsAltitude
+      ? sample.data.gpsFirstAltitude
+      : sample.data.preferredAltitude;
   final samples = track.samples;
   if (samples.length <= _maxSparklinePoints) {
-    return [for (final sample in samples) sample.data.preferredAltitude];
+    return [for (final sample in samples) altitudeOf(sample)];
   }
   final step = (samples.length - 1) / (_maxSparklinePoints - 1);
   return [
     for (var i = 0; i < _maxSparklinePoints - 1; i++)
-      samples[(i * step).floor()].data.preferredAltitude,
-    samples.last.data.preferredAltitude,
+      altitudeOf(samples[(i * step).floor()]),
+    altitudeOf(samples.last),
   ];
+}
+
+/// Altitude figures for one flight and one altitude source.
+///
+/// The definitions mirror [FlightTrack.add] exactly - the same running minimum
+/// for the largest gain, the same first-to-last drop and the same handling of
+/// out-of-order samples - so switching to GPS only changes which altitude is
+/// read, not what each number means.
+class _FlightAltitudes {
+  const _FlightAltitudes({
+    required this.firstM,
+    required this.lastM,
+    required this.minM,
+    required this.maxM,
+    required this.maxGainM,
+    required this.dropM,
+  });
+
+  factory _FlightAltitudes.of(
+    List<FlightSample> samples, {
+    required bool useGpsAltitude,
+  }) {
+    double altitudeOf(FlightSample sample) => useGpsAltitude
+        ? sample.data.gpsFirstAltitude
+        : sample.data.preferredAltitude;
+
+    final firstM = altitudeOf(samples.first);
+    var previousTime = samples.first.time;
+    var lastM = firstM;
+    var minM = firstM;
+    var maxM = firstM;
+    var maxGainM = 0.0;
+    for (final sample in samples.skip(1)) {
+      if (!sample.time.isAfter(previousTime)) continue;
+      previousTime = sample.time;
+      final altitude = altitudeOf(sample);
+      lastM = altitude;
+      final gain = altitude - minM;
+      if (gain > maxGainM) maxGainM = gain;
+      if (altitude < minM) minM = altitude;
+      if (altitude > maxM) maxM = altitude;
+    }
+    return _FlightAltitudes(
+      firstM: firstM,
+      lastM: lastM,
+      minM: minM,
+      maxM: maxM,
+      maxGainM: maxGainM,
+      dropM: firstM - lastM,
+    );
+  }
+
+  /// Altitude of the first and last sample, shown as the take-off and landing
+  /// altitudes.
+  final double firstM;
+  final double lastM;
+  final double minM;
+  final double maxM;
+
+  /// Largest rise from an earlier low; zero when the flight only descended.
+  final double maxGainM;
+
+  /// First-sample altitude minus last-sample altitude.
+  final double dropM;
 }
 
 /// Miniature altitude profile for the altitude card.
@@ -1839,15 +1992,13 @@ String _xcontestStatusLabel(
     l10n.xcontestUploadStatusAlreadyUploaded,
 };
 
-String _xcontestStageLabel(
-  AppLocalizations l10n,
-  XContestUploadStage stage,
-) => switch (stage) {
-  XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
-  XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
-  XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
-  XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
-};
+String _xcontestStageLabel(AppLocalizations l10n, XContestUploadStage stage) =>
+    switch (stage) {
+      XContestUploadStage.preparing => l10n.xcontestUploadStagePreparing,
+      XContestUploadStage.authorising => l10n.xcontestUploadStageAuthorising,
+      XContestUploadStage.uploading => l10n.xcontestUploadStageUploading,
+      XContestUploadStage.claiming => l10n.xcontestUploadStageClaiming,
+    };
 
 IconData _xcontestStatusIcon(XContestFlightUploadStatus status) =>
     switch (status) {

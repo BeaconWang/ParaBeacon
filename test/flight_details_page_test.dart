@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parabeacon/controls/flight_details_page.dart';
 import 'package:parabeacon/data/flight_data.dart';
 import 'package:parabeacon/data/flight_derived_stats.dart';
+import 'package:parabeacon/data/flight_details_settings.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/data/xcontest_flight_upload_service.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:parabeacon/theme/app_themes.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 FlightTrack _sampleTrack({DateTime? start}) {
   start ??= DateTime(2026, 11, 15, 14, 27);
@@ -358,4 +360,72 @@ void main() {
     expect(find.text('Confirming the claim with XContest…'), findsNothing);
     expect(find.text('Sending the tracklog…'), findsNothing);
   });
+
+  testWidgets('re-reads the flight from GPS altitude on request', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = FlightDetailsSettings.instance;
+    await settings.setForceGpsAltitude(false);
+    addTearDown(() => settings.setForceGpsAltitude(false));
+
+    tester.view.physicalSize = const Size(900, 4200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = _gpsPressureTrack();
+    await tester.pumpWidget(_app(track, _stats()));
+    await tester.pumpAndSettle();
+
+    // Pressure altitude (1000 m ± 20) is the default source.
+    expect(find.text('1020 m'), findsOneWidget);
+    expect(find.text('980 m'), findsOneWidget);
+    expect(find.text('1000 m'), findsOneWidget);
+    expect(find.text('1520 m'), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('flight-details-gps-altitude')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(settings.forceGpsAltitude, isTrue);
+    // The same flight read from its GPS fixes (1500 m ± 20).
+    expect(find.text('1520 m'), findsOneWidget);
+    expect(find.text('1480 m'), findsOneWidget);
+    expect(find.text('1500 m'), findsOneWidget);
+    expect(find.text('1020 m'), findsNothing);
+    expect(find.text('980 m'), findsNothing);
+
+    final sparkline = tester.widget<CustomPaint>(
+      find.byKey(const ValueKey<String>('flight-details-altitude-sparkline')),
+    );
+    final altitudes = (sparkline.painter as dynamic).altitudes as List<double>;
+    expect(altitudes.first, closeTo(1500, 0.001));
+  });
+}
+
+/// Track whose pressure and GPS altitudes both swing 20 m but sit 500 m apart.
+FlightTrack _gpsPressureTrack() {
+  final start = DateTime(2026, 11, 15, 14, 27);
+  final track = FlightTrack(startTime: start)
+    ..takeoffSite = '尖峰山'
+    ..pilotName = 'Beacon';
+  for (var i = 0; i < 60; i++) {
+    final lift = 20 * math.sin(i / 6);
+    final baro = 1000 + lift;
+    track.add(
+      FlightSample(
+        time: start.add(Duration(seconds: i * 30)),
+        data: FlightData(
+          altitude: baro,
+          baroAltitude: baro,
+          gpsAltitude: 1500 + lift,
+          hasFix: true,
+        ),
+      ),
+    );
+  }
+  track.endTime = track.samples.last.time;
+  return track;
 }

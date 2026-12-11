@@ -8365,6 +8365,12 @@ abstract class AppLocalizations {
   /// **'Start a flight to record a track.'**
   String get flightsStartToRecord;
 
+  /// No description provided for @flightsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading flights…'**
+  String get flightsLoading;
+
   /// No description provided for @flightsListSubtitle.
   ///
   /// In en, this message translates to:

@@ -19,10 +19,13 @@ void main() {
 
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString('pb.tracks.v1'), isNull);
-    expect(jsonDecode(preferences.getString('pb.tracks.index.v1')!), {
-      'version': 1,
-      'ids': [newer.localId, older.localId],
-    });
+    final index =
+        jsonDecode(preferences.getString('pb.tracks.index.v1')!)
+            as Map<String, dynamic>;
+    expect(index['version'], 2);
+    expect(index['ids'], [newer.localId, older.localId]);
+    // The index carries the summaries, so the list needs no sample payload.
+    expect(index['summaries'], hasLength(2));
     final newerJson =
         jsonDecode(preferences.getString(FlightStore.trackKey(newer.localId))!)
             as Map<String, dynamic>;
@@ -32,6 +35,59 @@ void main() {
     expect(loaded.map((t) => t.localId), [newer.localId, older.localId]);
     expect(loaded.first.pointCount, newer.pointCount);
     expect(loaded.last.startTime, older.startTime);
+    // The list is rebuilt from the summaries alone: the samples stay on disk.
+    expect(loaded.first.hasSamples, isFalse);
+    expect(loaded.first.samplesPendingRestore, isTrue);
+
+    expect(await FlightStore.instance.loadSamples(loaded.first), isTrue);
+    expect(loaded.first.samples, hasLength(newer.pointCount));
+    expect(loaded.first.distanceM, newer.distanceM);
+    expect(loaded.first.maxAltitude, newer.maxAltitude);
+  });
+
+  test('a save without the samples loaded keeps the stored payload', () async {
+    final track = _track(DateTime.utc(2026, 5, 1, 9), minutes: 20);
+    await FlightStore.instance.flush([track]);
+    final loaded = (await FlightStore.instance.load()).single;
+    expect(loaded.hasSamples, isFalse);
+
+    // Post-flight metadata edits must not replace the payload with a
+    // samples-less one before the flight is opened.
+    loaded.takeoffSite = 'Annecy';
+    await FlightStore.instance.flush([loaded]);
+
+    final preferences = await SharedPreferences.getInstance();
+    final payload =
+        jsonDecode(preferences.getString(FlightStore.trackKey(loaded.localId))!)
+            as Map<String, dynamic>;
+    expect((payload['samples'] as List), hasLength(track.pointCount));
+
+    // The index carries the new metadata, so the list shows it without a read.
+    final index =
+        jsonDecode(preferences.getString('pb.tracks.index.v1')!)
+            as Map<String, dynamic>;
+    expect((index['summaries'] as List).single['takeoffSite'], 'Annecy');
+
+    expect(await FlightStore.instance.loadSamples(loaded), isTrue);
+    expect(loaded.samples, hasLength(track.pointCount));
+  });
+
+  test('deleting the samples stays deleted across a reload', () async {
+    final track = _track(DateTime.utc(2026, 5, 1, 9), minutes: 20);
+    await FlightStore.instance.flush([track]);
+
+    final loaded = (await FlightStore.instance.load()).single;
+    await FlightStore.instance.loadSamples(loaded);
+    loaded.clearSamples();
+    await FlightStore.instance.flush([loaded]);
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(FlightStore.trackKey(loaded.localId)), isNull);
+
+    final reloaded = (await FlightStore.instance.load()).single;
+    expect(reloaded.hasSamples, isFalse);
+    expect(reloaded.pointCount, track.pointCount);
+    expect(await FlightStore.instance.loadSamples(reloaded), isFalse);
   });
 
   test('drops the key of a flight that left the library', () async {
@@ -77,8 +133,14 @@ void main() {
       preferences.getString(FlightStore.trackKey(older.localId)),
       isNotNull,
     );
-    // A second load reads the new layout, not the removed blob.
-    expect((await FlightStore.instance.load()), hasLength(2));
+    // A second load reads the new layout, not the removed blob, and rebuilds
+    // the list from the summaries.
+    final reloaded = await FlightStore.instance.load();
+    expect(reloaded, hasLength(2));
+    expect(reloaded.first.hasSamples, isFalse);
+    expect(reloaded.first.pointCount, newer.pointCount);
+    expect(await FlightStore.instance.loadSamples(reloaded.first), isTrue);
+    expect(reloaded.first.samples, hasLength(newer.pointCount));
   });
 
   test('reports the summed size of the index and flight payloads', () async {
@@ -93,6 +155,22 @@ void main() {
             .length;
 
     expect(await FlightStore.instance.storageSizeBytes(), expected);
+  });
+
+  test('a broken sample payload does not hide the flight', () async {
+    final track = _track(DateTime.utc(2026, 5, 1, 9), minutes: 10);
+    await FlightStore.instance.flush([track]);
+
+    // The list is rebuilt from the index, so a payload that can no longer be
+    // parsed only costs that flight's replay - it must not drop it.
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(FlightStore.trackKey(track.localId), '[oops');
+
+    final loaded = (await FlightStore.instance.load()).single;
+    expect(loaded.localId, track.localId);
+    expect(loaded.pointCount, track.pointCount);
+    expect(await FlightStore.instance.loadSamples(loaded), isFalse);
+    expect(loaded.hasSamples, isFalse);
   });
 
   test('ignores a corrupt flight payload but keeps the rest', () async {

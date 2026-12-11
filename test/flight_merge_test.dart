@@ -344,6 +344,7 @@ void main() {
 
       final loaded = await FlightStore.instance.load();
       final restored = loaded.firstWhere((t) => t.hasDataGaps);
+      expect(await FlightStore.instance.loadSamples(restored), isTrue);
       expect(restored.samples, hasLength(10));
     });
 

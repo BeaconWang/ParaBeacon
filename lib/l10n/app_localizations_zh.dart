@@ -4302,6 +4302,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightsStartToRecord => '开始一次飞行以记录航迹。';
 
   @override
+  String get flightsLoading => '正在加载飞行记录…';
+
+  @override
   String flightsListSubtitle(String duration, String km, int points) {
     return '$duration · $km km · $points 点';
   }

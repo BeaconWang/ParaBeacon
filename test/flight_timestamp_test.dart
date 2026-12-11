@@ -158,16 +158,18 @@ void main() {
         final savedData = firstSample['d'] as Map<String, dynamic>;
         final loaded = await FlightStore.instance.load();
 
-        expect(jsonDecode(preferences.getString('pb.tracks.index.v1')!), {
-          'version': 1,
-          'ids': [track.localId],
-        });
+        final indexJson =
+            jsonDecode(preferences.getString('pb.tracks.index.v1')!)
+                as Map<String, dynamic>;
+        expect(indexJson['version'], 2);
+        expect(indexJson['ids'], [track.localId]);
         expect(savedTrack['startTime'], start.millisecondsSinceEpoch);
         expect(firstSample['t'], start.millisecondsSinceEpoch);
         expect(savedData['ts'], start.millisecondsSinceEpoch + 12);
         expect(savedData['gpsTs'], start.millisecondsSinceEpoch + 34);
         expect(loaded.single.startTime, start);
         expect(loaded.single.endTime, end);
+        expect(await FlightStore.instance.loadSamples(loaded.single), isTrue);
         expect(
           loaded.single.samples.first.data.gpsTimestamp,
           start.add(const Duration(milliseconds: 34)),

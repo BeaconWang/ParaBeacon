@@ -4503,6 +4503,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightsStartToRecord => 'Start a flight to record a track.';
 
   @override
+  String get flightsLoading => 'Loading flights…';
+
+  @override
   String flightsListSubtitle(String duration, String km, int points) {
     return '$duration · $km km · $points pts';
   }

@@ -1629,6 +1629,7 @@
   "flightsPlaceNameSettings": "Place-name lookup settings",
   "flightsNoneRecorded": "No flights recorded yet",
   "flightsStartToRecord": "Start a flight to record a track.",
+  "flightsLoading": "Loading flights…",
   "flightsListSubtitle": "{duration} · {km} km · {points} pts",
   "@flightsListSubtitle": {
     "placeholders": {

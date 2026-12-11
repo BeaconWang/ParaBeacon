@@ -1551,6 +1551,7 @@
   "flightsPlaceNameSettings": "地名查询设置",
   "flightsNoneRecorded": "尚无飞行记录",
   "flightsStartToRecord": "开始一次飞行以记录航迹。",
+  "flightsLoading": "正在加载飞行记录…",
   "flightsListSubtitle": "{duration} · {km} km · {points} 点",
   "flightsReplay": "回放",
   "flightsNoPointsToReplay": "没有可回放的航迹点",

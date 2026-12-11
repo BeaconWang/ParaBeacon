@@ -255,6 +255,8 @@ class XContestFlightUploadService extends ChangeNotifier {
         final dueAt =
             track.xcontestAutoUploadRetryAt ?? track.xcontestAutoUploadDueAt;
         if (dueAt != null && dueAt.isAfter(now)) continue;
+        // The list restores summaries only; the upload needs the track points.
+        await recorder.ensureSamples(track);
         await _upload(track, isPublic: false, automatic: true);
       }
     } finally {
@@ -313,8 +315,9 @@ class XContestFlightUploadService extends ChangeNotifier {
     // XContest refuses to complete a claim without the takeoff site, and it only
     // offers suggestions after a name is typed, so a name has to come from the
     // pilot (dialog) or from the reverse-geocoded launch of the flight.
-    final takeoff = (takeoffName ?? track.takeoffSite ?? await savedTakeoffName())
-        ?.trim() ??
+    final takeoff =
+        (takeoffName ?? track.takeoffSite ?? await savedTakeoffName())
+            ?.trim() ??
         '';
     if (takeoff.isEmpty) {
       debugPrint('xcontest upload skipped: no takeoff site name');
@@ -550,9 +553,7 @@ class XContestFlightUploadService extends ChangeNotifier {
             'hash': uploadHash,
             'lng': 'en',
           }),
-          headers: const {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
+          headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
           body: claimFields
               .map(
                 (field) =>

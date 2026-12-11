@@ -202,6 +202,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   bool _selectionMode = false;
   bool _syncInFlight = false;
   bool _statusCheckInFlight = false;
+  bool _statusRefreshStarted = false;
 
   FlightLogSyncService get _syncService =>
       widget.syncService ?? FlightLogSyncService.instance;
@@ -232,7 +233,13 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // The log is restored after the first frame, so the status check queued on
+    // entry may have found an empty list. Retry once the flights are in.
+    if (!_statusRefreshStarted && _recorder.tracks.isNotEmpty) {
+      _refreshServerStatuses();
+    }
   }
 
   @override
@@ -259,7 +266,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               _buildHeader(theme, tracks),
               const Divider(height: 1),
               Expanded(
-                child: tracks.isEmpty
+                child: tracks.isEmpty && !_recorder.tracksLoaded
+                    ? _loading(theme)
+                    : tracks.isEmpty
                     ? _empty(theme)
                     : ListView.separated(
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -417,6 +426,31 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     ];
   }
 
+  /// Shown while the persisted flight log is still being read, so a cold start
+  /// doesn't claim that no flights were recorded.
+  Widget _loading(ThemeData theme) {
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.flightsLoading,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _empty(ThemeData theme) {
     final l10n = AppLocalizations.of(context);
     return Center(
@@ -476,7 +510,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   Widget _trackTile(ThemeData theme, FlightTrack track) {
     final l10n = AppLocalizations.of(context);
-    final canReplay = track.samples.length >= 2;
+    // The list restores summaries only, so the point count - not the loaded
+    // sample list - decides what the record can do.
+    final canReplay = track.pointCount >= 2;
     final selected = _selectedTracks.contains(track);
     final takeoffSite = track.takeoffSite?.trim() ?? '';
     final landingSite = track.landingSite?.trim() ?? '';
@@ -712,9 +748,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   /// reports each upload into the recorder, so a single check settles the
   /// whole list.
   Future<void> _refreshServerStatuses() async {
-    if (_statusCheckInFlight || _syncInFlight) return;
+    if (_statusRefreshStarted || _statusCheckInFlight || _syncInFlight) return;
     final tracks = _recorder.tracks;
     if (tracks.isEmpty) return;
+    _statusRefreshStarted = true;
     _statusCheckInFlight = true;
     try {
       final statuses = await _syncService.resolveStatuses(tracks);
@@ -777,17 +814,45 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     }
   }
 
-  void _replay(FlightTrack track) {
+  Future<void> _replay(FlightTrack track) async {
+    if (!await _ensureSamples(track)) return;
+    if (!mounted) return;
     showFlightReplaySheet(context, track);
   }
 
-  void _replay3D(FlightTrack track) {
+  Future<void> _replay3D(FlightTrack track) async {
+    if (!await _ensureSamples(track)) return;
+    if (!mounted) return;
     showTrack3DSheet(context, track);
   }
 
-  void _showStatistics(List<FlightTrack> tracks, {required bool selected}) {
+  Future<void> _showStatistics(
+    List<FlightTrack> tracks, {
+    required bool selected,
+  }) async {
     if (tracks.isEmpty) return;
+    for (final track in tracks) {
+      await _recorder.ensureSamples(track);
+    }
+    if (!mounted) return;
     showFlightStatisticsSheet(context, tracks: tracks, selected: selected);
+  }
+
+  /// Loads [track]'s stored samples (the list restores summaries only) and
+  /// reports whether there is anything to show for it.
+  Future<bool> _ensureSamples(FlightTrack track) async {
+    if (track.hasSamples) return true;
+    if (await _recorder.ensureSamples(track)) return true;
+    if (mounted) _snack(AppLocalizations.of(context).flightsNoPointsToReplay);
+    return false;
+  }
+
+  /// Reads every stored payload back into memory, for whole-library actions
+  /// (file export, server sync) that must carry the full records.
+  Future<void> _ensureAllSamples() async {
+    for (final track in _recorder.tracks) {
+      await _recorder.ensureSamples(track);
+    }
   }
 
   // ── Share card ─────────────────────────────────────────────────────────
@@ -1462,6 +1527,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
     _syncInFlight = true;
     _snack(l10n.flightsSyncingParaBeaconServer);
+    // The server holds full flights, so read every stored payload back first.
+    await _ensureAllSamples();
+    if (!mounted) return;
     // Tracks already confirmed on the server keep their status; everything else
     // shows as in-flight until the transfer settles.
     final attempted = <FlightTrack>[
@@ -1556,6 +1624,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     try {
       final destination = await _chooseExportDestination(l10n);
       if (destination == null || !mounted) return;
+      // The archive carries every sample, so read the stored payloads back.
+      for (final track in tracks) {
+        await _recorder.ensureSamples(track);
+      }
+      if (!mounted) return;
       final result = await FlightLibraryIO.instance.exportAndShare(
         tracks,
         shareDirectly: destination == _ExportDestination.share,
@@ -1736,7 +1809,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     AppNotice.show(message);
   }
 
-  void _showDetail(FlightTrack track) {
+  Future<void> _showDetail(FlightTrack track) async {
+    // The page works from the summary alone, but its replay/export actions need
+    // the samples, so load them once here instead of on the first tap inside.
+    await _recorder.ensureSamples(track);
+    if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog.fullscreen(
@@ -1884,6 +1961,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   /// asks for confirmation and merges.
   Future<void> _mergeSelectedTracks() async {
     final l10n = AppLocalizations.of(context);
+    // Merging needs the samples of every selected flight.
+    for (final track in _selectedTracks.toList()) {
+      await _recorder.ensureSamples(track);
+    }
+    if (!mounted) return;
     final check = _recorder.checkMerge(_selectedTracks);
     if (!check.canMerge) {
       await _showMergeIssues(check);
@@ -2158,5 +2240,3 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
   }
 }
-
-

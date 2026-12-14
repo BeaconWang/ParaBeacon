@@ -441,6 +441,60 @@ class ParaBeaconAccountService extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Ends every ParaBeacon session of the account except the one running on
+  /// this device, so a signed-in pilot can drop devices they no longer hold.
+  /// Returns the number of sessions that were ended, or null when the request
+  /// failed; the cause is left in [errorCode].
+  Future<int?> signOutOtherDevices() async {
+    if (_loading || _loggingOut) {
+      _errorCode = 'accountServiceUnavailable';
+      notifyListeners();
+      return null;
+    }
+
+    late final Map<String, String> authorization;
+    try {
+      authorization = await authorizationHeaders();
+    } on Exception {
+      _errorCode = 'accountSessionExpired';
+      notifyListeners();
+      return null;
+    }
+    _beginRequest();
+    try {
+      final response = await _client
+          .post(
+            _apiUri('auth/logout-others'),
+            headers: {..._jsonHeaders, ...authorization},
+          )
+          .timeout(_requestTimeout);
+      if (response.statusCode == 401) {
+        _errorCode = 'accountSessionExpired';
+        return null;
+      }
+      if (response.statusCode != 200) {
+        _errorCode = response.statusCode >= 500
+            ? 'accountServiceUnavailable'
+            : 'accountRequestFailed';
+        return null;
+      }
+      final revoked = _decodeMap(response.body)?['revoked_sessions'];
+      _errorCode = null;
+      return revoked is int && revoked >= 0 ? revoked : 0;
+    } on TimeoutException {
+      _errorCode = 'accountConnectionFailure';
+      return null;
+    } on http.ClientException {
+      _errorCode = 'accountConnectionFailure';
+      return null;
+    } on Exception {
+      _errorCode = 'accountServiceUnavailable';
+      return null;
+    } finally {
+      _endRequest();
+    }
+  }
+
   @override
   Future<Map<String, String>> authorizationHeaders() async {
     if (_loggingOut) {

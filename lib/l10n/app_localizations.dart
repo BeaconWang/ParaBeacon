@@ -1061,6 +1061,36 @@ abstract class AppLocalizations {
   /// **'Sign out'**
   String get accountSignOut;
 
+  /// No description provided for @accountSignOutOtherDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out other devices'**
+  String get accountSignOutOtherDevices;
+
+  /// No description provided for @accountSignOutOtherDevicesConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out other devices?'**
+  String get accountSignOutOtherDevicesConfirmTitle;
+
+  /// No description provided for @accountSignOutOtherDevicesConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices signed in to this account will be signed out. This device stays signed in.'**
+  String get accountSignOutOtherDevicesConfirmBody;
+
+  /// No description provided for @accountOtherDevicesSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices signed out.'**
+  String get accountOtherDevicesSignedOut;
+
+  /// No description provided for @accountNoOtherDevicesSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'No other devices were signed in.'**
+  String get accountNoOtherDevicesSignedIn;
+
   /// No description provided for @accountPleaseWait.
   ///
   /// In en, this message translates to:

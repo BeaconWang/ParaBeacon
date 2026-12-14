@@ -526,6 +526,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSignOut => 'Sign out';
 
   @override
+  String get accountSignOutOtherDevices => 'Sign out other devices';
+
+  @override
+  String get accountSignOutOtherDevicesConfirmTitle =>
+      'Sign out other devices?';
+
+  @override
+  String get accountSignOutOtherDevicesConfirmBody =>
+      'Other devices signed in to this account will be signed out. This device stays signed in.';
+
+  @override
+  String get accountOtherDevicesSignedOut => 'Other devices signed out.';
+
+  @override
+  String get accountNoOtherDevicesSignedIn =>
+      'No other devices were signed in.';
+
+  @override
   String get accountPleaseWait => 'Please wait…';
 
   @override

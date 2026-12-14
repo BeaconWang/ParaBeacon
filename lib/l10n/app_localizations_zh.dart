@@ -503,6 +503,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountSignOut => '退出登录';
 
   @override
+  String get accountSignOutOtherDevices => '退出其他设备';
+
+  @override
+  String get accountSignOutOtherDevicesConfirmTitle => '退出其他设备？';
+
+  @override
+  String get accountSignOutOtherDevicesConfirmBody =>
+      '其他登录此账户的设备都将退出登录，当前设备保持登录。';
+
+  @override
+  String get accountOtherDevicesSignedOut => '其他设备已退出登录。';
+
+  @override
+  String get accountNoOtherDevicesSignedIn => '没有其他设备处于登录状态。';
+
+  @override
   String get accountPleaseWait => '请稍候……';
 
   @override

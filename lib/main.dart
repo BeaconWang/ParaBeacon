@@ -845,6 +845,8 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     final choice = await showFlightRecoveryDialog(
       context,
       flights: interrupted,
+      // Pulling the missing records needs the account that owns them.
+      serverSyncAvailable: ParaBeaconAccountService.instance.isSignedIn,
     );
     if (!mounted || choice == null) return;
 

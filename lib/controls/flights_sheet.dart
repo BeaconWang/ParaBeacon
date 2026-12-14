@@ -19,6 +19,7 @@ import '../data/flight_share_card_service.dart';
 import '../data/flight_store.dart';
 import '../data/geo_name_settings.dart';
 import '../data/igc_import_service.dart';
+import '../data/parabeacon_account_service.dart';
 import '../data/xcontest_auth_service.dart';
 import '../data/xcontest_flight_upload_service.dart';
 import '../data/reverse_geocoder_service.dart';
@@ -207,6 +208,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   FlightLogSyncService get _syncService =>
       widget.syncService ?? FlightLogSyncService.instance;
+
+  /// Every exchange with ParaBeacon Server is tied to the signed-in account, so
+  /// the transfer entries stay disabled (and the actions re-check) while no
+  /// account is signed in, instead of failing with an authorization error.
+  bool get _serverSignedIn => ParaBeaconAccountService.instance.isSignedIn;
 
   @override
   void initState() {
@@ -786,6 +792,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   /// the rest of the server library.
   Future<void> _uploadToParaBeaconServer(FlightTrack track) async {
     final l10n = AppLocalizations.of(context);
+    if (!_serverSignedIn) {
+      _snack(l10n.flightsParaBeaconServerSignInRequired);
+      return;
+    }
     if (_syncInFlight ||
         track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
       return;
@@ -1343,32 +1353,44 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     // The note explains the Android-only tracklog location / copy-to-Download
     // workaround, so only surface it on Android.
     final showNote = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final serverSignedIn = _serverSignedIn;
     final choice = await showModalBottomSheet<_ImportSource>(
       context: context,
+      // The XCTrack note and the signed-out hint make this list taller than the
+      // sheet's height cap on small screens, so it scrolls instead of clipping.
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.cloud_download_outlined),
-              title: Text(l10n.flightsImportParaBeaconServer),
-              onTap: () =>
-                  Navigator.of(context).pop(_ImportSource.paraBeaconServer),
-            ),
-            ListTile(
-              leading: const Icon(Icons.folder_zip_outlined),
-              title: Text(l10n.flightsImportLibrary),
-              onTap: () => Navigator.of(context).pop(_ImportSource.library),
-            ),
-            ListTile(
-              leading: const Icon(Icons.folder_open_outlined),
-              title: Text(l10n.flightsImportXcTrack),
-              subtitle: showNote ? Text(l10n.flightsImportXcTrackNote) : null,
-              isThreeLine: showNote,
-              onTap: () =>
-                  Navigator.of(context).pop(_ImportSource.xcTrackFolder),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.cloud_download_outlined),
+                title: Text(l10n.flightsImportParaBeaconServer),
+                subtitle: serverSignedIn
+                    ? null
+                    : Text(l10n.flightsParaBeaconServerSignInRequired),
+                enabled: serverSignedIn,
+                onTap: serverSignedIn
+                    ? () => Navigator.of(
+                        context,
+                      ).pop(_ImportSource.paraBeaconServer)
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder_zip_outlined),
+                title: Text(l10n.flightsImportLibrary),
+                onTap: () => Navigator.of(context).pop(_ImportSource.library),
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder_open_outlined),
+                title: Text(l10n.flightsImportXcTrack),
+                subtitle: showNote ? Text(l10n.flightsImportXcTrackNote) : null,
+                isThreeLine: showNote,
+                onTap: () =>
+                    Navigator.of(context).pop(_ImportSource.xcTrackFolder),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1520,6 +1542,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   Future<void> _syncWithServer() async {
     final l10n = AppLocalizations.of(context);
+    if (!_serverSignedIn) {
+      _snack(l10n.flightsParaBeaconServerSignInRequired);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1595,6 +1621,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     final title = _selectionMode
         ? l10n.flightsExportSelected
         : l10n.flightsExportLibrary;
+    final serverSignedIn = _serverSignedIn;
     final choice = await showModalBottomSheet<_LibraryExportChoice>(
       context: context,
       builder: (context) => SafeArea(
@@ -1615,9 +1642,15 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               ListTile(
                 leading: const Icon(Icons.cloud_sync_outlined),
                 title: Text(l10n.flightsSyncParaBeaconServer),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(_LibraryExportChoice.paraBeaconServer),
+                subtitle: serverSignedIn
+                    ? null
+                    : Text(l10n.flightsParaBeaconServerSignInRequired),
+                enabled: serverSignedIn,
+                onTap: serverSignedIn
+                    ? () => Navigator.of(
+                        context,
+                      ).pop(_LibraryExportChoice.paraBeaconServer)
+                    : null,
               ),
             if (tracks.isNotEmpty)
               ListTile(
@@ -1766,6 +1799,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   Future<void> _importFromServer() async {
     final l10n = AppLocalizations.of(context);
+    if (!_serverSignedIn) {
+      _snack(l10n.flightsParaBeaconServerSignInRequired);
+      return;
+    }
     _snack(l10n.flightsImportingParaBeaconServer);
     try {
       final result = await _syncService.importTracks();
@@ -1860,7 +1897,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
                 }
               : null,
           onUploadToXContest: () => _uploadToXContest(track),
-          onUploadToParaBeaconServer: () => _uploadToParaBeaconServer(track),
+          // A signed-out pilot has no server library to add to, so the action
+          // is left out of the page instead of failing when pressed.
+          onUploadToParaBeaconServer: _serverSignedIn
+              ? () => _uploadToParaBeaconServer(track)
+              : null,
         ),
       ),
     );

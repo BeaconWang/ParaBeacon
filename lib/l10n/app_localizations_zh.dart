@@ -4235,6 +4235,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get flightsParaBeaconServerSignInRequired =>
+      '登录 ParaBeacon 账户后才能同步飞行记录。';
+
+  @override
   String get flightsImportXcTrack => '导入 XCTrack 飞行（.igc）';
 
   @override

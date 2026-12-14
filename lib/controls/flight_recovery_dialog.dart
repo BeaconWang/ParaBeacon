@@ -18,9 +18,14 @@ enum FlightRecoveryChoice {
 
 /// Prompts the pilot about recordings recovered from the crash-safe journal
 /// after an app/device shutdown during a flight.
+///
+/// [serverSyncAvailable] hides the "restore from server" action while no
+/// ParaBeacon account is signed in, because the server library is only
+/// readable with that account.
 Future<FlightRecoveryChoice?> showFlightRecoveryDialog(
   BuildContext context, {
   required List<InterruptedFlight> flights,
+  bool serverSyncAvailable = true,
 }) {
   final l10n = AppLocalizations.of(context);
   return showDialog<FlightRecoveryChoice>(
@@ -58,12 +63,13 @@ Future<FlightRecoveryChoice?> showFlightRecoveryDialog(
               Navigator.of(context).pop(FlightRecoveryChoice.discard),
           child: Text(l10n.flightRecoveryDiscard),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(
-            context,
-          ).pop(FlightRecoveryChoice.restoreAndSyncServer),
-          child: Text(l10n.flightRecoveryFromServer),
-        ),
+        if (serverSyncAvailable)
+          TextButton(
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(FlightRecoveryChoice.restoreAndSyncServer),
+            child: Text(l10n.flightRecoveryFromServer),
+          ),
         FilledButton(
           onPressed: () =>
               Navigator.of(context).pop(FlightRecoveryChoice.restore),

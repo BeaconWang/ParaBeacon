@@ -8233,6 +8233,12 @@ abstract class AppLocalizations {
   /// **'ParaBeacon Server transfer failed: {error}'**
   String flightsParaBeaconServerFailed(String error);
 
+  /// No description provided for @flightsParaBeaconServerSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to a ParaBeacon account to sync flight records.'**
+  String get flightsParaBeaconServerSignInRequired;
+
   /// No description provided for @flightsImportXcTrack.
   ///
   /// In en, this message translates to:

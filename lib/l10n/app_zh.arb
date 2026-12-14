@@ -1529,6 +1529,7 @@
   "paraBeaconSyncStatusFailed": "同步失败",
   "flightsParaBeaconServerFailed": "ParaBeacon Server 传输失败：{error}",
   "@flightsParaBeaconServerFailed": { "placeholders": { "error": { "type": "String" } } },
+  "flightsParaBeaconServerSignInRequired": "登录 ParaBeacon 账户后才能同步飞行记录。",
   "flightsImportXcTrack": "导入 XCTrack 飞行（.igc）",
   "flightsImportFileUnreadable": "无法读取所选文件。",
   "flightsExportDestinationTitle": "请选择导出方式",

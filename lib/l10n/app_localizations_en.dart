@@ -4432,6 +4432,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get flightsParaBeaconServerSignInRequired =>
+      'Sign in to a ParaBeacon account to sync flight records.';
+
+  @override
   String get flightsImportXcTrack => 'Import XCTrack flights (.igc)';
 
   @override

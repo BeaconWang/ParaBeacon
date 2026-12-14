@@ -3,20 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parabeacon/controls/vertical_graph_control.dart';
 import 'package:parabeacon/data/flight_data.dart';
 import 'package:parabeacon/data/flight_recorder.dart';
-import 'package:parabeacon/data/flight_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/flight_data_harness.dart';
+import 'support/flight_store_dir.dart';
 
 const Size _graphSize = Size(320, 160);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late TempFlightStoreDirectory store;
+
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    store = await TempFlightStoreDirectory.install();
     FlightRecorder.instance.clearTracks();
   });
+
+  tearDown(() => store.dispose());
 
   testWidgets('paints only the visible interval of a long track', (
     tester,
@@ -29,7 +34,6 @@ void main() {
     // 60 s at 1 Hz plus one lead-in sample; the other ~940 samples of the
     // flight must not be painted (and not copied into the graph).
     expect(_paintedCircleCenters(tester), hasLength(62));
-    await _discardSavedTracks();
   });
 
   testWidgets('caps very long windows while keeping the newest sample', (
@@ -45,7 +49,6 @@ void main() {
     // visible samples and certainly not the whole 20 000-sample track.
     expect(circles, hasLength(900));
     expect(circles.last.dx, moreOrLessEquals(_graphSize.width - 10));
-    await _discardSavedTracks();
   });
 
   testWidgets('does not rebuild on flight-data ticks', (tester) async {
@@ -60,7 +63,6 @@ void main() {
 
     // The graph listens to the recorder, not to the 10-50 Hz sensor feed.
     expect(identical(_customPaint(tester).painter, painter), isTrue);
-    await _discardSavedTracks();
   });
 }
 
@@ -104,12 +106,6 @@ List<Offset> _paintedCircleCenters(WidgetTester tester) {
       if (call.invocation.memberName == #drawCircle)
         call.invocation.positionalArguments.first as Offset,
   ];
-}
-
-/// Route saves through the mocked preferences instead of leaving the recorder's
-/// debounced write pending at the end of the test.
-Future<void> _discardSavedTracks() {
-  return FlightStore.instance.flush(const <FlightTrack>[]);
 }
 
 FlightTrack _track({required int sampleCount, required Duration spacing}) {

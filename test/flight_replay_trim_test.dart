@@ -7,20 +7,29 @@ import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/data/flight_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 
+import 'support/flight_store_dir.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late TempFlightStoreDirectory store;
+
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    store = await TempFlightStoreDirectory.install();
     FlightRecorder.instance.clearTracks();
   });
+
+  tearDown(() => store.dispose());
 
   testWidgets('replay progress bar can select and apply a trim range', (
     tester,
   ) async {
     final track = _track();
     FlightRecorder.instance.importTracks([track]);
-    await FlightStore.instance.flush(FlightRecorder.instance.tracks);
+    await tester.runAsync(
+      () => FlightStore.instance.flush(FlightRecorder.instance.tracks),
+    );
     await tester.pumpWidget(_testApp(track));
     await tester.tap(find.text('Open replay'));
     await tester.pump();
@@ -73,7 +82,9 @@ void main() {
     expect(track.firstRecordedTime, DateTime.utc(2026, 10, 1, 9, 0, 15));
     expect(track.lastRecordedTime, DateTime.utc(2026, 10, 1, 9, 1));
     expect(timeline, findsNothing);
-    await FlightStore.instance.flush(FlightRecorder.instance.tracks);
+    await tester.runAsync(
+      () => FlightStore.instance.flush(FlightRecorder.instance.tracks),
+    );
   });
 }
 

@@ -7,13 +7,20 @@ import 'package:parabeacon/data/flight_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/flight_store_dir.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late TempFlightStoreDirectory store;
+
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    store = await TempFlightStoreDirectory.install();
     FlightRecorder.instance.clearTracks();
   });
+
+  tearDown(() => store.dispose());
 
   testWidgets('the list says it is loading until the log is restored', (
     tester,
@@ -32,9 +39,10 @@ void main() {
     tester,
   ) async {
     final track = _track(DateTime.utc(2026, 10, 1, 9));
-    await FlightStore.instance.flush([track]);
-
-    await FlightRecorder.instance.loadPersisted();
+    await tester.runAsync(() async {
+      await FlightStore.instance.flush([track]);
+      await FlightRecorder.instance.loadPersisted();
+    });
     final restored = FlightRecorder.instance.tracks.single;
     expect(restored.pointCount, track.pointCount);
 

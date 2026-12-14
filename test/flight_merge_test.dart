@@ -11,6 +11,8 @@ import 'package:parabeacon/data/flight_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/flight_store_dir.dart';
+
 /// ~111 m per 0.001° of latitude.
 const double _degPerKm = 1 / 111.32;
 
@@ -19,10 +21,15 @@ void main() {
 
   final base = DateTime.utc(2026, 9, 19, 10);
 
-  setUp(() {
+  late TempFlightStoreDirectory store;
+
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    store = await TempFlightStoreDirectory.install();
     FlightRecorder.instance.clearTracks();
   });
+
+  tearDown(() => store.dispose());
 
   group('FlightMergeValidator', () {
     test('accepts consecutive flights within time and distance limits', () {

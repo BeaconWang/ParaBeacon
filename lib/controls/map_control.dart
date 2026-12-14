@@ -631,10 +631,35 @@ class _MapControlState extends State<MapControl> {
   /// neither layer.
   int _trailGrowingStart = 0;
 
+  /// Simplification tolerance that last produced a trail inside the vertex
+  /// budget. Starting the next rebuild from it usually needs a single pass,
+  /// instead of doubling up from [_trackSimplifyToleranceM] every second.
+  double _trackToleranceHint = _trackSimplifyToleranceM;
+
   /// Render caps for the on-screen trail. Full samples are still kept for
   /// storage, replay and export; only this display geometry is thinned.
   static const int _maxTrackPoints = 1200;
   static const int _maxTrackBubbles = 800;
+
+  /// Trail recorded this recently is drawn sample by sample. It is the stretch
+  /// the pilot is actually reading, and the only one that is not faded to
+  /// [kBubbleFloorOpacity], so the vertex budget is never spent before it is
+  /// covered - a three-hour flight used to thin its own last minute.
+  static const Duration _trackDetailWindow = Duration(minutes: 5);
+
+  /// Longest silence a single stroke may bridge, so a GPS dropout is drawn as a
+  /// break instead of one straight line across it.
+  static const Duration _trackBridgeGap = Duration(seconds: 30);
+
+  /// Douglas-Peucker tolerance (metres) the older trail starts at. It is
+  /// doubled until the simplification fits the vertex budget, so a short flight
+  /// is reproduced almost exactly and a long one keeps the shape of its
+  /// thermals instead of flattening them into chords.
+  static const double _trackSimplifyToleranceM = 1.5;
+
+  /// Ceiling on the samples handed to the simplifier in one pass, so a
+  /// day-long flight cannot make the trail rebuild quadratic.
+  static const int _maxTrackSimplifyInput = 20000;
 
   /// Upper bound for the live growth overlay. A dense raw feed can put many
   /// samples inside the grow window, and only this many newest bubbles are
@@ -2228,15 +2253,19 @@ class _MapControlState extends State<MapControl> {
     if (signature == _trackLayerSignature) return _trackLayerCache;
 
     _trackLayerSignature = signature;
+    // Geometry is shared by the line and the bubbles: both are derived from
+    // the same simplified, gap-split strokes, so they can never disagree.
+    final samples = _trackSamples();
+    final strokes = _simplifiedStrokes(samples);
     _trackLayerCache = [
       PolylineLayer(
         key: const ValueKey('map-track-polylines'),
-        polylines: _buildTrackPolylines(),
+        polylines: _buildTrackPolylines(samples, strokes),
       ),
       if (widget.thermalBubblesEnabled)
         CircleLayer(
           key: const ValueKey('map-track-bubbles'),
-          circles: _buildTrackBubbles(),
+          circles: _buildTrackBubbles(samples, strokes),
         ),
     ];
     return _trackLayerCache;
@@ -2278,6 +2307,254 @@ class _MapControlState extends State<MapControl> {
     return low;
   }
 
+  /// The on-screen trail as sample-index strokes: one list per unbroken piece
+  /// of valid positions, in flight order.
+  ///
+  /// Selection is geometric (Douglas-Peucker on the local metre plane) instead
+  /// of a fixed index stride. That matters on long recordings: an index stride
+  /// spaces vertices by `samples / budget`, which after three hours is one
+  /// vertex per ~9 s - longer than a thermal turn - so circles were drawn as
+  /// chords and the bubble trail collapsed into a handful of dots. Simplifying
+  /// by shape keeps a circling track round with far fewer vertices, spends
+  /// almost nothing on straight glides, and leaves the newest
+  /// [_trackDetailWindow] at full sample resolution.
+  List<List<int>> _simplifiedStrokes(List<FlightSample> samples) {
+    if (samples.length < 2) return const [];
+    final strokes = _validStrokes(samples);
+    if (strokes.isEmpty) return const [];
+
+    // The detail window is anchored to the newest sample, not to the wall
+    // clock, so a paused recording keeps its precise tail.
+    final detailCutoff = samples.last.time.subtract(_trackDetailWindow);
+    var tolerance = math.max(_trackSimplifyToleranceM, _trackToleranceHint);
+    var result = const <List<int>>[];
+    for (var attempt = 0; attempt < 12; attempt++) {
+      result = [
+        for (final stroke in strokes)
+          _simplifyStroke(stroke, samples, detailCutoff, tolerance),
+      ];
+      final vertices = _vertexCount(result);
+      if (vertices <= _maxTrackPoints) {
+        // Keep the working tolerance for the next rebuild, but relax it again
+        // once the trail has room to spare (a shorter flight, a trimmed one).
+        _trackToleranceHint = vertices * 2 < _maxTrackPoints
+            ? math.max(_trackSimplifyToleranceM, tolerance / 2)
+            : tolerance;
+        return result;
+      }
+      tolerance *= 2;
+    }
+    _trackToleranceHint = tolerance;
+    return _trimToBudget(result, _maxTrackPoints);
+  }
+
+  /// Splits the trail into strokes of consecutive, trustworthy positions.
+  ///
+  /// A stroke ends at a sample without a GPS fix (the bubbles have always
+  /// skipped those, the line used to draw through them - a manual start before
+  /// the first fix therefore painted a line to latitude 0, longitude 0) and at
+  /// a silence longer than [_trackBridgeGap] or a recorded data gap, so the
+  /// path shows a break instead of a straight line across missing data.
+  List<List<int>> _validStrokes(List<FlightSample> samples) {
+    final track = FlightRecorder.instance.currentTrack;
+    final strokes = <List<int>>[];
+    var run = <int>[];
+    for (var i = 0; i < samples.length; i++) {
+      final sample = samples[i];
+      if (sample.data.hasFix != true) {
+        if (run.length >= 2) strokes.add(run);
+        run = <int>[];
+        continue;
+      }
+      if (run.isNotEmpty) {
+        final previous = samples[run.last];
+        final broken =
+            sample.time.difference(previous.time) > _trackBridgeGap ||
+            (track?.crossesDataGap(previous.time, sample.time) ?? false);
+        if (broken) {
+          if (run.length >= 2) strokes.add(run);
+          run = <int>[];
+        }
+      }
+      run.add(i);
+    }
+    if (run.length >= 2) strokes.add(run);
+    return strokes;
+  }
+
+  /// Simplifies the part of [stroke] older than [detailCutoff] and keeps every
+  /// sample recorded since, so the trail being flown is never thinned.
+  ///
+  /// The simplification runs per vario-colour span rather than over the whole
+  /// stroke: Douglas-Peucker drops the first and last sample of a straight
+  /// glide along with the glide's interior, which would steal the sink colour
+  /// from the glides of a long flight. Splitting on the colour first keeps every
+  /// colour boundary a real vertex, and only the vertices inside one colour are
+  /// reduced.
+  static List<int> _simplifyStroke(
+    List<int> stroke,
+    List<FlightSample> samples,
+    DateTime detailCutoff,
+    double tolerance,
+  ) {
+    if (stroke.length < 3) return stroke;
+    var detail = stroke.length; // whole stroke is older than the window
+    for (var k = 0; k < stroke.length; k++) {
+      if (!samples[stroke[k]].time.isBefore(detailCutoff)) {
+        detail = k;
+        break;
+      }
+    }
+    if (detail == 0) return stroke; // whole stroke inside the window
+    var old = stroke.sublist(0, detail);
+    if (old.length > _maxTrackSimplifyInput) {
+      // Bound the simplifier's input on a multi-day recording; the kept tail
+      // (the detail window) is untouched by this.
+      final step = old.length / _maxTrackSimplifyInput;
+      old = [
+        for (var i = 0; i < _maxTrackSimplifyInput; i++)
+          old[(i * step).floor()],
+        old.last,
+      ];
+    }
+    if (old.length < 3) return stroke;
+
+    final kept = <int>[];
+    var spanStart = 0;
+    var spanColor = thermalPathColorFor(samples[old[0]].data.verticalSpeed);
+
+    void flushSpan(int endExclusive) {
+      final positions = _douglasPeucker(
+        old.sublist(spanStart, endExclusive),
+        samples,
+        tolerance,
+      );
+      for (final position in positions) {
+        final index = old[spanStart + position];
+        if (kept.isEmpty || kept.last != index) kept.add(index);
+      }
+    }
+
+    for (var k = 1; k < old.length; k++) {
+      final color = thermalPathColorFor(samples[old[k]].data.verticalSpeed);
+      if (color == spanColor) continue;
+      flushSpan(k);
+      spanStart = k;
+      spanColor = color;
+    }
+    flushSpan(old.length);
+    return [...kept, for (var k = detail; k < stroke.length; k++) stroke[k]];
+  }
+
+  /// Douglas-Peucker over the samples named by [indices] (metres plane),
+  /// returning positions into [indices].
+  static List<int> _douglasPeucker(
+    List<int> indices,
+    List<FlightSample> samples,
+    double toleranceM,
+  ) {
+    final count = indices.length;
+    if (count < 3) return [for (var i = 0; i < count; i++) i];
+    final points = _metresOf(indices, samples);
+    final keep = List<bool>.filled(count, false);
+    keep[0] = true;
+    keep[count - 1] = true;
+    final toleranceSq = toleranceM * toleranceM;
+    final stack = <List<int>>[
+      [0, count - 1],
+    ];
+    while (stack.isNotEmpty) {
+      final span = stack.removeLast();
+      final first = span[0];
+      final last = span[1];
+      if (last - first < 2) continue;
+      var worstSq = -1.0;
+      var worst = -1;
+      for (var i = first + 1; i < last; i++) {
+        final distanceSq = _segmentDistanceSq(
+          points[first],
+          points[last],
+          points[i],
+        );
+        if (distanceSq > worstSq) {
+          worstSq = distanceSq;
+          worst = i;
+        }
+      }
+      if (worst < 0 || worstSq <= toleranceSq) continue;
+      keep[worst] = true;
+      stack
+        ..add([first, worst])
+        ..add([worst, last]);
+    }
+    return [
+      for (var i = 0; i < count; i++)
+        if (keep[i]) i,
+    ];
+  }
+
+  /// Projects the samples named by [indices] onto a local metre plane, so
+  /// tolerances are expressed in metres instead of degrees.
+  static List<Offset> _metresOf(List<int> indices, List<FlightSample> samples) {
+    const metresPerDegLat = 111320.0;
+    final origin = samples[indices.first].data;
+    final metresPerDegLon =
+        metresPerDegLat * math.cos(origin.latitude * math.pi / 180.0).abs();
+    final lonScale = metresPerDegLon < 1.0 ? 1.0 : metresPerDegLon;
+    return [
+      for (final index in indices)
+        Offset(
+          (samples[index].data.longitude - origin.longitude) * lonScale,
+          (samples[index].data.latitude - origin.latitude) * metresPerDegLat,
+        ),
+    ];
+  }
+
+  /// Squared distance from [point] to the segment [a]-[b].
+  static double _segmentDistanceSq(Offset a, Offset b, Offset point) {
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    final lengthSq = dx * dx + dy * dy;
+    if (lengthSq <= 1e-9) {
+      final px = point.dx - a.dx;
+      final py = point.dy - a.dy;
+      return px * px + py * py;
+    }
+    final t = (((point.dx - a.dx) * dx + (point.dy - a.dy) * dy) / lengthSq)
+        .clamp(0.0, 1.0);
+    final cx = a.dx + dx * t - point.dx;
+    final cy = a.dy + dy * t - point.dy;
+    return cx * cx + cy * cy;
+  }
+
+  static int _vertexCount(List<List<int>> strokes) {
+    var total = 0;
+    for (final stroke in strokes) {
+      total += stroke.length;
+    }
+    return total;
+  }
+
+  /// Last resort when even the coarsest tolerance cannot fit the budget (a
+  /// very dense feed inside the detail window): drop whole old strokes from the
+  /// take-off end, never from the newest one.
+  static List<List<int>> _trimToBudget(List<List<int>> strokes, int budget) {
+    final kept = <List<int>>[];
+    var remaining = budget;
+    for (var i = strokes.length - 1; i >= 0; i--) {
+      if (remaining < 2) break;
+      final stroke = strokes[i];
+      if (stroke.length >= remaining) {
+        kept.add(stroke.sublist(stroke.length - remaining));
+        remaining = 0;
+        break;
+      }
+      kept.add(stroke);
+      remaining -= stroke.length;
+    }
+    return kept.reversed.toList();
+  }
+
   /// Builds the recorded flight path line exactly like the prototype: a dark
   /// casing stroke under a vario-coloured stroke, per segment, with round caps.
   ///
@@ -2289,29 +2566,22 @@ class _MapControlState extends State<MapControl> {
   /// Like the bubbles, the line fades with age: a segment recorded now is fully
   /// opaque and it reaches [kBubbleFloorOpacity] after [kBubbleFadeSpan], so
   /// the recent minute of flight stands out and older track recedes.
-  List<Polyline> _buildTrackPolylines() {
-    final samples = _trackSamples();
-    if (samples.length < 2) return const [];
-
-    // Lightly decimate very long tracks to keep rendering smooth.
-    const cap = _maxTrackPoints;
-    final List<FlightSample> pts;
-    if (samples.length <= cap) {
-      pts = samples;
-    } else {
-      final step = samples.length / cap;
-      pts = [
-        for (int i = 0; i < cap; i++) samples[(i * step).floor()],
-        samples.last,
-      ];
-    }
+  ///
+  /// The vertices come from [_simplifiedStrokes], which keeps the current
+  /// thermal's shape at full resolution however long the flight has been and
+  /// never connects two strokes across a missing fix.
+  List<Polyline> _buildTrackPolylines(
+    List<FlightSample> samples,
+    List<List<int>> strokes,
+  ) {
+    if (samples.length < 2 || strokes.isEmpty) return const [];
 
     LatLng at(int i) {
-      final d = pts[i].data;
+      final d = samples[i].data;
       return _shift(LatLng(d.latitude, d.longitude), widget.tileSource);
     }
 
-    double vario(int i) => pts[i].data.verticalSpeed;
+    double vario(int i) => samples[i].data.verticalSpeed;
 
     final assistantOn = widget.thermalAssistEnabled;
     final strokeWidth = (assistantOn ? 3.2 : 2.6) * widget.lineThickness;
@@ -2323,7 +2593,7 @@ class _MapControlState extends State<MapControl> {
 
     final now = DateTime.now();
     double opacityAt(int i) {
-      final sample = pts[i];
+      final sample = samples[i];
       final age = now.difference(sample.time).inMilliseconds / 1000.0;
       return thermalBubbleOpacity(age);
     }
@@ -2336,46 +2606,53 @@ class _MapControlState extends State<MapControl> {
     final casing = <Polyline>[];
     final lines = <Polyline>[];
 
-    var runStart = 1;
-    var runColor = thermalPathColorFor(vario(1));
-    var runStep = fadeStepAt(1);
-    var runOpacity = opacityAt(1);
+    for (final stroke in strokes) {
+      if (stroke.length < 2) continue;
+      // `stroke` holds sample indices; runs are built over its positions so a
+      // break between strokes stays a break on screen.
+      var runStart = 0;
+      var runColor = thermalPathColorFor(vario(stroke[0]));
+      var runStep = fadeStepAt(stroke[0]);
+      var runOpacity = opacityAt(stroke[0]);
 
-    void flush(int endExclusive) {
-      if (endExclusive - runStart < 2) return;
-      final points = [for (var i = runStart; i < endExclusive; i++) at(i)];
-      casing.add(
-        Polyline(
-          points: points,
-          strokeWidth: casingWidth,
-          color: casingBase.withValues(alpha: casingAlpha * runOpacity),
-          strokeCap: StrokeCap.round,
-          strokeJoin: StrokeJoin.round,
-        ),
-      );
-      lines.add(
-        Polyline(
-          points: points,
-          strokeWidth: strokeWidth,
-          color: runColor.withValues(alpha: runOpacity),
-          strokeCap: StrokeCap.round,
-          strokeJoin: StrokeJoin.round,
-        ),
-      );
-    }
-
-    for (var i = 2; i < pts.length; i++) {
-      final color = thermalPathColorFor(vario(i));
-      final step = fadeStepAt(i);
-      if (color != runColor || step != runStep) {
-        flush(i);
-        runStart = i - 1; // share the endpoint for visual continuity
-        runColor = color;
-        runStep = step;
-        runOpacity = opacityAt(runStart);
+      void flush(int endExclusive) {
+        if (endExclusive - runStart < 2) return;
+        final points = [
+          for (var i = runStart; i < endExclusive; i++) at(stroke[i]),
+        ];
+        casing.add(
+          Polyline(
+            points: points,
+            strokeWidth: casingWidth,
+            color: casingBase.withValues(alpha: casingAlpha * runOpacity),
+            strokeCap: StrokeCap.round,
+            strokeJoin: StrokeJoin.round,
+          ),
+        );
+        lines.add(
+          Polyline(
+            points: points,
+            strokeWidth: strokeWidth,
+            color: runColor.withValues(alpha: runOpacity),
+            strokeCap: StrokeCap.round,
+            strokeJoin: StrokeJoin.round,
+          ),
+        );
       }
+
+      for (var i = 1; i < stroke.length; i++) {
+        final color = thermalPathColorFor(vario(stroke[i]));
+        final step = fadeStepAt(stroke[i]);
+        if (color != runColor || step != runStep) {
+          flush(i);
+          runStart = i - 1; // share the endpoint for visual continuity
+          runColor = color;
+          runStep = step;
+          runOpacity = opacityAt(stroke[runStart]);
+        }
+      }
+      flush(stroke.length);
     }
-    flush(pts.length);
     // All casings first so every rim sits under every coloured stroke.
     return [...casing, ...lines];
   }
@@ -2401,9 +2678,16 @@ class _MapControlState extends State<MapControl> {
   /// than a `borderStrokeWidth`: flutter_map paints a faded circle's border
   /// *under* its fill, which hides the inner half of the stroke, so a stroked
   /// border nearly vanishes on the translucent trail.
-  List<CircleMarker> _buildTrackBubbles() {
+  ///
+  /// Bubbles sit on the same vertices as the line, so they are spaced along the
+  /// path (dense while circling, sparse on a glide) instead of by sample index.
+  /// Only trail older than [_trackDetailWindow] is thinned to the budget, which
+  /// keeps the thermal being worked readable on a long flight.
+  List<CircleMarker> _buildTrackBubbles(
+    List<FlightSample> samples,
+    List<List<int>> strokes,
+  ) {
     final all = FlightRecorder.instance.currentTrack?.samples;
-    final samples = _trackSamples();
     if (samples.isEmpty) {
       _trailGrowingStart = 0;
       return const [];
@@ -2423,17 +2707,41 @@ class _MapControlState extends State<MapControl> {
     _trailGrowingStart = (all?.length ?? samples.length) - samples.length + end;
     if (end == 0) return const [];
 
-    // Bound the circle count on long flights by thinning the trail rather than
-    // truncating it, so the path still reaches back to take-off.
-    final stride = (end / _maxTrackBubbles).ceil().clamp(1, 1000);
+    final vertices = <int>[
+      for (final stroke in strokes)
+        for (final i in stroke)
+          if (i < end) i,
+    ];
+    if (vertices.isEmpty) return const [];
+
+    // Never thin the detail window to nothing: the flight being flown must not
+    // lose bubbles just because the recording is long. It keeps up to half the
+    // budget (a feed denser than 1 Hz is thinned within the window instead),
+    // and the older, faded trail shares whatever is left.
+    final detailCutoff = samples.last.time.subtract(_trackDetailWindow);
+    var older = 0;
+    while (older < vertices.length &&
+        samples[vertices[older]].time.isBefore(detailCutoff)) {
+      older++;
+    }
+    final recent = vertices.length - older;
+    final recentCap = _maxTrackBubbles ~/ 2;
+    final recentStride = recent <= recentCap ? 1 : (recent / recentCap).ceil();
+    final olderBudget = math.max(
+      1,
+      _maxTrackBubbles - (recent / recentStride).ceil(),
+    );
+    final olderStride = older <= olderBudget ? 1 : (older / olderBudget).ceil();
+
     final rims = <CircleMarker>[];
     final bubbles = <CircleMarker>[];
-    for (var i = 0; i < end; i += stride) {
-      _addBubbleMarkers(rims, bubbles, samples[i], now, rim);
-    }
-    // Keep the newest fully grown bubble even when stride thinning skipped it.
-    if ((end - 1) % stride != 0) {
-      _addBubbleMarkers(rims, bubbles, samples[end - 1], now, rim);
+    for (var k = 0; k < vertices.length; k++) {
+      if (k < older) {
+        if (k % olderStride != 0) continue;
+      } else if ((k - older) % recentStride != 0) {
+        continue;
+      }
+      _addBubbleMarkers(rims, bubbles, samples[vertices[k]], now, rim);
     }
 
     // Rims are listed first. flutter_map groups circles by colour and draws

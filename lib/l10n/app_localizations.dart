@@ -8809,6 +8809,18 @@ abstract class AppLocalizations {
   /// **'Edit flight names'**
   String get flightNamesDialogTitle;
 
+  /// No description provided for @flightNamesFillFromSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from account and landing points'**
+  String get flightNamesFillFromSources;
+
+  /// No description provided for @flightNamesFillNothingFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No account name or nearby landing point was found for this flight.'**
+  String get flightNamesFillNothingFound;
+
   /// No description provided for @flightDetailTakeoffSite.
   ///
   /// In en, this message translates to:

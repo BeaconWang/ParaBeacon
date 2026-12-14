@@ -1758,6 +1758,8 @@
   "flightDetailPilot": "Pilot",
   "flightDetailEditNames": "Edit names",
   "flightNamesDialogTitle": "Edit flight names",
+  "flightNamesFillFromSources": "Fill from account and landing points",
+  "flightNamesFillNothingFound": "No account name or nearby landing point was found for this flight.",
   "flightDetailTakeoffSite": "Takeoff site",
   "flightDetailLandingSite": "Landing site",
   "flightDetailShowOnMap": "Show on map",

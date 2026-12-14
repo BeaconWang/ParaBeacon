@@ -4760,6 +4760,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flightNamesDialogTitle => 'Edit flight names';
 
   @override
+  String get flightNamesFillFromSources =>
+      'Fill from account and landing points';
+
+  @override
+  String get flightNamesFillNothingFound =>
+      'No account name or nearby landing point was found for this flight.';
+
+  @override
   String get flightDetailTakeoffSite => 'Takeoff site';
 
   @override

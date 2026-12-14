@@ -4549,6 +4549,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flightNamesDialogTitle => '编辑飞行名称';
 
   @override
+  String get flightNamesFillFromSources => '从账户和降落点填充';
+
+  @override
+  String get flightNamesFillNothingFound => '没有找到此飞行的账户名称或附近的降落点。';
+
+  @override
   String get flightDetailTakeoffSite => '起飞地点';
 
   @override

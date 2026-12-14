@@ -12,6 +12,7 @@ import '../data/flight_export_service.dart';
 import '../data/flight_library_io.dart';
 import '../data/flight_log_sync_service.dart';
 import '../data/flight_merge.dart';
+import '../data/flight_name_suggestions.dart';
 import '../data/flight_recorder.dart';
 import '../data/landing_point_flight_import.dart';
 import '../data/flight_report_service.dart';
@@ -969,82 +970,26 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   }
 
   Future<void> _editFlightNames(FlightTrack track) async {
-    final l10n = AppLocalizations.of(context);
-    final pilotController = TextEditingController(text: track.pilotName ?? '');
-    final takeoffController = TextEditingController(
-      text: track.takeoffSite ?? '',
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => FlightNamesDialog(
+        track: track,
+        initialPilot: track.pilotName ?? '',
+        initialTakeoff: track.takeoffSite ?? '',
+        initialLanding: track.landingSite ?? '',
+      ),
     );
-    final landingController = TextEditingController(
-      text: track.landingSite ?? '',
-    );
-    try {
-      final values = await showDialog<List<String>>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.flightNamesDialogTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: pilotController,
-                  maxLength: 120,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.flightDetailPilot,
-                  ),
-                ),
-                TextField(
-                  controller: takeoffController,
-                  maxLength: 120,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.flightDetailTakeoffSite,
-                  ),
-                ),
-                TextField(
-                  controller: landingController,
-                  maxLength: 120,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.flightDetailLandingSite,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop([
-                pilotController.text,
-                takeoffController.text,
-                landingController.text,
-              ]),
-              child: Text(l10n.save),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || values == null) return;
-      String? normalize(String value) {
-        final trimmed = value.trim();
-        return trimmed.isEmpty ? null : trimmed;
-      }
-
-      track
-        ..pilotName = normalize(values[0])
-        ..takeoffSite = normalize(values[1])
-        ..landingSite = normalize(values[2]);
-      _recorder.persistTrackMeta(track);
-    } finally {
-      pilotController.dispose();
-      takeoffController.dispose();
-      landingController.dispose();
+    if (!mounted || values == null) return;
+    String? normalize(String value) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
     }
+
+    track
+      ..pilotName = normalize(values[0])
+      ..takeoffSite = normalize(values[1])
+      ..landingSite = normalize(values[2]);
+    _recorder.persistTrackMeta(track);
   }
 
   Future<void> _editAircraft(FlightTrack track) async {
@@ -2294,5 +2239,144 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     final s = d.inSeconds % 60;
     String two(int n) => n.toString().padLeft(2, '0');
     return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+  }
+}
+
+/// Edits the pilot and site names of one flight, with a helper that fills them
+/// from the signed-in accounts and the landing points saved in Preferences.
+class FlightNamesDialog extends StatefulWidget {
+  const FlightNamesDialog({
+    super.key,
+    required this.track,
+    required this.initialPilot,
+    required this.initialTakeoff,
+    required this.initialLanding,
+  });
+
+  final FlightTrack track;
+  final String initialPilot;
+  final String initialTakeoff;
+  final String initialLanding;
+
+  @override
+  State<FlightNamesDialog> createState() => _FlightNamesDialogState();
+}
+
+class _FlightNamesDialogState extends State<FlightNamesDialog> {
+  late final TextEditingController _pilot = TextEditingController(
+    text: widget.initialPilot,
+  );
+  late final TextEditingController _takeoff = TextEditingController(
+    text: widget.initialTakeoff,
+  );
+  late final TextEditingController _landing = TextEditingController(
+    text: widget.initialLanding,
+  );
+  bool _filling = false;
+  bool _nothingFound = false;
+
+  @override
+  void dispose() {
+    _pilot.dispose();
+    _takeoff.dispose();
+    _landing.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fillFromSources() async {
+    if (_filling) return;
+    setState(() {
+      _filling = true;
+      _nothingFound = false;
+    });
+    final suggestions = await FlightNameSuggestions.resolve(widget.track);
+    if (!mounted) return;
+    setState(() {
+      _filling = false;
+      _nothingFound = suggestions.isEmpty;
+      _replaceText(_pilot, suggestions.pilotName);
+      _replaceText(_takeoff, suggestions.takeoffSite);
+      _replaceText(_landing, suggestions.landingSite);
+    });
+  }
+
+  void _replaceText(TextEditingController controller, String? value) {
+    if (value == null || value == controller.text) return;
+    controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(l10n.flightNamesDialogTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _pilot,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(labelText: l10n.flightDetailPilot),
+            ),
+            TextField(
+              controller: _takeoff,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: l10n.flightDetailTakeoffSite,
+              ),
+            ),
+            TextField(
+              controller: _landing,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: l10n.flightDetailLandingSite,
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _filling ? null : _fillFromSources,
+                icon: _filling
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_fix_high),
+                label: Text(l10n.flightNamesFillFromSources),
+              ),
+            ),
+            if (_nothingFound)
+              Text(
+                l10n.flightNamesFillNothingFound,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(
+            context,
+          ).pop([_pilot.text, _takeoff.text, _landing.text]),
+          child: Text(l10n.save),
+        ),
+      ],
+    );
   }
 }

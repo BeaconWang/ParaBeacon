@@ -1642,6 +1642,8 @@
   "flightDetailPilot": "飞行员",
   "flightDetailEditNames": "编辑名称",
   "flightNamesDialogTitle": "编辑飞行名称",
+  "flightNamesFillFromSources": "从账户和降落点填充",
+  "flightNamesFillNothingFound": "没有找到此飞行的账户名称或附近的降落点。",
   "flightDetailTakeoffSite": "起飞地点",
   "flightDetailLandingSite": "降落地点",
   "flightDetailShowOnMap": "在地图中显示",

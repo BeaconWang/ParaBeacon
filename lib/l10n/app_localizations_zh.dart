@@ -5508,7 +5508,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get altitudeAnnouncementTitle => '语音播报';
 
   @override
-  String get altitudeAnnouncementSubtitle => '起飞降落、滑翔死区及刷新高度播报';
+  String get altitudeAnnouncementSubtitle => '安全状态、导航航线、定时提醒与消息播报';
 
   @override
   String get altitudeAnnouncementDescription => '选择需要语音播报的飞行事件，每条播报内容均可自定义并预览。';
@@ -5801,6 +5801,292 @@ class AppLocalizationsZh extends AppLocalizations {
   String altitudeAnnouncementDuckLevel(String percent) {
     return '播报时升降音音量：$percent%';
   }
+
+  @override
+  String get altitudeAnnouncementSectionSafety => '安全与状态';
+
+  @override
+  String get altitudeAnnouncementSectionNavigation => '导航与航线';
+
+  @override
+  String get altitudeAnnouncementSectionTimed => '定时与提醒';
+
+  @override
+  String get altitudeAnnouncementSectionChatThermal => '消息与热气流';
+
+  @override
+  String get altitudeAnnouncementPhoneBatteryEnabled => '设备电量播报';
+
+  @override
+  String get altitudeAnnouncementPhoneBatteryEnabledDescription =>
+      '手机电量低或严重不足时播报。';
+
+  @override
+  String get altitudeAnnouncementSensorBatteryEnabled => '传感器电量低播报';
+
+  @override
+  String get altitudeAnnouncementSensorBatteryEnabledDescription =>
+      '蓝牙传感器电量低于阈值时播报。';
+
+  @override
+  String altitudeAnnouncementSensorBatteryThreshold(String percent) {
+    return '传感器电量阈值：$percent%';
+  }
+
+  @override
+  String get altitudeAnnouncementGpsEnabled => 'GPS 状态播报';
+
+  @override
+  String get altitudeAnnouncementGpsEnabledDescription => '飞行中 GPS 信号丢失或恢复时播报。';
+
+  @override
+  String get altitudeAnnouncementLowAglEnabled => '低高度警告';
+
+  @override
+  String get altitudeAnnouncementLowAglEnabledDescription => '飞行中离地高度低于阈值时播报。';
+
+  @override
+  String altitudeAnnouncementLowAglThreshold(String altitude) {
+    return '低高度阈值：$altitude m';
+  }
+
+  @override
+  String get altitudeAnnouncementStrongSinkEnabled => '强下沉警告';
+
+  @override
+  String get altitudeAnnouncementStrongSinkEnabledDescription => '下降速度超过阈值时播报。';
+
+  @override
+  String altitudeAnnouncementStrongSinkThreshold(String threshold) {
+    return '强下沉阈值：$threshold m/s';
+  }
+
+  @override
+  String get altitudeAnnouncementLandingPointEnabled => '降落点播报';
+
+  @override
+  String get altitudeAnnouncementLandingPointEnabledDescription =>
+      '接近或到达默认或最近降落点时播报。';
+
+  @override
+  String altitudeAnnouncementLandingPointDistance(String distance) {
+    return '接近距离：$distance m';
+  }
+
+  @override
+  String get altitudeAnnouncementTaskEnabled => '航线转弯点播报';
+
+  @override
+  String get altitudeAnnouncementTaskEnabledDescription =>
+      '播报下一转弯点、到达转弯点及航线完成。';
+
+  @override
+  String get altitudeAnnouncementTakeoffDistanceEnabled => '远离起飞点提醒';
+
+  @override
+  String get altitudeAnnouncementTakeoffDistanceEnabledDescription =>
+      '飞行中距离起飞点超过阈值时播报。';
+
+  @override
+  String altitudeAnnouncementTakeoffDistanceThreshold(String distance) {
+    return '距起飞点阈值：$distance m';
+  }
+
+  @override
+  String get altitudeAnnouncementPeriodicSummaryEnabled => '定时摘要播报';
+
+  @override
+  String get altitudeAnnouncementPeriodicSummaryEnabledDescription =>
+      '飞行中按固定间隔播报时间、高度、离地高度和速度。';
+
+  @override
+  String altitudeAnnouncementPeriodicSummaryInterval(String minutes) {
+    return '摘要间隔：$minutes 分钟';
+  }
+
+  @override
+  String get altitudeAnnouncementMilestoneEnabled => '里程碑播报';
+
+  @override
+  String get altitudeAnnouncementMilestoneEnabledDescription =>
+      '每飞行 30 分钟或 10 公里播报一次。';
+
+  @override
+  String get altitudeAnnouncementSunsetReminderEnabled => '日落时间提醒';
+
+  @override
+  String get altitudeAnnouncementSunsetReminderEnabledDescription =>
+      '距离日落 30 分钟和 15 分钟时提醒。';
+
+  @override
+  String get altitudeAnnouncementChatEnabled => '聊天消息播报';
+
+  @override
+  String get altitudeAnnouncementChatEnabledDescription => '收到新的聊天消息时播报发送者和内容。';
+
+  @override
+  String get altitudeAnnouncementChatDirectOnly => '仅播报私聊';
+
+  @override
+  String get altitudeAnnouncementChatDirectOnlyDescription =>
+      '关闭时也会播报公共频道和频道消息。';
+
+  @override
+  String get altitudeAnnouncementThermalEnabled => '热气流播报';
+
+  @override
+  String get altitudeAnnouncementThermalEnabledDescription =>
+      '检测到热气流时播报平均上升速度。';
+
+  @override
+  String get altitudeAnnouncementEventPhoneBatteryLow => '设备电量低';
+
+  @override
+  String get altitudeAnnouncementEventPhoneBatteryCritical => '设备电量严重不足';
+
+  @override
+  String get altitudeAnnouncementEventSensorBatteryLow => '传感器电量低';
+
+  @override
+  String get altitudeAnnouncementEventGpsLost => 'GPS 信号丢失';
+
+  @override
+  String get altitudeAnnouncementEventGpsRestored => 'GPS 信号恢复';
+
+  @override
+  String get altitudeAnnouncementEventLowAgl => '低高度';
+
+  @override
+  String get altitudeAnnouncementEventStrongSink => '强下沉';
+
+  @override
+  String get altitudeAnnouncementEventLandingPointApproach => '接近降落点';
+
+  @override
+  String get altitudeAnnouncementEventLandingPointReached => '到达降落点';
+
+  @override
+  String get altitudeAnnouncementEventTaskNextTurnpoint => '下一转弯点';
+
+  @override
+  String get altitudeAnnouncementEventTaskTurnpointReached => '到达转弯点';
+
+  @override
+  String get altitudeAnnouncementEventTaskFinished => '航线完成';
+
+  @override
+  String get altitudeAnnouncementEventTakeoffPointFar => '远离起飞点';
+
+  @override
+  String get altitudeAnnouncementEventPeriodicSummary => '定时飞行摘要';
+
+  @override
+  String get altitudeAnnouncementEventFlightTimeMilestone => '飞行时间里程碑';
+
+  @override
+  String get altitudeAnnouncementEventDistanceMilestone => '飞行距离里程碑';
+
+  @override
+  String get altitudeAnnouncementEventSunsetReminder => '日落提醒';
+
+  @override
+  String get altitudeAnnouncementEventChatMessage => '聊天消息';
+
+  @override
+  String get altitudeAnnouncementEventThermalDetected => '检测到热气流';
+
+  @override
+  String get altitudeAnnouncementPlaceholderBattery => '电量';
+
+  @override
+  String get altitudeAnnouncementPlaceholderSatellites => '卫星数';
+
+  @override
+  String get altitudeAnnouncementPlaceholderGpsAccuracy => 'GPS 精度';
+
+  @override
+  String get altitudeAnnouncementPlaceholderHeading => '航向';
+
+  @override
+  String get altitudeAnnouncementPlaceholderWindDirection => '风向';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTakeoffDistance => '距起飞点距离';
+
+  @override
+  String get altitudeAnnouncementPlaceholderLandingName => '降落点名称';
+
+  @override
+  String get altitudeAnnouncementPlaceholderLandingDistance => '距降落点距离';
+
+  @override
+  String get altitudeAnnouncementPlaceholderArrivalHeight => '相对降落点高度';
+
+  @override
+  String get altitudeAnnouncementPlaceholderRequiredGlideRatio => '所需滑翔比';
+
+  @override
+  String get altitudeAnnouncementPlaceholderLandingEta => '到达降落点预计时间';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTurnpointName => '转弯点名称';
+
+  @override
+  String get altitudeAnnouncementPlaceholderNextTurnpointName => '下一转弯点名称';
+
+  @override
+  String get altitudeAnnouncementPlaceholderNextTurnpointDistance => '距下一转弯点距离';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTaskRemaining => '剩余航线距离';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTaskEta => '航线预计完成时间';
+
+  @override
+  String get altitudeAnnouncementPlaceholderSunsetMinutes => '距日落分钟数';
+
+  @override
+  String get altitudeAnnouncementPlaceholderSender => '发送者';
+
+  @override
+  String get altitudeAnnouncementPlaceholderMessage => '消息内容';
+
+  @override
+  String get altitudeAnnouncementMetricHeightAboveGround => '离地高度';
+
+  @override
+  String get altitudeAnnouncementMetricHeightAboveTakeoff => '相对起飞点高度';
+
+  @override
+  String get altitudeAnnouncementMetricFlightTime => '飞行时间';
+
+  @override
+  String get altitudeAnnouncementMetricFlightDistance => '飞行距离';
+
+  @override
+  String get altitudeAnnouncementMetricDistanceFromTakeoff => '距起飞点距离';
+
+  @override
+  String get altitudeAnnouncementMetricDistanceToNextTurnpoint => '距下一转弯点距离';
+
+  @override
+  String get altitudeAnnouncementMetricDistanceToLandingPoint => '距降落点距离';
+
+  @override
+  String get altitudeAnnouncementMetricMinutesToSunset => '距日落时间';
+
+  @override
+  String get altitudeAnnouncementMetricSatellites => '卫星数';
+
+  @override
+  String get altitudeAnnouncementMetricGpsAccuracy => 'GPS 精度';
+
+  @override
+  String get altitudeAnnouncementMetricPhoneBattery => '设备电量';
+
+  @override
+  String get altitudeAnnouncementMetricWindDirection => '风向';
 
   @override
   String get varioSoundTitle => '升降音设置';
@@ -6763,6 +7049,12 @@ class AppLocalizationsZh extends AppLocalizations {
       '边界进入远距离接近范围时播报一次。';
 
   @override
+  String get airspaceAlertSettingsVoiceExited => '播报离开空域';
+
+  @override
+  String get airspaceAlertSettingsVoiceExitedSubtitle => '离开已进入的空域时播报一次。';
+
+  @override
   String get airspaceAlertSettingsVoiceRepeat => '入侵提醒间隔';
 
   @override
@@ -6784,6 +7076,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get airspaceAlertVoicePhraseInside => '已进入空域';
+
+  @override
+  String get airspaceAlertVoicePhraseExited => '离开空域';
 
   @override
   String airspaceAlertVoicePreview(String text) {

@@ -192,6 +192,87 @@ void main() {
     );
   });
 
+  test('renders status, navigation and chat placeholders', () {
+    const extended = AnnouncementValues(
+      altitudeMeters: 1000,
+      climbMetersPerSecond: 2.5,
+      groundSpeedKmh: 36,
+      batteryPercent: 15,
+      satellites: 9,
+      gpsAccuracyMeters: 8,
+      headingDegrees: 90,
+      windDirectionDegrees: 270,
+      distanceFromTakeoffMeters: 3200,
+      landingName: 'Home',
+      distanceToLandingMeters: 1500,
+      arrivalHeightMeters: 250,
+      requiredGlideRatio: 6.7,
+      landingEta: Duration(minutes: 3),
+      turnpointName: 'TP1',
+      nextTurnpointName: 'TP2',
+      nextTurnpointDistanceMeters: 2500,
+      taskRemainingMeters: 12500,
+      taskEta: Duration(minutes: 20),
+      minutesToSunset: 25,
+      chatSender: 'Alex',
+      chatMessage: 'Hello',
+    );
+    expect(
+      AnnouncementTemplate.render(
+        '{battery} {satellites} {gpsAccuracy} {heading} {windDirection}',
+        AnnouncementLanguage.english,
+        extended,
+      ),
+      '15 9 8 90 270',
+    );
+    expect(
+      AnnouncementTemplate.render(
+        '{takeoffDistance} {landingName} {landingDistance} '
+        '{arrivalHeight} {requiredGlideRatio} {landingEta}',
+        AnnouncementLanguage.english,
+        extended,
+      ),
+      '3.2 kilometers Home 1.5 kilometers 250 meters 6.7 3 minutes',
+    );
+    expect(
+      AnnouncementTemplate.render(
+        '{turnpointName} {nextTurnpointName} {nextTurnpointDistance} '
+        '{taskRemaining} {taskEta}',
+        AnnouncementLanguage.english,
+        extended,
+      ),
+      'TP1 TP2 2.5 kilometers 12.5 kilometers 20 minutes',
+    );
+    expect(
+      AnnouncementTemplate.render(
+        '{sunsetMinutes} {sender}：{message}',
+        AnnouncementLanguage.chinese,
+        extended,
+      ),
+      '25 Alex：Hello',
+    );
+  });
+
+  test('every event default is non-empty and renders without tokens', () {
+    for (final event in AnnouncementEvent.values) {
+      for (final language in AnnouncementLanguage.values) {
+        final defaultText = AnnouncementTemplate.defaultFor(language, event);
+        expect(defaultText.trim(), isNotEmpty);
+        final rendered = AnnouncementTemplate.render(
+          defaultText,
+          language,
+          AnnouncementValues.sampleFor(event),
+        );
+        expect(
+          rendered,
+          isNot(contains('{')),
+          reason: '${event.name}/${language.name} left a token behind',
+        );
+        expect(rendered.trim(), isNotEmpty);
+      }
+    }
+  });
+
   test('sanitize trims, strips control chars, limits length', () {
     expect(AnnouncementTemplate.sanitize('   '), isNull);
     expect(AnnouncementTemplate.sanitize(null), isNull);

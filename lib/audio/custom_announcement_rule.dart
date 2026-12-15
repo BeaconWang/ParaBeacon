@@ -12,9 +12,25 @@ enum AnnouncementMetric {
   pressure,
   battery,
   heartRate,
-  heading;
+  heading,
+  heightAboveGround,
+  heightAboveTakeoff,
+  flightTime,
+  flightDistance,
+  distanceFromTakeoff,
+  distanceToNextTurnpoint,
+  distanceToLandingPoint,
+  minutesToSunset,
+  satellites,
+  gpsAccuracy,
+  phoneBattery,
+  windDirection;
 
-  double valueFor(FlightData data) => switch (this) {
+  double valueFor(
+    FlightData data, {
+    AnnouncementValues? values,
+    int? phoneBattery,
+  }) => switch (this) {
     altitude =>
       (data.hasFix || data.baroAltitude != null) ? data.altitude : double.nan,
     verticalSpeed => data.verticalSpeed,
@@ -25,6 +41,31 @@ enum AnnouncementMetric {
     battery => data.battery?.toDouble() ?? double.nan,
     heartRate => data.heartRate?.toDouble() ?? double.nan,
     heading => data.hasHeading ? data.heading : double.nan,
+    heightAboveGround =>
+      values?.heightAboveGroundMeters ??
+      (data.terrainElevationM != null
+          ? data.altitude - data.terrainElevationM!
+          : double.nan),
+    heightAboveTakeoff =>
+      values?.heightAboveTakeoffMeters ?? double.nan,
+    flightTime => values?.flightDuration != null
+        ? values!.flightDuration!.inMilliseconds / 1000.0
+        : double.nan,
+    flightDistance => values?.distanceMeters ?? double.nan,
+    distanceFromTakeoff =>
+      values?.distanceFromTakeoffMeters ?? double.nan,
+    distanceToNextTurnpoint =>
+      values?.nextTurnpointDistanceMeters ?? double.nan,
+    distanceToLandingPoint =>
+      values?.distanceToLandingMeters ?? double.nan,
+    minutesToSunset => values?.minutesToSunset ?? double.nan,
+    satellites => data.satellites?.toDouble() ?? double.nan,
+    gpsAccuracy => data.gpsAccuracy ?? double.nan,
+    AnnouncementMetric.phoneBattery =>
+      phoneBattery?.toDouble() ?? double.nan,
+    windDirection => data.windDirection.isFinite
+        ? data.windDirection
+        : double.nan,
   };
 }
 
@@ -60,8 +101,16 @@ class CustomAnnouncementRule {
       ? null
       : Duration(milliseconds: (repeatSeconds! * 1000).round());
 
-  bool matches(FlightData data) {
-    final value = metric.valueFor(data);
+  bool matches(
+    FlightData data, {
+    AnnouncementValues? values,
+    int? phoneBattery,
+  }) {
+    final value = metric.valueFor(
+      data,
+      values: values,
+      phoneBattery: phoneBattery,
+    );
     if (!value.isFinite) return false;
     return switch (condition) {
       AnnouncementCondition.greaterThan => value > threshold,

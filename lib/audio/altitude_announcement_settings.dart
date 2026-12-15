@@ -50,6 +50,64 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
   static const _kRecordInterval = '$_prefix.record.intervalSeconds';
   static const _kCustomRules = '$_prefix.customRules';
 
+  // Safety & status.
+  static const _kPhoneBatteryEnabled = '$_prefix.phoneBattery.enabled';
+  static const _kSensorBatteryEnabled = '$_prefix.sensorBattery.enabled';
+  static const _kSensorBatteryThreshold = '$_prefix.sensorBattery.threshold';
+  static const _kGpsEnabled = '$_prefix.gps.enabled';
+  static const _kLowAglEnabled = '$_prefix.lowAgl.enabled';
+  static const _kLowAglThreshold = '$_prefix.lowAgl.thresholdMeters';
+  static const _kStrongSinkEnabled = '$_prefix.strongSink.enabled';
+  static const _kStrongSinkThreshold = '$_prefix.strongSink.thresholdMps';
+
+  // Navigation & tasks.
+  static const _kLandingPointEnabled = '$_prefix.landingPoint.enabled';
+  static const _kLandingPointDistance = '$_prefix.landingPoint.distanceMeters';
+  static const _kTaskEnabled = '$_prefix.task.enabled';
+  static const _kTakeoffDistanceEnabled = '$_prefix.takeoffDistance.enabled';
+  static const _kTakeoffDistanceThreshold =
+      '$_prefix.takeoffDistance.thresholdMeters';
+
+  // Timed reminders.
+  static const _kPeriodicEnabled = '$_prefix.periodic.enabled';
+  static const _kPeriodicMinutes = '$_prefix.periodic.minutes';
+  static const _kMilestoneEnabled = '$_prefix.milestone.enabled';
+  static const _kSunsetEnabled = '$_prefix.sunset.enabled';
+
+  // Communication & thermal.
+  static const _kChatEnabled = '$_prefix.chat.enabled';
+  static const _kChatDirectOnly = '$_prefix.chat.directOnly';
+  static const _kThermalEnabled = '$_prefix.thermal.enabled';
+
+  // Threshold ranges.
+  static const minSensorBatteryThreshold = 5.0;
+  static const maxSensorBatteryThreshold = 50.0;
+  static const defaultSensorBatteryThreshold = 15.0;
+
+  static const minLowAglThreshold = 20.0;
+  static const maxLowAglThreshold = 500.0;
+  static const defaultLowAglThreshold = 100.0;
+
+  static const minStrongSinkThreshold = -10.0;
+  static const maxStrongSinkThreshold = -1.0;
+  static const defaultStrongSinkThreshold = -4.0;
+
+  static const minLandingPointDistance = 300.0;
+  static const maxLandingPointDistance = 10000.0;
+  static const defaultLandingPointDistance = 2000.0;
+
+  static const minTakeoffDistanceThreshold = 500.0;
+  static const maxTakeoffDistanceThreshold = 20000.0;
+  static const defaultTakeoffDistanceThreshold = 3000.0;
+
+  static const minPeriodicMinutes = 1.0;
+  static const maxPeriodicMinutes = 30.0;
+  static const defaultPeriodicMinutes = 5.0;
+  static const milestoneTimeMinutes = 30;
+  static const milestoneDistanceMeters = 10000.0;
+  static const sunsetReminderMinutes = 30;
+  static const sunsetFinalReminderMinutes = 15;
+
   /// Keys of the removed climb (lift range) announcement, deleted on load.
   static const _obsoleteKeys = [
     '$_prefix.enabled',
@@ -141,6 +199,26 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
   AltitudeRecordScope _recordScope = AltitudeRecordScope.flight;
   double _recordIntervalSeconds = defaultRecordInterval;
   final List<CustomAnnouncementRule> _customRules = [];
+  bool _phoneBatteryEnabled = true;
+  bool _sensorBatteryEnabled = true;
+  double _sensorBatteryThreshold = defaultSensorBatteryThreshold;
+  bool _gpsEnabled = true;
+  bool _lowAglEnabled = true;
+  double _lowAglThreshold = defaultLowAglThreshold;
+  bool _strongSinkEnabled = true;
+  double _strongSinkThreshold = defaultStrongSinkThreshold;
+  bool _landingPointEnabled = true;
+  double _landingPointDistance = defaultLandingPointDistance;
+  bool _taskEnabled = true;
+  bool _takeoffDistanceEnabled = true;
+  double _takeoffDistanceThreshold = defaultTakeoffDistanceThreshold;
+  bool _periodicEnabled = false;
+  double _periodicMinutes = defaultPeriodicMinutes;
+  bool _milestoneEnabled = true;
+  bool _sunsetEnabled = true;
+  bool _chatEnabled = false;
+  bool _chatDirectOnly = false;
+  bool _thermalEnabled = false;
   Future<void>? _loadFuture;
 
   /// Speaking speed as a multiple of the normal speed (1.0 = normal).
@@ -193,13 +271,57 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
   Duration get recordInterval =>
       Duration(milliseconds: (_recordIntervalSeconds * 1000).round());
 
+  // ── Safety & status ─────────────────────────────────────────────────────
+  bool get phoneBatteryAnnouncementsEnabled => _phoneBatteryEnabled;
+  bool get sensorBatteryAnnouncementsEnabled => _sensorBatteryEnabled;
+  double get sensorBatteryThresholdPercent => _sensorBatteryThreshold;
+  bool get gpsAnnouncementsEnabled => _gpsEnabled;
+  bool get lowAglEnabled => _lowAglEnabled;
+  double get lowAglThresholdMeters => _lowAglThreshold;
+  bool get strongSinkEnabled => _strongSinkEnabled;
+  double get strongSinkThresholdMps => _strongSinkThreshold;
+
+  // ── Navigation & tasks ──────────────────────────────────────────────────
+  bool get landingPointAnnouncementsEnabled => _landingPointEnabled;
+  double get landingPointDistanceMeters => _landingPointDistance;
+  bool get taskAnnouncementsEnabled => _taskEnabled;
+  bool get takeoffDistanceEnabled => _takeoffDistanceEnabled;
+  double get takeoffDistanceThresholdMeters => _takeoffDistanceThreshold;
+
+  // ── Timed reminders ─────────────────────────────────────────────────────
+  bool get periodicSummaryEnabled => _periodicEnabled;
+  double get periodicSummaryMinutes => _periodicMinutes;
+  Duration get periodicSummaryInterval =>
+      Duration(milliseconds: (_periodicMinutes * 60000).round());
+  bool get milestoneAnnouncementsEnabled => _milestoneEnabled;
+  bool get sunsetReminderEnabled => _sunsetEnabled;
+
+  // ── Communication & thermal ─────────────────────────────────────────────
+  bool get chatAnnouncementsEnabled => _chatEnabled;
+  bool get chatDirectOnly => _chatDirectOnly;
+  bool get thermalAnnouncementsEnabled => _thermalEnabled;
+
   /// Whether any announcement can currently be triggered.
   bool get anyEnabled =>
       _announcementsEnabled &&
       (_takeoffLandingEnabled ||
           _glideEnabled ||
           _recordEnabled ||
-          _customRules.any((rule) => rule.enabled));
+          _customRules.any((rule) => rule.enabled) ||
+          _bleSensorAnnouncementsEnabled ||
+          _phoneBatteryEnabled ||
+          _sensorBatteryEnabled ||
+          _gpsEnabled ||
+          _lowAglEnabled ||
+          _strongSinkEnabled ||
+          _landingPointEnabled ||
+          _taskEnabled ||
+          _takeoffDistanceEnabled ||
+          _periodicEnabled ||
+          _milestoneEnabled ||
+          _sunsetEnabled ||
+          _chatEnabled ||
+          _thermalEnabled);
 
   /// Whether the vario tone is lowered while an announcement is spoken.
   bool get duckVario => _duckVario;
@@ -314,6 +436,75 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
             preferences.getString(_kCustomRules),
           ),
         );
+      _phoneBatteryEnabled =
+          preferences.getBool(_kPhoneBatteryEnabled) ?? _phoneBatteryEnabled;
+      _sensorBatteryEnabled =
+          preferences.getBool(_kSensorBatteryEnabled) ?? _sensorBatteryEnabled;
+      final sensorBattery = preferences.getDouble(_kSensorBatteryThreshold);
+      if (sensorBattery != null && sensorBattery.isFinite) {
+        _sensorBatteryThreshold = sensorBattery.clamp(
+          minSensorBatteryThreshold,
+          maxSensorBatteryThreshold,
+        );
+      }
+      _gpsEnabled = preferences.getBool(_kGpsEnabled) ?? _gpsEnabled;
+      _lowAglEnabled =
+          preferences.getBool(_kLowAglEnabled) ?? _lowAglEnabled;
+      final lowAgl = preferences.getDouble(_kLowAglThreshold);
+      if (lowAgl != null && lowAgl.isFinite) {
+        _lowAglThreshold = lowAgl.clamp(
+          minLowAglThreshold,
+          maxLowAglThreshold,
+        );
+      }
+      _strongSinkEnabled =
+          preferences.getBool(_kStrongSinkEnabled) ?? _strongSinkEnabled;
+      final strongSink = preferences.getDouble(_kStrongSinkThreshold);
+      if (strongSink != null && strongSink.isFinite) {
+        _strongSinkThreshold = strongSink.clamp(
+          minStrongSinkThreshold,
+          maxStrongSinkThreshold,
+        );
+      }
+      _landingPointEnabled =
+          preferences.getBool(_kLandingPointEnabled) ?? _landingPointEnabled;
+      final landingDistance = preferences.getDouble(_kLandingPointDistance);
+      if (landingDistance != null && landingDistance.isFinite) {
+        _landingPointDistance = landingDistance.clamp(
+          minLandingPointDistance,
+          maxLandingPointDistance,
+        );
+      }
+      _taskEnabled = preferences.getBool(_kTaskEnabled) ?? _taskEnabled;
+      _takeoffDistanceEnabled =
+          preferences.getBool(_kTakeoffDistanceEnabled) ??
+          _takeoffDistanceEnabled;
+      final takeoffDistance = preferences.getDouble(
+        _kTakeoffDistanceThreshold,
+      );
+      if (takeoffDistance != null && takeoffDistance.isFinite) {
+        _takeoffDistanceThreshold = takeoffDistance.clamp(
+          minTakeoffDistanceThreshold,
+          maxTakeoffDistanceThreshold,
+        );
+      }
+      _periodicEnabled =
+          preferences.getBool(_kPeriodicEnabled) ?? _periodicEnabled;
+      final periodicMinutes = preferences.getDouble(_kPeriodicMinutes);
+      if (periodicMinutes != null && periodicMinutes.isFinite) {
+        _periodicMinutes = periodicMinutes.clamp(
+          minPeriodicMinutes,
+          maxPeriodicMinutes,
+        );
+      }
+      _milestoneEnabled =
+          preferences.getBool(_kMilestoneEnabled) ?? _milestoneEnabled;
+      _sunsetEnabled = preferences.getBool(_kSunsetEnabled) ?? _sunsetEnabled;
+      _chatEnabled = preferences.getBool(_kChatEnabled) ?? _chatEnabled;
+      _chatDirectOnly =
+          preferences.getBool(_kChatDirectOnly) ?? _chatDirectOnly;
+      _thermalEnabled =
+          preferences.getBool(_kThermalEnabled) ?? _thermalEnabled;
     } catch (_) {
       // Keep defaults if local storage is unavailable.
     }
@@ -526,6 +717,183 @@ class AltitudeAnnouncementSettings extends ChangeNotifier {
     if (_volume == next) return;
     _volume = next;
     _persistDouble(_kVolume, next);
+    notifyListeners();
+  }
+
+  // ── Safety & status ─────────────────────────────────────────────────────
+  void setPhoneBatteryAnnouncementsEnabled(bool enabled) {
+    if (_phoneBatteryEnabled == enabled) return;
+    _phoneBatteryEnabled = enabled;
+    _persistBool(_kPhoneBatteryEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setSensorBatteryAnnouncementsEnabled(bool enabled) {
+    if (_sensorBatteryEnabled == enabled) return;
+    _sensorBatteryEnabled = enabled;
+    _persistBool(_kSensorBatteryEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setSensorBatteryThresholdPercent(double percent) {
+    if (!percent.isFinite) return;
+    final next = _snap(
+      percent.clamp(minSensorBatteryThreshold, maxSensorBatteryThreshold),
+      1,
+    );
+    if (_sensorBatteryThreshold == next) return;
+    _sensorBatteryThreshold = next;
+    _persistDouble(_kSensorBatteryThreshold, next);
+    notifyListeners();
+  }
+
+  void setGpsAnnouncementsEnabled(bool enabled) {
+    if (_gpsEnabled == enabled) return;
+    _gpsEnabled = enabled;
+    _persistBool(_kGpsEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setLowAglEnabled(bool enabled) {
+    if (_lowAglEnabled == enabled) return;
+    _lowAglEnabled = enabled;
+    _persistBool(_kLowAglEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setLowAglThresholdMeters(double meters) {
+    if (!meters.isFinite) return;
+    final next = _snap(
+      meters.clamp(minLowAglThreshold, maxLowAglThreshold),
+      1,
+    );
+    if (_lowAglThreshold == next) return;
+    _lowAglThreshold = next;
+    _persistDouble(_kLowAglThreshold, next);
+    notifyListeners();
+  }
+
+  void setStrongSinkEnabled(bool enabled) {
+    if (_strongSinkEnabled == enabled) return;
+    _strongSinkEnabled = enabled;
+    _persistBool(_kStrongSinkEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setStrongSinkThresholdMps(double threshold) {
+    if (!threshold.isFinite) return;
+    final next = _snap(
+      threshold.clamp(minStrongSinkThreshold, maxStrongSinkThreshold),
+      10,
+    );
+    if (_strongSinkThreshold == next) return;
+    _strongSinkThreshold = next;
+    _persistDouble(_kStrongSinkThreshold, next);
+    notifyListeners();
+  }
+
+  // ── Navigation & tasks ──────────────────────────────────────────────────
+  void setLandingPointAnnouncementsEnabled(bool enabled) {
+    if (_landingPointEnabled == enabled) return;
+    _landingPointEnabled = enabled;
+    _persistBool(_kLandingPointEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setLandingPointDistanceMeters(double meters) {
+    if (!meters.isFinite) return;
+    final next = _snap(
+      meters.clamp(minLandingPointDistance, maxLandingPointDistance),
+      1,
+    );
+    if (_landingPointDistance == next) return;
+    _landingPointDistance = next;
+    _persistDouble(_kLandingPointDistance, next);
+    notifyListeners();
+  }
+
+  void setTaskAnnouncementsEnabled(bool enabled) {
+    if (_taskEnabled == enabled) return;
+    _taskEnabled = enabled;
+    _persistBool(_kTaskEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setTakeoffDistanceEnabled(bool enabled) {
+    if (_takeoffDistanceEnabled == enabled) return;
+    _takeoffDistanceEnabled = enabled;
+    _persistBool(_kTakeoffDistanceEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setTakeoffDistanceThresholdMeters(double meters) {
+    if (!meters.isFinite) return;
+    final next = _snap(
+      meters.clamp(
+        minTakeoffDistanceThreshold,
+        maxTakeoffDistanceThreshold,
+      ),
+      1,
+    );
+    if (_takeoffDistanceThreshold == next) return;
+    _takeoffDistanceThreshold = next;
+    _persistDouble(_kTakeoffDistanceThreshold, next);
+    notifyListeners();
+  }
+
+  // ── Timed reminders ─────────────────────────────────────────────────────
+  void setPeriodicSummaryEnabled(bool enabled) {
+    if (_periodicEnabled == enabled) return;
+    _periodicEnabled = enabled;
+    _persistBool(_kPeriodicEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setPeriodicSummaryMinutes(double minutes) {
+    if (!minutes.isFinite) return;
+    final next = _snap(
+      minutes.clamp(minPeriodicMinutes, maxPeriodicMinutes),
+      1,
+    );
+    if (_periodicMinutes == next) return;
+    _periodicMinutes = next;
+    _persistDouble(_kPeriodicMinutes, next);
+    notifyListeners();
+  }
+
+  void setMilestoneAnnouncementsEnabled(bool enabled) {
+    if (_milestoneEnabled == enabled) return;
+    _milestoneEnabled = enabled;
+    _persistBool(_kMilestoneEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setSunsetReminderEnabled(bool enabled) {
+    if (_sunsetEnabled == enabled) return;
+    _sunsetEnabled = enabled;
+    _persistBool(_kSunsetEnabled, enabled);
+    notifyListeners();
+  }
+
+  // ── Communication & thermal ─────────────────────────────────────────────
+  void setChatAnnouncementsEnabled(bool enabled) {
+    if (_chatEnabled == enabled) return;
+    _chatEnabled = enabled;
+    _persistBool(_kChatEnabled, enabled);
+    notifyListeners();
+  }
+
+  void setChatDirectOnly(bool enabled) {
+    if (_chatDirectOnly == enabled) return;
+    _chatDirectOnly = enabled;
+    _persistBool(_kChatDirectOnly, enabled);
+    notifyListeners();
+  }
+
+  void setThermalAnnouncementsEnabled(bool enabled) {
+    if (_thermalEnabled == enabled) return;
+    _thermalEnabled = enabled;
+    _persistBool(_kThermalEnabled, enabled);
     notifyListeners();
   }
 

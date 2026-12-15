@@ -2252,7 +2252,7 @@
   "sensorUnsupported": "Bluetooth sensors are only available on iOS and Android.",
 
   "altitudeAnnouncementTitle": "Voice announcements",
-  "altitudeAnnouncementSubtitle": "Takeoff/landing, glide dead zone and altitude record",
+  "altitudeAnnouncementSubtitle": "Safety, navigation, task, timed and chat alerts",
   "altitudeAnnouncementDescription": "Choose which flight events are spoken. Every announcement text can be customized and previewed.",
   "altitudeAnnouncementVoiceEnabled": "Voice announcements",
   "altitudeAnnouncementVoiceEnabledDescription": "Turn all automatic voice announcements on or off.",
@@ -2391,6 +2391,124 @@
       "percent": { "type": "String" }
     }
   },
+  "altitudeAnnouncementSectionSafety": "Safety & status",
+  "altitudeAnnouncementSectionNavigation": "Navigation & tasks",
+  "altitudeAnnouncementSectionTimed": "Timed reminders",
+  "altitudeAnnouncementSectionChatThermal": "Messages & thermals",
+  "altitudeAnnouncementPhoneBatteryEnabled": "Device battery announcements",
+  "altitudeAnnouncementPhoneBatteryEnabledDescription": "Speak when the phone battery is low or critical.",
+  "altitudeAnnouncementSensorBatteryEnabled": "Sensor battery announcements",
+  "altitudeAnnouncementSensorBatteryEnabledDescription": "Speak when a paired sensor battery falls below the threshold.",
+  "altitudeAnnouncementSensorBatteryThreshold": "Sensor battery threshold: {percent}%",
+  "@altitudeAnnouncementSensorBatteryThreshold": {
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementGpsEnabled": "GPS status announcements",
+  "altitudeAnnouncementGpsEnabledDescription": "Speak when GPS is lost or restored during a flight.",
+  "altitudeAnnouncementLowAglEnabled": "Low altitude warning",
+  "altitudeAnnouncementLowAglEnabledDescription": "Speak when height above ground falls below the threshold.",
+  "altitudeAnnouncementLowAglThreshold": "Low altitude threshold: {altitude} m",
+  "@altitudeAnnouncementLowAglThreshold": {
+    "placeholders": {
+      "altitude": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementStrongSinkEnabled": "Strong sink warning",
+  "altitudeAnnouncementStrongSinkEnabledDescription": "Speak when the sink rate exceeds the threshold.",
+  "altitudeAnnouncementStrongSinkThreshold": "Strong sink threshold: {threshold} m/s",
+  "@altitudeAnnouncementStrongSinkThreshold": {
+    "placeholders": {
+      "threshold": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementLandingPointEnabled": "Landing point announcements",
+  "altitudeAnnouncementLandingPointEnabledDescription": "Speak when approaching or reaching the default or nearest landing point.",
+  "altitudeAnnouncementLandingPointDistance": "Approach distance: {distance} m",
+  "@altitudeAnnouncementLandingPointDistance": {
+    "placeholders": {
+      "distance": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementTaskEnabled": "Task turnpoint announcements",
+  "altitudeAnnouncementTaskEnabledDescription": "Speak the next turnpoint, turnpoint reached and task completion.",
+  "altitudeAnnouncementTakeoffDistanceEnabled": "Takeoff distance reminder",
+  "altitudeAnnouncementTakeoffDistanceEnabledDescription": "Speak when the distance from takeoff exceeds the threshold.",
+  "altitudeAnnouncementTakeoffDistanceThreshold": "Distance from takeoff threshold: {distance} m",
+  "@altitudeAnnouncementTakeoffDistanceThreshold": {
+    "placeholders": {
+      "distance": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementPeriodicSummaryEnabled": "Periodic summary announcement",
+  "altitudeAnnouncementPeriodicSummaryEnabledDescription": "Speak flight time, altitude, height above ground and speed at a fixed interval.",
+  "altitudeAnnouncementPeriodicSummaryInterval": "Summary interval: {minutes} min",
+  "@altitudeAnnouncementPeriodicSummaryInterval": {
+    "placeholders": {
+      "minutes": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementMilestoneEnabled": "Milestone announcements",
+  "altitudeAnnouncementMilestoneEnabledDescription": "Speak every 30 minutes of flight time or 10 km flown.",
+  "altitudeAnnouncementSunsetReminderEnabled": "Sunset reminder announcement",
+  "altitudeAnnouncementSunsetReminderEnabledDescription": "Remind 30 and 15 minutes before sunset.",
+  "altitudeAnnouncementChatEnabled": "Chat message announcements",
+  "altitudeAnnouncementChatEnabledDescription": "Speak the sender and content of incoming chat messages.",
+  "altitudeAnnouncementChatDirectOnly": "Direct messages only",
+  "altitudeAnnouncementChatDirectOnlyDescription": "When off, public and channel messages are also spoken.",
+  "altitudeAnnouncementThermalEnabled": "Thermal announcements",
+  "altitudeAnnouncementThermalEnabledDescription": "Speak the average climb when a thermal is detected.",
+  "altitudeAnnouncementEventPhoneBatteryLow": "Device battery low",
+  "altitudeAnnouncementEventPhoneBatteryCritical": "Device battery critical",
+  "altitudeAnnouncementEventSensorBatteryLow": "Sensor battery low",
+  "altitudeAnnouncementEventGpsLost": "GPS signal lost",
+  "altitudeAnnouncementEventGpsRestored": "GPS signal restored",
+  "altitudeAnnouncementEventLowAgl": "Low altitude",
+  "altitudeAnnouncementEventStrongSink": "Strong sink",
+  "altitudeAnnouncementEventLandingPointApproach": "Approaching landing point",
+  "altitudeAnnouncementEventLandingPointReached": "Landing point reached",
+  "altitudeAnnouncementEventTaskNextTurnpoint": "Next turnpoint",
+  "altitudeAnnouncementEventTaskTurnpointReached": "Turnpoint reached",
+  "altitudeAnnouncementEventTaskFinished": "Task complete",
+  "altitudeAnnouncementEventTakeoffPointFar": "Distance from takeoff",
+  "altitudeAnnouncementEventPeriodicSummary": "Periodic summary",
+  "altitudeAnnouncementEventFlightTimeMilestone": "Flight time milestone",
+  "altitudeAnnouncementEventDistanceMilestone": "Distance milestone",
+  "altitudeAnnouncementEventSunsetReminder": "Sunset reminder",
+  "altitudeAnnouncementEventChatMessage": "Chat message",
+  "altitudeAnnouncementEventThermalDetected": "Thermal detected",
+  "altitudeAnnouncementPlaceholderBattery": "Battery",
+  "altitudeAnnouncementPlaceholderSatellites": "Satellites",
+  "altitudeAnnouncementPlaceholderGpsAccuracy": "GPS accuracy",
+  "altitudeAnnouncementPlaceholderHeading": "Heading",
+  "altitudeAnnouncementPlaceholderWindDirection": "Wind direction",
+  "altitudeAnnouncementPlaceholderTakeoffDistance": "Distance from takeoff",
+  "altitudeAnnouncementPlaceholderLandingName": "Landing point name",
+  "altitudeAnnouncementPlaceholderLandingDistance": "Distance to landing point",
+  "altitudeAnnouncementPlaceholderArrivalHeight": "Height above landing point",
+  "altitudeAnnouncementPlaceholderRequiredGlideRatio": "Required glide ratio",
+  "altitudeAnnouncementPlaceholderLandingEta": "ETA to landing point",
+  "altitudeAnnouncementPlaceholderTurnpointName": "Turnpoint name",
+  "altitudeAnnouncementPlaceholderNextTurnpointName": "Next turnpoint name",
+  "altitudeAnnouncementPlaceholderNextTurnpointDistance": "Distance to next turnpoint",
+  "altitudeAnnouncementPlaceholderTaskRemaining": "Remaining task distance",
+  "altitudeAnnouncementPlaceholderTaskEta": "Task ETA",
+  "altitudeAnnouncementPlaceholderSunsetMinutes": "Minutes to sunset",
+  "altitudeAnnouncementPlaceholderSender": "Sender",
+  "altitudeAnnouncementPlaceholderMessage": "Message",
+  "altitudeAnnouncementMetricHeightAboveGround": "Height above ground",
+  "altitudeAnnouncementMetricHeightAboveTakeoff": "Height above takeoff",
+  "altitudeAnnouncementMetricFlightTime": "Flight time",
+  "altitudeAnnouncementMetricFlightDistance": "Distance flown",
+  "altitudeAnnouncementMetricDistanceFromTakeoff": "Distance from takeoff",
+  "altitudeAnnouncementMetricDistanceToNextTurnpoint": "Distance to next turnpoint",
+  "altitudeAnnouncementMetricDistanceToLandingPoint": "Distance to landing point",
+  "altitudeAnnouncementMetricMinutesToSunset": "Minutes to sunset",
+  "altitudeAnnouncementMetricSatellites": "Satellites",
+  "altitudeAnnouncementMetricGpsAccuracy": "GPS accuracy",
+  "altitudeAnnouncementMetricPhoneBattery": "Device battery",
+  "altitudeAnnouncementMetricWindDirection": "Wind direction",
 
   "varioSoundTitle": "Vario Sound Settings",
   "varioSoundResetTooltip": "Reset to defaults",
@@ -2873,6 +2991,8 @@
   "airspaceAlertSettingsVoiceSubtitle": "Announce proximity and intrusion with the device voice so you can keep your eyes outside the cockpit.",
   "airspaceAlertSettingsVoiceApproaching": "Announce approaching airspace",
   "airspaceAlertSettingsVoiceApproachingSubtitle": "Speak once when a boundary enters the far-proximity band.",
+  "airspaceAlertSettingsVoiceExited": "Announce leaving airspace",
+  "airspaceAlertSettingsVoiceExitedSubtitle": "Speak once when leaving an airspace you were inside.",
   "airspaceAlertSettingsVoiceRepeat": "Intrusion reminder interval",
   "airspaceAlertSettingsVoiceRepeatSubtitle": "How often the inside-airspace warning is repeated.",
   "airspaceAlertVoicePhrases": "Voice phrases",
@@ -2883,6 +3003,7 @@
   "airspaceAlertVoicePhraseApproaching": "Approaching airspace",
   "airspaceAlertVoicePhraseImminent": "Entry imminent",
   "airspaceAlertVoicePhraseInside": "Inside airspace",
+  "airspaceAlertVoicePhraseExited": "Exited airspace",
   "airspaceAlertVoicePreview": "Preview: {text}",
   "@airspaceAlertVoicePreview": {
     "placeholders": { "text": { "type": "String" } }

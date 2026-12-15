@@ -10506,7 +10506,7 @@ abstract class AppLocalizations {
   /// No description provided for @altitudeAnnouncementSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Takeoff/landing, glide dead zone and altitude record'**
+  /// **'Safety, navigation, task, timed and chat alerts'**
   String get altitudeAnnouncementSubtitle;
 
   /// No description provided for @altitudeAnnouncementDescription.
@@ -11036,6 +11036,534 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Vario volume while speaking: {percent}%'**
   String altitudeAnnouncementDuckLevel(String percent);
+
+  /// No description provided for @altitudeAnnouncementSectionSafety.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety & status'**
+  String get altitudeAnnouncementSectionSafety;
+
+  /// No description provided for @altitudeAnnouncementSectionNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation & tasks'**
+  String get altitudeAnnouncementSectionNavigation;
+
+  /// No description provided for @altitudeAnnouncementSectionTimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed reminders'**
+  String get altitudeAnnouncementSectionTimed;
+
+  /// No description provided for @altitudeAnnouncementSectionChatThermal.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages & thermals'**
+  String get altitudeAnnouncementSectionChatThermal;
+
+  /// No description provided for @altitudeAnnouncementPhoneBatteryEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery announcements'**
+  String get altitudeAnnouncementPhoneBatteryEnabled;
+
+  /// No description provided for @altitudeAnnouncementPhoneBatteryEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak when the phone battery is low or critical.'**
+  String get altitudeAnnouncementPhoneBatteryEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementSensorBatteryEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor battery announcements'**
+  String get altitudeAnnouncementSensorBatteryEnabled;
+
+  /// No description provided for @altitudeAnnouncementSensorBatteryEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak when a paired sensor battery falls below the threshold.'**
+  String get altitudeAnnouncementSensorBatteryEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementSensorBatteryThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor battery threshold: {percent}%'**
+  String altitudeAnnouncementSensorBatteryThreshold(String percent);
+
+  /// No description provided for @altitudeAnnouncementGpsEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS status announcements'**
+  String get altitudeAnnouncementGpsEnabled;
+
+  /// No description provided for @altitudeAnnouncementGpsEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak when GPS is lost or restored during a flight.'**
+  String get altitudeAnnouncementGpsEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementLowAglEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Low altitude warning'**
+  String get altitudeAnnouncementLowAglEnabled;
+
+  /// No description provided for @altitudeAnnouncementLowAglEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak when height above ground falls below the threshold.'**
+  String get altitudeAnnouncementLowAglEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementLowAglThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Low altitude threshold: {altitude} m'**
+  String altitudeAnnouncementLowAglThreshold(String altitude);
+
+  /// No description provided for @altitudeAnnouncementStrongSinkEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong sink warning'**
+  String get altitudeAnnouncementStrongSinkEnabled;
+
+  /// No description provided for @altitudeAnnouncementStrongSinkEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak when the sink rate exceeds the threshold.'**
+  String get altitudeAnnouncementStrongSinkEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementStrongSinkThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong sink threshold: {threshold} m/s'**
+  String altitudeAnnouncementStrongSinkThreshold(String threshold);
+
+  /// No description provided for @altitudeAnnouncementLandingPointEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Landing point announcements'**
+  String get altitudeAnnouncementLandingPointEnabled;
+
+  /// No description provided for @altitudeAnnouncementLandingPointEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak when approaching or reaching the default or nearest landing point.'**
+  String get altitudeAnnouncementLandingPointEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementLandingPointDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Approach distance: {distance} m'**
+  String altitudeAnnouncementLandingPointDistance(String distance);
+
+  /// No description provided for @altitudeAnnouncementTaskEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Task turnpoint announcements'**
+  String get altitudeAnnouncementTaskEnabled;
+
+  /// No description provided for @altitudeAnnouncementTaskEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak the next turnpoint, turnpoint reached and task completion.'**
+  String get altitudeAnnouncementTaskEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementTakeoffDistanceEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Takeoff distance reminder'**
+  String get altitudeAnnouncementTakeoffDistanceEnabled;
+
+  /// No description provided for @altitudeAnnouncementTakeoffDistanceEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak when the distance from takeoff exceeds the threshold.'**
+  String get altitudeAnnouncementTakeoffDistanceEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementTakeoffDistanceThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance from takeoff threshold: {distance} m'**
+  String altitudeAnnouncementTakeoffDistanceThreshold(String distance);
+
+  /// No description provided for @altitudeAnnouncementPeriodicSummaryEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Periodic summary announcement'**
+  String get altitudeAnnouncementPeriodicSummaryEnabled;
+
+  /// No description provided for @altitudeAnnouncementPeriodicSummaryEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak flight time, altitude, height above ground and speed at a fixed interval.'**
+  String get altitudeAnnouncementPeriodicSummaryEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementPeriodicSummaryInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary interval: {minutes} min'**
+  String altitudeAnnouncementPeriodicSummaryInterval(String minutes);
+
+  /// No description provided for @altitudeAnnouncementMilestoneEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestone announcements'**
+  String get altitudeAnnouncementMilestoneEnabled;
+
+  /// No description provided for @altitudeAnnouncementMilestoneEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak every 30 minutes of flight time or 10 km flown.'**
+  String get altitudeAnnouncementMilestoneEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementSunsetReminderEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunset reminder announcement'**
+  String get altitudeAnnouncementSunsetReminderEnabled;
+
+  /// No description provided for @altitudeAnnouncementSunsetReminderEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind 30 and 15 minutes before sunset.'**
+  String get altitudeAnnouncementSunsetReminderEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementChatEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat message announcements'**
+  String get altitudeAnnouncementChatEnabled;
+
+  /// No description provided for @altitudeAnnouncementChatEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak the sender and content of incoming chat messages.'**
+  String get altitudeAnnouncementChatEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementChatDirectOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct messages only'**
+  String get altitudeAnnouncementChatDirectOnly;
+
+  /// No description provided for @altitudeAnnouncementChatDirectOnlyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, public and channel messages are also spoken.'**
+  String get altitudeAnnouncementChatDirectOnlyDescription;
+
+  /// No description provided for @altitudeAnnouncementThermalEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal announcements'**
+  String get altitudeAnnouncementThermalEnabled;
+
+  /// No description provided for @altitudeAnnouncementThermalEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak the average climb when a thermal is detected.'**
+  String get altitudeAnnouncementThermalEnabledDescription;
+
+  /// No description provided for @altitudeAnnouncementEventPhoneBatteryLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery low'**
+  String get altitudeAnnouncementEventPhoneBatteryLow;
+
+  /// No description provided for @altitudeAnnouncementEventPhoneBatteryCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery critical'**
+  String get altitudeAnnouncementEventPhoneBatteryCritical;
+
+  /// No description provided for @altitudeAnnouncementEventSensorBatteryLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor battery low'**
+  String get altitudeAnnouncementEventSensorBatteryLow;
+
+  /// No description provided for @altitudeAnnouncementEventGpsLost.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS signal lost'**
+  String get altitudeAnnouncementEventGpsLost;
+
+  /// No description provided for @altitudeAnnouncementEventGpsRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS signal restored'**
+  String get altitudeAnnouncementEventGpsRestored;
+
+  /// No description provided for @altitudeAnnouncementEventLowAgl.
+  ///
+  /// In en, this message translates to:
+  /// **'Low altitude'**
+  String get altitudeAnnouncementEventLowAgl;
+
+  /// No description provided for @altitudeAnnouncementEventStrongSink.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong sink'**
+  String get altitudeAnnouncementEventStrongSink;
+
+  /// No description provided for @altitudeAnnouncementEventLandingPointApproach.
+  ///
+  /// In en, this message translates to:
+  /// **'Approaching landing point'**
+  String get altitudeAnnouncementEventLandingPointApproach;
+
+  /// No description provided for @altitudeAnnouncementEventLandingPointReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Landing point reached'**
+  String get altitudeAnnouncementEventLandingPointReached;
+
+  /// No description provided for @altitudeAnnouncementEventTaskNextTurnpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Next turnpoint'**
+  String get altitudeAnnouncementEventTaskNextTurnpoint;
+
+  /// No description provided for @altitudeAnnouncementEventTaskTurnpointReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Turnpoint reached'**
+  String get altitudeAnnouncementEventTaskTurnpointReached;
+
+  /// No description provided for @altitudeAnnouncementEventTaskFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Task complete'**
+  String get altitudeAnnouncementEventTaskFinished;
+
+  /// No description provided for @altitudeAnnouncementEventTakeoffPointFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance from takeoff'**
+  String get altitudeAnnouncementEventTakeoffPointFar;
+
+  /// No description provided for @altitudeAnnouncementEventPeriodicSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Periodic summary'**
+  String get altitudeAnnouncementEventPeriodicSummary;
+
+  /// No description provided for @altitudeAnnouncementEventFlightTimeMilestone.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight time milestone'**
+  String get altitudeAnnouncementEventFlightTimeMilestone;
+
+  /// No description provided for @altitudeAnnouncementEventDistanceMilestone.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance milestone'**
+  String get altitudeAnnouncementEventDistanceMilestone;
+
+  /// No description provided for @altitudeAnnouncementEventSunsetReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunset reminder'**
+  String get altitudeAnnouncementEventSunsetReminder;
+
+  /// No description provided for @altitudeAnnouncementEventChatMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat message'**
+  String get altitudeAnnouncementEventChatMessage;
+
+  /// No description provided for @altitudeAnnouncementEventThermalDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal detected'**
+  String get altitudeAnnouncementEventThermalDetected;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery'**
+  String get altitudeAnnouncementPlaceholderBattery;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderSatellites.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellites'**
+  String get altitudeAnnouncementPlaceholderSatellites;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderGpsAccuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS accuracy'**
+  String get altitudeAnnouncementPlaceholderGpsAccuracy;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading'**
+  String get altitudeAnnouncementPlaceholderHeading;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderWindDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind direction'**
+  String get altitudeAnnouncementPlaceholderWindDirection;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderTakeoffDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance from takeoff'**
+  String get altitudeAnnouncementPlaceholderTakeoffDistance;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderLandingName.
+  ///
+  /// In en, this message translates to:
+  /// **'Landing point name'**
+  String get altitudeAnnouncementPlaceholderLandingName;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderLandingDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance to landing point'**
+  String get altitudeAnnouncementPlaceholderLandingDistance;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderArrivalHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Height above landing point'**
+  String get altitudeAnnouncementPlaceholderArrivalHeight;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderRequiredGlideRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Required glide ratio'**
+  String get altitudeAnnouncementPlaceholderRequiredGlideRatio;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderLandingEta.
+  ///
+  /// In en, this message translates to:
+  /// **'ETA to landing point'**
+  String get altitudeAnnouncementPlaceholderLandingEta;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderTurnpointName.
+  ///
+  /// In en, this message translates to:
+  /// **'Turnpoint name'**
+  String get altitudeAnnouncementPlaceholderTurnpointName;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderNextTurnpointName.
+  ///
+  /// In en, this message translates to:
+  /// **'Next turnpoint name'**
+  String get altitudeAnnouncementPlaceholderNextTurnpointName;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderNextTurnpointDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance to next turnpoint'**
+  String get altitudeAnnouncementPlaceholderNextTurnpointDistance;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderTaskRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining task distance'**
+  String get altitudeAnnouncementPlaceholderTaskRemaining;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderTaskEta.
+  ///
+  /// In en, this message translates to:
+  /// **'Task ETA'**
+  String get altitudeAnnouncementPlaceholderTaskEta;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderSunsetMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes to sunset'**
+  String get altitudeAnnouncementPlaceholderSunsetMinutes;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender'**
+  String get altitudeAnnouncementPlaceholderSender;
+
+  /// No description provided for @altitudeAnnouncementPlaceholderMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get altitudeAnnouncementPlaceholderMessage;
+
+  /// No description provided for @altitudeAnnouncementMetricHeightAboveGround.
+  ///
+  /// In en, this message translates to:
+  /// **'Height above ground'**
+  String get altitudeAnnouncementMetricHeightAboveGround;
+
+  /// No description provided for @altitudeAnnouncementMetricHeightAboveTakeoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Height above takeoff'**
+  String get altitudeAnnouncementMetricHeightAboveTakeoff;
+
+  /// No description provided for @altitudeAnnouncementMetricFlightTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight time'**
+  String get altitudeAnnouncementMetricFlightTime;
+
+  /// No description provided for @altitudeAnnouncementMetricFlightDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance flown'**
+  String get altitudeAnnouncementMetricFlightDistance;
+
+  /// No description provided for @altitudeAnnouncementMetricDistanceFromTakeoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance from takeoff'**
+  String get altitudeAnnouncementMetricDistanceFromTakeoff;
+
+  /// No description provided for @altitudeAnnouncementMetricDistanceToNextTurnpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance to next turnpoint'**
+  String get altitudeAnnouncementMetricDistanceToNextTurnpoint;
+
+  /// No description provided for @altitudeAnnouncementMetricDistanceToLandingPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance to landing point'**
+  String get altitudeAnnouncementMetricDistanceToLandingPoint;
+
+  /// No description provided for @altitudeAnnouncementMetricMinutesToSunset.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes to sunset'**
+  String get altitudeAnnouncementMetricMinutesToSunset;
+
+  /// No description provided for @altitudeAnnouncementMetricSatellites.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellites'**
+  String get altitudeAnnouncementMetricSatellites;
+
+  /// No description provided for @altitudeAnnouncementMetricGpsAccuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS accuracy'**
+  String get altitudeAnnouncementMetricGpsAccuracy;
+
+  /// No description provided for @altitudeAnnouncementMetricPhoneBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Device battery'**
+  String get altitudeAnnouncementMetricPhoneBattery;
+
+  /// No description provided for @altitudeAnnouncementMetricWindDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind direction'**
+  String get altitudeAnnouncementMetricWindDirection;
 
   /// No description provided for @varioSoundTitle.
   ///
@@ -12777,6 +13305,18 @@ abstract class AppLocalizations {
   /// **'Speak once when a boundary enters the far-proximity band.'**
   String get airspaceAlertSettingsVoiceApproachingSubtitle;
 
+  /// No description provided for @airspaceAlertSettingsVoiceExited.
+  ///
+  /// In en, this message translates to:
+  /// **'Announce leaving airspace'**
+  String get airspaceAlertSettingsVoiceExited;
+
+  /// No description provided for @airspaceAlertSettingsVoiceExitedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak once when leaving an airspace you were inside.'**
+  String get airspaceAlertSettingsVoiceExitedSubtitle;
+
   /// No description provided for @airspaceAlertSettingsVoiceRepeat.
   ///
   /// In en, this message translates to:
@@ -12818,6 +13358,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Inside airspace'**
   String get airspaceAlertVoicePhraseInside;
+
+  /// No description provided for @airspaceAlertVoicePhraseExited.
+  ///
+  /// In en, this message translates to:
+  /// **'Exited airspace'**
+  String get airspaceAlertVoicePhraseExited;
 
   /// No description provided for @airspaceAlertVoicePreview.
   ///

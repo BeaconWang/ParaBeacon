@@ -8,6 +8,7 @@ import 'audio/airspace_alert_audio.dart';
 import 'audio/airspace_alert_voice.dart';
 import 'audio/altitude_announcement_bridge.dart';
 import 'audio/ble_sensor_announcement_bridge.dart';
+import 'audio/chat_announcement_bridge.dart';
 import 'audio/vario_audio_example.dart';
 import 'audio/vario_audio_service.dart';
 import 'audio/vario_sound_settings.dart';
@@ -135,6 +136,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
   // the sound is always a function of the current vertical speed.
   late final VarioAudioBridge _varioAudio;
   late final AltitudeAnnouncementBridge _altitudeAnnouncements;
+  late final ChatAnnouncementBridge _chatAnnouncements;
 
   // Evaluates the shared telemetry feed against the loaded airspace volumes and
   // publishes the tiered proximity/intrusion state consumed by the top warning
@@ -407,6 +409,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // configured lift band. Speech is opt-in and follows the selected UI locale.
     _altitudeAnnouncements = AltitudeAnnouncementBridge(source: _transformer)
       ..attach();
+    _chatAnnouncements = ChatAnnouncementBridge()..attach();
 
     // Mount the airspace warning and the voice-announcement caption once the
     // first frame has produced the root navigator (and therefore its Overlay).
@@ -457,6 +460,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     _bleAnnouncements.dispose();
     _varioAudio.dispose();
     _altitudeAnnouncements.dispose();
+    _chatAnnouncements.dispose();
     _airspaceAlerts.dispose();
     AirspaceAlertAudioController.instance.dispose();
     AirspaceAlertVoiceAnnouncer.instance.dispose();
@@ -901,8 +905,20 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
           unawaited(
             VarioAudioService.instance.playChime().catchError((Object _) {}),
           );
+          unawaited(
+            speakPhoneBatteryAnnouncement(
+              critical: false,
+              level: level,
+            ).catchError((Object _) => false),
+          );
         case FlightBatteryAlert.critical:
           unawaited(_showBatteryCriticalPrompt(context, l10n, level));
+          unawaited(
+            speakPhoneBatteryAnnouncement(
+              critical: true,
+              level: level,
+            ).catchError((Object _) => false),
+          );
       }
     });
   }

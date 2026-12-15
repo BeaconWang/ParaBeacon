@@ -213,6 +213,16 @@ class AirspaceAlertSettingsSheet extends StatelessWidget {
                   onChanged: (value) =>
                       apply(settings.copyWith(voiceApproaching: value)),
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.airspaceAlertSettingsVoiceExited),
+                  subtitle: Text(
+                    l10n.airspaceAlertSettingsVoiceExitedSubtitle,
+                  ),
+                  value: settings.voiceExited,
+                  onChanged: (value) =>
+                      apply(settings.copyWith(voiceExited: value)),
+                ),
                 _SliderTile(
                   title: l10n.airspaceAlertSettingsVoiceRepeat,
                   subtitle: l10n.airspaceAlertSettingsVoiceRepeatSubtitle,
@@ -392,6 +402,7 @@ class _AirspaceVoicePhrasesSectionState
       AirspaceVoiceKind.approaching => l10n.airspaceAlertVoicePhraseApproaching,
       AirspaceVoiceKind.imminent => l10n.airspaceAlertVoicePhraseImminent,
       AirspaceVoiceKind.inside => l10n.airspaceAlertVoicePhraseInside,
+      AirspaceVoiceKind.exited => l10n.airspaceAlertVoicePhraseExited,
     };
 
     return Padding(

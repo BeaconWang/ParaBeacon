@@ -5751,7 +5751,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get altitudeAnnouncementSubtitle =>
-      'Takeoff/landing, glide dead zone and altitude record';
+      'Safety, navigation, task, timed and chat alerts';
 
   @override
   String get altitudeAnnouncementDescription =>
@@ -6060,6 +6060,322 @@ class AppLocalizationsEn extends AppLocalizations {
   String altitudeAnnouncementDuckLevel(String percent) {
     return 'Vario volume while speaking: $percent%';
   }
+
+  @override
+  String get altitudeAnnouncementSectionSafety => 'Safety & status';
+
+  @override
+  String get altitudeAnnouncementSectionNavigation => 'Navigation & tasks';
+
+  @override
+  String get altitudeAnnouncementSectionTimed => 'Timed reminders';
+
+  @override
+  String get altitudeAnnouncementSectionChatThermal => 'Messages & thermals';
+
+  @override
+  String get altitudeAnnouncementPhoneBatteryEnabled =>
+      'Device battery announcements';
+
+  @override
+  String get altitudeAnnouncementPhoneBatteryEnabledDescription =>
+      'Speak when the phone battery is low or critical.';
+
+  @override
+  String get altitudeAnnouncementSensorBatteryEnabled =>
+      'Sensor battery announcements';
+
+  @override
+  String get altitudeAnnouncementSensorBatteryEnabledDescription =>
+      'Speak when a paired sensor battery falls below the threshold.';
+
+  @override
+  String altitudeAnnouncementSensorBatteryThreshold(String percent) {
+    return 'Sensor battery threshold: $percent%';
+  }
+
+  @override
+  String get altitudeAnnouncementGpsEnabled => 'GPS status announcements';
+
+  @override
+  String get altitudeAnnouncementGpsEnabledDescription =>
+      'Speak when GPS is lost or restored during a flight.';
+
+  @override
+  String get altitudeAnnouncementLowAglEnabled => 'Low altitude warning';
+
+  @override
+  String get altitudeAnnouncementLowAglEnabledDescription =>
+      'Speak when height above ground falls below the threshold.';
+
+  @override
+  String altitudeAnnouncementLowAglThreshold(String altitude) {
+    return 'Low altitude threshold: $altitude m';
+  }
+
+  @override
+  String get altitudeAnnouncementStrongSinkEnabled => 'Strong sink warning';
+
+  @override
+  String get altitudeAnnouncementStrongSinkEnabledDescription =>
+      'Speak when the sink rate exceeds the threshold.';
+
+  @override
+  String altitudeAnnouncementStrongSinkThreshold(String threshold) {
+    return 'Strong sink threshold: $threshold m/s';
+  }
+
+  @override
+  String get altitudeAnnouncementLandingPointEnabled =>
+      'Landing point announcements';
+
+  @override
+  String get altitudeAnnouncementLandingPointEnabledDescription =>
+      'Speak when approaching or reaching the default or nearest landing point.';
+
+  @override
+  String altitudeAnnouncementLandingPointDistance(String distance) {
+    return 'Approach distance: $distance m';
+  }
+
+  @override
+  String get altitudeAnnouncementTaskEnabled => 'Task turnpoint announcements';
+
+  @override
+  String get altitudeAnnouncementTaskEnabledDescription =>
+      'Speak the next turnpoint, turnpoint reached and task completion.';
+
+  @override
+  String get altitudeAnnouncementTakeoffDistanceEnabled =>
+      'Takeoff distance reminder';
+
+  @override
+  String get altitudeAnnouncementTakeoffDistanceEnabledDescription =>
+      'Speak when the distance from takeoff exceeds the threshold.';
+
+  @override
+  String altitudeAnnouncementTakeoffDistanceThreshold(String distance) {
+    return 'Distance from takeoff threshold: $distance m';
+  }
+
+  @override
+  String get altitudeAnnouncementPeriodicSummaryEnabled =>
+      'Periodic summary announcement';
+
+  @override
+  String get altitudeAnnouncementPeriodicSummaryEnabledDescription =>
+      'Speak flight time, altitude, height above ground and speed at a fixed interval.';
+
+  @override
+  String altitudeAnnouncementPeriodicSummaryInterval(String minutes) {
+    return 'Summary interval: $minutes min';
+  }
+
+  @override
+  String get altitudeAnnouncementMilestoneEnabled => 'Milestone announcements';
+
+  @override
+  String get altitudeAnnouncementMilestoneEnabledDescription =>
+      'Speak every 30 minutes of flight time or 10 km flown.';
+
+  @override
+  String get altitudeAnnouncementSunsetReminderEnabled =>
+      'Sunset reminder announcement';
+
+  @override
+  String get altitudeAnnouncementSunsetReminderEnabledDescription =>
+      'Remind 30 and 15 minutes before sunset.';
+
+  @override
+  String get altitudeAnnouncementChatEnabled => 'Chat message announcements';
+
+  @override
+  String get altitudeAnnouncementChatEnabledDescription =>
+      'Speak the sender and content of incoming chat messages.';
+
+  @override
+  String get altitudeAnnouncementChatDirectOnly => 'Direct messages only';
+
+  @override
+  String get altitudeAnnouncementChatDirectOnlyDescription =>
+      'When off, public and channel messages are also spoken.';
+
+  @override
+  String get altitudeAnnouncementThermalEnabled => 'Thermal announcements';
+
+  @override
+  String get altitudeAnnouncementThermalEnabledDescription =>
+      'Speak the average climb when a thermal is detected.';
+
+  @override
+  String get altitudeAnnouncementEventPhoneBatteryLow => 'Device battery low';
+
+  @override
+  String get altitudeAnnouncementEventPhoneBatteryCritical =>
+      'Device battery critical';
+
+  @override
+  String get altitudeAnnouncementEventSensorBatteryLow => 'Sensor battery low';
+
+  @override
+  String get altitudeAnnouncementEventGpsLost => 'GPS signal lost';
+
+  @override
+  String get altitudeAnnouncementEventGpsRestored => 'GPS signal restored';
+
+  @override
+  String get altitudeAnnouncementEventLowAgl => 'Low altitude';
+
+  @override
+  String get altitudeAnnouncementEventStrongSink => 'Strong sink';
+
+  @override
+  String get altitudeAnnouncementEventLandingPointApproach =>
+      'Approaching landing point';
+
+  @override
+  String get altitudeAnnouncementEventLandingPointReached =>
+      'Landing point reached';
+
+  @override
+  String get altitudeAnnouncementEventTaskNextTurnpoint => 'Next turnpoint';
+
+  @override
+  String get altitudeAnnouncementEventTaskTurnpointReached =>
+      'Turnpoint reached';
+
+  @override
+  String get altitudeAnnouncementEventTaskFinished => 'Task complete';
+
+  @override
+  String get altitudeAnnouncementEventTakeoffPointFar =>
+      'Distance from takeoff';
+
+  @override
+  String get altitudeAnnouncementEventPeriodicSummary => 'Periodic summary';
+
+  @override
+  String get altitudeAnnouncementEventFlightTimeMilestone =>
+      'Flight time milestone';
+
+  @override
+  String get altitudeAnnouncementEventDistanceMilestone => 'Distance milestone';
+
+  @override
+  String get altitudeAnnouncementEventSunsetReminder => 'Sunset reminder';
+
+  @override
+  String get altitudeAnnouncementEventChatMessage => 'Chat message';
+
+  @override
+  String get altitudeAnnouncementEventThermalDetected => 'Thermal detected';
+
+  @override
+  String get altitudeAnnouncementPlaceholderBattery => 'Battery';
+
+  @override
+  String get altitudeAnnouncementPlaceholderSatellites => 'Satellites';
+
+  @override
+  String get altitudeAnnouncementPlaceholderGpsAccuracy => 'GPS accuracy';
+
+  @override
+  String get altitudeAnnouncementPlaceholderHeading => 'Heading';
+
+  @override
+  String get altitudeAnnouncementPlaceholderWindDirection => 'Wind direction';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTakeoffDistance =>
+      'Distance from takeoff';
+
+  @override
+  String get altitudeAnnouncementPlaceholderLandingName => 'Landing point name';
+
+  @override
+  String get altitudeAnnouncementPlaceholderLandingDistance =>
+      'Distance to landing point';
+
+  @override
+  String get altitudeAnnouncementPlaceholderArrivalHeight =>
+      'Height above landing point';
+
+  @override
+  String get altitudeAnnouncementPlaceholderRequiredGlideRatio =>
+      'Required glide ratio';
+
+  @override
+  String get altitudeAnnouncementPlaceholderLandingEta =>
+      'ETA to landing point';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTurnpointName => 'Turnpoint name';
+
+  @override
+  String get altitudeAnnouncementPlaceholderNextTurnpointName =>
+      'Next turnpoint name';
+
+  @override
+  String get altitudeAnnouncementPlaceholderNextTurnpointDistance =>
+      'Distance to next turnpoint';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTaskRemaining =>
+      'Remaining task distance';
+
+  @override
+  String get altitudeAnnouncementPlaceholderTaskEta => 'Task ETA';
+
+  @override
+  String get altitudeAnnouncementPlaceholderSunsetMinutes =>
+      'Minutes to sunset';
+
+  @override
+  String get altitudeAnnouncementPlaceholderSender => 'Sender';
+
+  @override
+  String get altitudeAnnouncementPlaceholderMessage => 'Message';
+
+  @override
+  String get altitudeAnnouncementMetricHeightAboveGround =>
+      'Height above ground';
+
+  @override
+  String get altitudeAnnouncementMetricHeightAboveTakeoff =>
+      'Height above takeoff';
+
+  @override
+  String get altitudeAnnouncementMetricFlightTime => 'Flight time';
+
+  @override
+  String get altitudeAnnouncementMetricFlightDistance => 'Distance flown';
+
+  @override
+  String get altitudeAnnouncementMetricDistanceFromTakeoff =>
+      'Distance from takeoff';
+
+  @override
+  String get altitudeAnnouncementMetricDistanceToNextTurnpoint =>
+      'Distance to next turnpoint';
+
+  @override
+  String get altitudeAnnouncementMetricDistanceToLandingPoint =>
+      'Distance to landing point';
+
+  @override
+  String get altitudeAnnouncementMetricMinutesToSunset => 'Minutes to sunset';
+
+  @override
+  String get altitudeAnnouncementMetricSatellites => 'Satellites';
+
+  @override
+  String get altitudeAnnouncementMetricGpsAccuracy => 'GPS accuracy';
+
+  @override
+  String get altitudeAnnouncementMetricPhoneBattery => 'Device battery';
+
+  @override
+  String get altitudeAnnouncementMetricWindDirection => 'Wind direction';
 
   @override
   String get varioSoundTitle => 'Vario Sound Settings';
@@ -7059,6 +7375,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Speak once when a boundary enters the far-proximity band.';
 
   @override
+  String get airspaceAlertSettingsVoiceExited => 'Announce leaving airspace';
+
+  @override
+  String get airspaceAlertSettingsVoiceExitedSubtitle =>
+      'Speak once when leaving an airspace you were inside.';
+
+  @override
   String get airspaceAlertSettingsVoiceRepeat => 'Intrusion reminder interval';
 
   @override
@@ -7081,6 +7404,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get airspaceAlertVoicePhraseInside => 'Inside airspace';
+
+  @override
+  String get airspaceAlertVoicePhraseExited => 'Exited airspace';
 
   @override
   String airspaceAlertVoicePreview(String text) {

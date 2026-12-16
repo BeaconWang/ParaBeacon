@@ -19,6 +19,7 @@ RemoteDashboardLayout _layout(
   required String owner,
   required String name,
   int likeCount = 0,
+  int applyCount = 0,
 }) => RemoteDashboardLayout(
   id: id,
   name: name,
@@ -26,6 +27,7 @@ RemoteDashboardLayout _layout(
   pageTitles: const ['Flight'],
   owner: owner,
   likeCount: likeCount,
+  applyCount: applyCount,
 );
 
 Map<String, dynamic> _bundle() => {
@@ -61,6 +63,43 @@ void main() {
     await reloaded.ensureLoaded();
     expect(reloaded.selection?.id, 'layout_2');
     expect(reloaded.selection?.owner, 'sky_rider');
+  });
+
+  test('ranks layouts by apply_count + like_count * 10', () async {
+    final source = DashboardLayoutTemplateSource.createForTest();
+    await source.ensureLoaded();
+
+    // 2 likes = 20, 1 like + 15 applies = 25 -> the apply-heavy layout wins.
+    await source.selectMostLiked([
+      _layout(
+        'layout_likes',
+        owner: 'cloud_nine',
+        name: 'Liked',
+        likeCount: 2,
+        applyCount: 1,
+      ),
+      _layout(
+        'layout_applies',
+        owner: 'sky_rider',
+        name: 'Applied',
+        likeCount: 1,
+        applyCount: 15,
+      ),
+    ]);
+    expect(source.selection?.id, 'layout_applies');
+
+    // A like is worth 10 applies: 3 likes = 30 beats 25 applies.
+    await source.select(null);
+    await source.selectMostLiked([
+      _layout(
+        'layout_applies',
+        owner: 'sky_rider',
+        name: 'Applied',
+        applyCount: 25,
+      ),
+      _layout('layout_likes', owner: 'cloud_nine', name: 'Liked', likeCount: 3),
+    ]);
+    expect(source.selection?.id, 'layout_likes');
   });
 
   test('keeps an explicit selection when it is still offered', () async {

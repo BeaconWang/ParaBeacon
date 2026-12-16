@@ -78,6 +78,10 @@ class RemoteDashboardLayout {
   /// How many times pilots applied this layout to their dashboard.
   final int applyCount;
 
+  /// Ranking score used to order published layouts and pick the default
+  /// template: `apply_count + like_count * 10`.
+  int get score => applyCount + likeCount * 10;
+
   int get pageCount => pageTitles.length;
 
   /// A copy with the like state replaced, used for optimistic UI updates.

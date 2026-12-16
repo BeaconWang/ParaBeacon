@@ -131,19 +131,20 @@ class DashboardLayoutTemplateSource extends ChangeNotifier {
     }
   }
 
-  /// The layout with the most likes in [layouts], or null when empty.
+  /// The highest-scoring layout in [layouts] (`apply_count + like_count * 10`),
+  /// or null when empty.
   static RemoteDashboardLayout? mostLiked(
     Iterable<RemoteDashboardLayout> layouts,
   ) {
     RemoteDashboardLayout? best;
     for (final layout in layouts) {
-      if (best == null || layout.likeCount > best.likeCount) best = layout;
+      if (best == null || layout.score > best.score) best = layout;
     }
     return best;
   }
 
-  /// Selects the layout that has the most likes, used as the default until the
-  /// pilot picks one explicitly. An existing selection that is still offered is
+  /// Selects the highest-scoring layout, used as the default until the pilot
+  /// picks one explicitly. An existing selection that is still offered is
   /// kept.
   Future<void> selectMostLiked(Iterable<RemoteDashboardLayout> layouts) async {
     await ensureLoaded();

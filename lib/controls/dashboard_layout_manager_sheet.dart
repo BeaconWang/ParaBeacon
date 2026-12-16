@@ -180,7 +180,7 @@ class _DashboardLayoutManagerSheetState
   // Page layout template source
   // ---------------------------------------------------------------------
   /// Keeps the template source valid: a first-time (or deleted) selection
-  /// falls back to the most liked server layout. Filtered listings do not
+  /// falls back to the highest-scoring server layout. Filtered listings do not
   /// invalidate the selection because they are only a subset.
   Future<void> _syncTemplateSelection(
     List<RemoteDashboardLayout> layouts,

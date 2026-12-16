@@ -623,7 +623,10 @@ class _WeatherSheetState extends State<_WeatherSheet> {
                 children: [
                   _buildTopBar(l10n),
                   if (_searchResults.isNotEmpty || _searchFailed)
-                    _buildSearchResults(l10n),
+                    TapRegion(
+                      groupId: EditableText,
+                      child: _buildSearchResults(l10n),
+                    ),
                   Expanded(
                     child: switch (_phase) {
                       _Phase.loading => _buildLoading(l10n),
@@ -868,6 +871,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
             child: TextField(
               controller: _searchController,
               focusNode: _searchFocus,
+              groupId: EditableText,
               style: const TextStyle(color: Colors.white, fontSize: 14),
               textInputAction: TextInputAction.search,
               onTapOutside: (_) => _searchFocus.unfocus(),

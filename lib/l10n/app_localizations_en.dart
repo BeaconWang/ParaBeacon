@@ -1986,55 +1986,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blankInterfacePrompt =>
-      'This dashboard is blank. Load all three starter pages: Default, Land, and Competition spectator?';
+      'This dashboard is empty. Load the most liked layout from the ParaBeacon Server?';
 
   @override
   String get yes => 'Yes';
 
   @override
   String get no => 'No';
-
-  @override
-  String get defaultDashboardFlight => 'Flight';
-
-  @override
-  String get defaultDashboardNavigation => 'Navigation';
-
-  @override
-  String get defaultDashboardConditions => 'Conditions';
-
-  @override
-  String get dashboardTemplateFlightDescription =>
-      'Vario, heading, altitude, speed and flight time';
-
-  @override
-  String get dashboardTemplateNavigationDescription =>
-      'Map, nearest landing point and take-off reference';
-
-  @override
-  String get dashboardTemplateConditionsDescription =>
-      'Wind, weather readings and climb profile';
-
-  @override
-  String get dashboardTemplateLanding => 'Landing Options';
-
-  @override
-  String get dashboardTemplateLandingDescription =>
-      'Map with nearest, saved and take-off landing references';
-
-  @override
-  String get dashboardTemplateInstrumentConsole => 'Instrument Console';
-
-  @override
-  String get dashboardTemplateInstrumentConsoleDescription =>
-      'Flight controls, live sensor monitor and pilot readouts';
-
-  @override
-  String get dashboardTemplateTakeoffCheck => 'Take-off Check';
-
-  @override
-  String get dashboardTemplateTakeoffCheckDescription =>
-      'Wind, take-off reference, GPS status and map';
 
   @override
   String get pageTemplate => 'Page layout template';
@@ -2045,6 +2003,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageTemplateChoose => 'Choose a template';
+
+  @override
+  String get pageTemplateUnavailable =>
+      'No page templates available. Select a layout in Dashboard layouts.';
 
   @override
   String get pageTemplateReplaceTitle => 'Replace this page layout?';

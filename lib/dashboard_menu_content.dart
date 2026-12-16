@@ -21,8 +21,7 @@ class DashboardMenuContent extends StatelessWidget {
   final ValueChanged<PageLayoutTemplate> onApplyPageTemplate;
 
   /// Templates offered by the "Page layout template" chooser: the pages of the
-  /// dashboard layout selected on the ParaBeacon Server, or the built-ins when
-  /// no server layout is selected.
+  /// dashboard layout selected on the ParaBeacon Server.
   final List<PageLayoutTemplate> pageTemplates;
 
   /// True while the selected server layout is being downloaded.
@@ -144,6 +143,16 @@ class DashboardMenuContent extends StatelessWidget {
                       ? const Padding(
                           padding: EdgeInsets.symmetric(vertical: 14),
                           child: LinearProgressIndicator(minHeight: 2),
+                        )
+                      : pageTemplates.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            l10n.pageTemplateUnavailable,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                         )
                       : DropdownButtonHideUnderline(
                           child: DropdownButton<PageLayoutTemplate>(

@@ -61,13 +61,19 @@ import 'theme/theme_settings_sheet.dart';
 import 'theme/language_settings_sheet.dart';
 
 class DashGridPage extends StatefulWidget {
-  const DashGridPage({super.key});
+  const DashGridPage({super.key, this.remoteService});
+
+  /// Overrides the ParaBeacon Server layout service, for tests.
+  final DashboardLayoutRemoteService? remoteService;
 
   @override
   State<DashGridPage> createState() => _DashGridPageState();
 }
 
 class _DashGridPageState extends State<DashGridPage> {
+  DashboardLayoutRemoteService get _remote =>
+      widget.remoteService ?? DashboardLayoutRemoteService.instance;
+
   double _gridSize = 32.0;
   bool _menuOpen = false;
   // Start in view mode on cold launch when the dashboard already has content:
@@ -78,7 +84,7 @@ class _DashGridPageState extends State<DashGridPage> {
   bool _isEditMode = false;
 
   // "Page layout template" chooser data: the pages of the dashboard layout
-  // selected on the ParaBeacon Server (or the built-ins when none is selected).
+  // selected on the ParaBeacon Server (or empty when none is available).
   List<PageLayoutTemplate>? _pageTemplates;
   String? _pageTemplateSourceName;
   bool _loadingPageTemplates = false;
@@ -193,8 +199,9 @@ class _DashGridPageState extends State<DashGridPage> {
     if (!mounted) return;
     if (saved != null) _applyLayout(saved);
 
-    if (_pages.length == 1 && _pages.single.controls.isEmpty) {
-      final loadDefault = await showDialog<bool>(
+    final allPagesEmpty = _pages.every((page) => page.controls.isEmpty);
+    if (allPagesEmpty) {
+      final loadOptimal = await showDialog<bool>(
         context: context,
         builder: (dialogContext) {
           final l10n = AppLocalizations.of(dialogContext);
@@ -214,9 +221,9 @@ class _DashGridPageState extends State<DashGridPage> {
         },
       );
       if (!mounted) return;
-      if (loadDefault == true) {
-        await _initializePageTemplates();
-        return;
+      if (loadOptimal == true) {
+        await _loadOptimalTemplate();
+        if (!mounted) return;
       }
     }
 
@@ -1480,36 +1487,28 @@ class _DashGridPageState extends State<DashGridPage> {
     );
   }
 
-  Future<void> _initializePageTemplates() async {
+  Future<void> _loadOptimalTemplate() async {
     final l10n = AppLocalizations.of(context);
-    final pages = DashboardPageTemplates.createPages(
-      l10n: l10n,
-      viewport: MediaQuery.of(context).size,
-      gridSize: _gridSize,
-      nextPageId: () => 'page_${_pageSeq++}',
-      nextInstanceId: () => 'ctrl_${_controlSeq++}',
-    );
-    _pageIndicatorHideTimer?.cancel();
-    setState(() {
-      _pages
-        ..clear()
-        ..addAll(pages);
-      _currentPage = 0;
-      _selectedControlId = null;
-      _activeControlId = null;
-      _controlKeys.clear();
-      _pageIndicatorVisible = false;
-      _verticalGraphPointers.clear();
-      _verticalGraphGestureControlId = null;
-      _verticalGraphTwoFingerCenter = null;
-      _verticalGraphTwoFingerRemainder = 0.0;
-      _isEditMode = true;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _pageController.hasClients) {
-        _pageController.jumpToPage(0);
+    final SavedLayout? layout;
+    try {
+      final layouts = await _remote.list(allUsers: true);
+      if (!mounted) return;
+      final best = DashboardLayoutTemplateSource.mostLiked(layouts);
+      if (best == null) {
+        AppNotice.show(l10n.dashboardLayoutRemoteEmpty);
+        return;
       }
-    });
+      layout = await _remote.download(
+        best.id,
+        owner: best.owner.isEmpty ? null : best.owner,
+      );
+    } on Exception {
+      if (!mounted) return;
+      AppNotice.show(l10n.dashboardLayoutLoadFailed);
+      return;
+    }
+    if (!mounted) return;
+    _applyLayout(layout);
     await LayoutStore.instance.flush(
       pages: _pages,
       gridSize: _gridSize,
@@ -1518,7 +1517,7 @@ class _DashGridPageState extends State<DashGridPage> {
   }
 
   /// Loads the templates offered under "Page layout template": the pages of
-  /// the dashboard layout selected on the ParaBeacon Server, or the built-ins
+  /// the dashboard layout selected on the ParaBeacon Server, or an empty list
   /// when nothing is selected or the download fails.
   Future<void> _ensurePageTemplates({bool refresh = false}) async {
     if (_loadingPageTemplates) return;
@@ -1533,20 +1532,18 @@ class _DashGridPageState extends State<DashGridPage> {
       // server, mirroring the default in "Dashboard layouts".
       setState(() => _loadingPageTemplates = true);
       try {
-        final layouts = await DashboardLayoutRemoteService.instance.list(
-          allUsers: true,
-        );
+        final layouts = await _remote.list(allUsers: true);
         if (!mounted) return;
         await source.selectMostLiked(layouts);
         selection = source.selection;
       } on Exception {
-        // Offline: fall back to the built-in templates below.
+        // Offline: keep the chooser empty below.
       }
     }
     if (!mounted) return;
     if (selection == null) {
       setState(() {
-        _pageTemplates = DashboardPageTemplates.builtIn(l10n);
+        _pageTemplates = const <PageLayoutTemplate>[];
         _pageTemplateSourceName = null;
         _loadingPageTemplates = false;
       });
@@ -1558,7 +1555,7 @@ class _DashGridPageState extends State<DashGridPage> {
       if (!mounted) return;
       setState(() {
         _pageTemplates = layout == null
-            ? DashboardPageTemplates.builtIn(l10n)
+            ? const <PageLayoutTemplate>[]
             : DashboardPageTemplates.fromLayout(
                 layout: layout,
                 layoutName: selection!.name,
@@ -1570,7 +1567,7 @@ class _DashGridPageState extends State<DashGridPage> {
       if (!mounted) return;
       // Offline or the layout was removed: keep the chooser usable.
       setState(() {
-        _pageTemplates = DashboardPageTemplates.builtIn(l10n);
+        _pageTemplates = const <PageLayoutTemplate>[];
         _pageTemplateSourceName = null;
       });
     } finally {
@@ -2745,11 +2742,7 @@ class _DashGridPageState extends State<DashGridPage> {
                   _closeMenu();
                   unawaited(_applyPageTemplate(template));
                 },
-                pageTemplates:
-                    _pageTemplates ??
-                    DashboardPageTemplates.builtIn(
-                      AppLocalizations.of(context),
-                    ),
+                pageTemplates: _pageTemplates ?? const <PageLayoutTemplate>[],
                 pageTemplatesLoading: _loadingPageTemplates,
                 pageTemplateSourceName: _pageTemplateSourceName,
                 onAddPage: () => _onMenuAction('add_page'),

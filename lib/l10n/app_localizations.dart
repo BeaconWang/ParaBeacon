@@ -3710,7 +3710,7 @@ abstract class AppLocalizations {
   /// No description provided for @blankInterfacePrompt.
   ///
   /// In en, this message translates to:
-  /// **'This dashboard is blank. Load all three starter pages: Default, Land, and Competition spectator?'**
+  /// **'This dashboard is empty. Load the most liked layout from the ParaBeacon Server?'**
   String get blankInterfacePrompt;
 
   /// No description provided for @yes.
@@ -3724,78 +3724,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No'**
   String get no;
-
-  /// No description provided for @defaultDashboardFlight.
-  ///
-  /// In en, this message translates to:
-  /// **'Flight'**
-  String get defaultDashboardFlight;
-
-  /// No description provided for @defaultDashboardNavigation.
-  ///
-  /// In en, this message translates to:
-  /// **'Navigation'**
-  String get defaultDashboardNavigation;
-
-  /// No description provided for @defaultDashboardConditions.
-  ///
-  /// In en, this message translates to:
-  /// **'Conditions'**
-  String get defaultDashboardConditions;
-
-  /// No description provided for @dashboardTemplateFlightDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Vario, heading, altitude, speed and flight time'**
-  String get dashboardTemplateFlightDescription;
-
-  /// No description provided for @dashboardTemplateNavigationDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Map, nearest landing point and take-off reference'**
-  String get dashboardTemplateNavigationDescription;
-
-  /// No description provided for @dashboardTemplateConditionsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Wind, weather readings and climb profile'**
-  String get dashboardTemplateConditionsDescription;
-
-  /// No description provided for @dashboardTemplateLanding.
-  ///
-  /// In en, this message translates to:
-  /// **'Landing Options'**
-  String get dashboardTemplateLanding;
-
-  /// No description provided for @dashboardTemplateLandingDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Map with nearest, saved and take-off landing references'**
-  String get dashboardTemplateLandingDescription;
-
-  /// No description provided for @dashboardTemplateInstrumentConsole.
-  ///
-  /// In en, this message translates to:
-  /// **'Instrument Console'**
-  String get dashboardTemplateInstrumentConsole;
-
-  /// No description provided for @dashboardTemplateInstrumentConsoleDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Flight controls, live sensor monitor and pilot readouts'**
-  String get dashboardTemplateInstrumentConsoleDescription;
-
-  /// No description provided for @dashboardTemplateTakeoffCheck.
-  ///
-  /// In en, this message translates to:
-  /// **'Take-off Check'**
-  String get dashboardTemplateTakeoffCheck;
-
-  /// No description provided for @dashboardTemplateTakeoffCheckDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Wind, take-off reference, GPS status and map'**
-  String get dashboardTemplateTakeoffCheckDescription;
 
   /// No description provided for @pageTemplate.
   ///
@@ -3814,6 +3742,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a template'**
   String get pageTemplateChoose;
+
+  /// No description provided for @pageTemplateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No page templates available. Select a layout in Dashboard layouts.'**
+  String get pageTemplateUnavailable;
 
   /// No description provided for @pageTemplateReplaceTitle.
   ///

@@ -279,6 +279,8 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       final results = await GeocodingService.instance.search(
         query,
         language: _languageCode(),
+        lat: _lat ?? 0,
+        lon: _lon ?? 0,
       );
       if (!mounted) return;
       setState(() {

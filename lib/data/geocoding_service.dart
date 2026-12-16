@@ -5,60 +5,61 @@ import 'package:http/http.dart' as http;
 import 'user_agent_settings.dart';
 import 'weather_service.dart' show WeatherException, WeatherError;
 
-/// Free geocoding (place name → latitude/longitude) via OpenStreetMap's
-/// Nominatim service. Powers the Weather screen's location search bar.
+/// Place-name search and reverse geocoding against Windy's location servers
+/// (`node.windy.com`), matching the reference app's `search.js` (`/search/v4.1`)
+/// and reverse geocoder (`/reverse/v3`) usage.
 ///
 /// Security / privacy notes:
 ///  * The ONLY host ever contacted is the compile-time constant
-///    `nominatim.openstreetmap.org` over HTTPS. The user's query is sent
-///    exclusively as a URL *query parameter* (never a host, path or
-///    header), so no user input can steer the request anywhere else —
-///    no SSRF surface.
-///  * Nominatim's usage policy requires application identification. The shared
-///    User-Agent client adds a ParaBeacon identifier for this host and limits
-///    burden: queries are debounced (300 ms) and capped at 8 results.
+///    `node.windy.com` over HTTPS. User input is passed as an encoded URL
+///    path segment / query parameter, never as a host or header.
 class GeocodingService {
-  GeocodingService._();
+  GeocodingService._() : _client = UserAgentHttpClient();
+
+  /// Test seam allowing an injected HTTP client.
+  GeocodingService.withClient(http.Client client) : _client = client;
+
   static final GeocodingService instance = GeocodingService._();
 
   /// The ONLY host this service will ever contact.
-  static const String _host = 'nominatim.openstreetmap.org';
+  static const String _host = 'node.windy.com';
 
-  /// Max accepted length of a user query (Nominatim is comfortable with
-  /// far more; the cap only guards against accidental pastes).
+  /// Reference `size: 13` search request parameter.
+  static const int _searchSize = 13;
+
+  /// Max accepted length of a user query.
   static const int _maxQueryLength = 80;
 
-  /// Max results per search (Nominatim's documented cap is 50; 8 keeps the
-  /// dropdown scannable and the response small).
-  static const int _limit = 8;
+  final http.Client _client;
 
-  final http.Client _client = UserAgentHttpClient();
-
-  /// Resolves [rawQuery] into up to 8 candidate places, best match first.
-  /// Returns an empty list when nothing matches. Throws
-  /// [WeatherException] on network/transport failure — an empty result set
-  /// is NOT an error.
+  /// Resolves [rawQuery] into candidate places using Windy's search server:
+  /// `GET /search/v4.1/{lat}/{lon}/{query}?lang=..&size=13`.
+  ///
+  /// [lat]/[lon] are the reference location used for result ranking. Returns
+  /// an empty list when nothing matches. Throws [WeatherException] on
+  /// network/transport failure — an empty result set is NOT an error.
   Future<List<GeocodedPlace>> search(
     String rawQuery, {
     String language = 'en',
+    double lat = 0,
+    double lon = 0,
   }) async {
     final q = _sanitize(rawQuery);
     if (q.isEmpty) return const [];
-
-    final uri = Uri.https(_host, '/search', {
-      'q': q,
-      'format': 'jsonv2',
-      'limit': '$_limit',
-      'addressdetails': '1',
-    });
-    // Defense-in-depth: the URI host is built from a constant, but assert it
-    // anyway so a future refactor can't accidentally point elsewhere.
+    // Reference `Ot`: `let n = e.replace(/\//g, ' ')`.
+    final normalizedQuery = q.replaceAll('/', ' ');
+    final lang = _normalizedLanguage(language);
+    final uri = Uri.https(
+      _host,
+      '/search/v4.1/${_coord(lat)}/${_coord(lon)}/$normalizedQuery',
+      {'lang': lang, 'size': '$_searchSize'},
+    );
     assert(uri.host == _host);
 
     final http.Response resp;
     try {
       resp = await _client
-          .get(uri, headers: {'Accept-Language': language})
+          .get(uri, headers: {'Accept': 'application/json'})
           .timeout(const Duration(seconds: 12));
     } catch (_) {
       throw const WeatherException(WeatherError.network);
@@ -69,12 +70,16 @@ class GeocodingService {
 
     try {
       final decoded = jsonDecode(resp.body);
-      if (decoded is! List) {
+      if (decoded is! Map) {
+        throw const WeatherException(WeatherError.badResponse);
+      }
+      final data = decoded['data'];
+      if (data is! List) {
         throw const WeatherException(WeatherError.badResponse);
       }
       final places = <GeocodedPlace>[];
-      for (final raw in decoded) {
-        final place = GeocodedPlace.tryParse(raw);
+      for (final raw in data) {
+        final place = GeocodedPlace.tryParseWindy(raw);
         if (place != null) places.add(place);
       }
       return places;
@@ -85,32 +90,102 @@ class GeocodingService {
     }
   }
 
-  /// Reverse-geocodes coordinates into a short place name for the header of
-  /// the Weather screen. Returns null when the lookup fails (this is a
-  /// best-effort nicety, never a hard error path).
+  /// Reverse-geocodes coordinates into a short place name using Windy's
+  /// reverse server: `GET /reverse/v3/{lat}/{lon}/10?lang=..`.
+  ///
+  /// Returns null when the lookup fails or yields no name (best-effort
+  /// nicety, never a hard error path).
   Future<String?> reverseName({
     required double lat,
     required double lon,
     String language = 'en',
   }) async {
-    final uri = Uri.https(_host, '/reverse', {
-      'lat': lat.toStringAsFixed(4),
-      'lon': lon.toStringAsFixed(4),
-      'format': 'jsonv2',
-      'zoom': '10',
-    });
+    final lang = _normalizedLanguage(language);
+    final uri = Uri.https(
+      _host,
+      '/reverse/v3/${_coord(lat)}/${_coord(lon)}/10',
+      {'lang': lang},
+    );
     assert(uri.host == _host);
     try {
       final resp = await _client
-          .get(uri, headers: {'Accept-Language': language})
+          .get(uri, headers: {'Accept': 'application/json'})
           .timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200) return null;
       final decoded = jsonDecode(resp.body);
       if (decoded is! Map) return null;
-      return GeocodedPlace.tryParse(decoded)?.name;
+      return _reverseNameFromWindy(decoded.cast<String, dynamic>());
     } catch (_) {
       return null;
     }
+  }
+
+  /// Reference reverse name resolution (`sp` in the core bundle):
+  /// `county || district || state || ''` as region, then
+  /// `suburb || locality` combined with the city/name fallbacks.
+  static String? _reverseNameFromWindy(Map<String, dynamic> m) {
+    String s(String key) => m[key]?.toString().trim() ?? '';
+    final locality = s('locality');
+    final suburb = s('suburb');
+    final city = s('city');
+    final county = s('county');
+    final district = s('district');
+    final state = s('state');
+    final country = s('country');
+    final island = s('island');
+    final region = _firstNonEmpty([county, district, state]);
+    final h = _firstNonEmpty([suburb, locality]);
+    String name;
+    if (h.isNotEmpty && city.isNotEmpty && h != city) {
+      name = '$h, $city';
+    } else if (h.isNotEmpty) {
+      name = h;
+    } else if (suburb.isNotEmpty) {
+      name = suburb;
+    } else if (city.isNotEmpty) {
+      name = city;
+    } else if (island.isNotEmpty) {
+      name = island;
+    } else if (region.isNotEmpty) {
+      name = region;
+    } else if (state.isNotEmpty && country.isNotEmpty) {
+      name = '$state, $country';
+    } else {
+      name = country;
+    }
+    return name.trim().isEmpty ? null : name.trim();
+  }
+
+  static String _firstNonEmpty(Iterable<String> values) {
+    for (final v in values) {
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+
+  /// Coordinate formatting matching the reference `normalizeLatLon` (3
+  /// decimals).
+  static String _coord(double value) {
+    if (!value.isFinite) return '0.000';
+    return value.toStringAsFixed(3);
+  }
+
+  /// Windy's search/reverse endpoints expect one of the supported language
+  /// codes; fall back to `en` for unsupported values.
+  static String _normalizedLanguage(String language) {
+    const supported = {
+      'en', 'zh-TW', 'zh', 'ja', 'fr', 'ko', 'it', 'ru', 'nl', 'cs', 'tr',
+      'pl', 'sv', 'fi', 'ro', 'el', 'hu', 'hr', 'ca', 'da', 'ar', 'fa', 'hi',
+      'ta', 'sk', 'uk', 'bg', 'he', 'is', 'lt', 'et', 'vi', 'sl', 'sr', 'id',
+      'th', 'sq', 'pt', 'nb', 'es', 'de', 'bn',
+    };
+    if (supported.contains(language)) return language;
+    if (language.startsWith('zh')) return 'zh';
+    final lower = language.toLowerCase();
+    for (final code in supported) {
+      if (code.toLowerCase() == lower) return code;
+    }
+    return 'en';
   }
 
   /// Trims, strips control characters and caps the query length. Rejects
@@ -119,7 +194,7 @@ class GeocodingService {
     final buffer = StringBuffer();
     for (final code in rawQuery.runes) {
       // Drop control characters (incl. C0/C1); keep everything printable —
-      // any Unicode script is valid input for Nominatim.
+      // any Unicode script is valid input for the Windy search server.
       if (code >= 0x20 && code != 0x7f && !(code >= 0x80 && code < 0xa0)) {
         buffer.writeCharCode(code);
       }
@@ -167,6 +242,41 @@ class GeocodedPlace {
     if (name.isEmpty) return null;
     return GeocodedPlace(
       name: name,
+      displayName: displayName,
+      lat: lat,
+      lon: lon,
+    );
+  }
+
+  /// Parses one Windy `/search/v4.1` result entry following the reference
+  /// `Dt` mapping: `title` is the name and the subtext is built from
+  /// `region`/`country`/`cc` with the reference's fallbacks.
+  static GeocodedPlace? tryParseWindy(Object? raw) {
+    if (raw is! Map) return null;
+    final m = raw.cast<String, dynamic>();
+    final lat = double.tryParse('${m['lat']}');
+    final lon = double.tryParse('${m['lon']}');
+    if (lat == null || lon == null || lat.isNaN || lon.isNaN) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    final title = m['title']?.toString().trim() ?? '';
+    if (title.isEmpty) return null;
+
+    final regionRaw = m['region']?.toString().trim() ?? '';
+    final region = regionRaw == title ? '' : regionRaw;
+    final country = m['country']?.toString().trim() ?? '';
+    final cc = m['cc']?.toString().trim() ?? '';
+    String displayName;
+    if (region.isNotEmpty && country.isNotEmpty) {
+      displayName = '$region, $country';
+    } else if (region.isNotEmpty || country.isNotEmpty) {
+      displayName = country.isNotEmpty ? country : region;
+    } else if (cc.isNotEmpty) {
+      displayName = '';
+    } else {
+      displayName = '${lat.toStringAsFixed(2)}, ${lon.toStringAsFixed(2)}';
+    }
+    return GeocodedPlace(
+      name: title,
       displayName: displayName,
       lat: lat,
       lon: lon,

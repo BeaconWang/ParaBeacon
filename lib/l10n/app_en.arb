@@ -2663,6 +2663,19 @@
   "dashboardLayoutLikeFailed": "Unable to update the like.",
   "dashboardLayoutUseAsTemplate": "Use as page template",
   "dashboardLayoutUsingAsTemplate": "Used as the page layout template",
+  "dashboardLayoutApplyCountTooltip": "{count, plural, =1{Applied 1 time} other{Applied {count} times}}",
+  "@dashboardLayoutApplyCountTooltip": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardLayoutRemoteSnapshotConfirm": "Update “{name}” on the ParaBeacon Server with the current dashboard?",
+  "@dashboardLayoutRemoteSnapshotConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutRemoteUpdated": "Layout updated on the ParaBeacon Server.",
   "airspaceEditor": "Airspace editor",
   "airspaceEditorSubtitle": "Draw, edit, and import or export airspace volumes",
   "airspaceEditorSummary": "{total} volumes · {active} enabled",

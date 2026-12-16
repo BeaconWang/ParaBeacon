@@ -6720,6 +6720,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Used as the page layout template';
 
   @override
+  String dashboardLayoutApplyCountTooltip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Applied $count times',
+      one: 'Applied 1 time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardLayoutRemoteSnapshotConfirm(String name) {
+    return 'Update “$name” on the ParaBeacon Server with the current dashboard?';
+  }
+
+  @override
+  String get dashboardLayoutRemoteUpdated =>
+      'Layout updated on the ParaBeacon Server.';
+
+  @override
   String get airspaceEditor => 'Airspace editor';
 
   @override

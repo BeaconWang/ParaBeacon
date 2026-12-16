@@ -6420,6 +6420,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dashboardLayoutUsingAsTemplate => '已用作页面模板';
 
   @override
+  String dashboardLayoutApplyCountTooltip(int count) {
+    return '已应用 $count 次';
+  }
+
+  @override
+  String dashboardLayoutRemoteSnapshotConfirm(String name) {
+    return '用当前仪表盘更新 ParaBeacon 服务器上的“$name”？';
+  }
+
+  @override
+  String get dashboardLayoutRemoteUpdated => '布局已更新到 ParaBeacon 服务器。';
+
+  @override
   String get airspaceEditor => '空域编辑';
 
   @override

@@ -92,9 +92,26 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final requests = <Uri>[];
+    final appliedRequests = <Uri>[];
     final remote = DashboardLayoutRemoteService(
       client: MockClient((request) async {
         requests.add(request.url);
+        if (request.method == 'POST' && request.url.path.endsWith('/apply')) {
+          appliedRequests.add(request.url);
+          return http.Response(
+            jsonEncode({
+              'layout': {
+                'id': 'layout_best',
+                'name': 'Most liked',
+                'owner': 'sky_rider',
+                'grid_size': 32,
+                'page_titles': ['Flight', 'Map'],
+                'apply_count': 10,
+              },
+            }),
+            200,
+          );
+        }
         if (request.url.path.endsWith('/dashboard-layouts')) {
           return http.Response(
             jsonEncode({
@@ -186,6 +203,12 @@ void main() {
 
     expect(requests.first.queryParameters['scope'], 'all');
     expect(requests.any((uri) => uri.path.endsWith('/layout_best')), isTrue);
+    expect(appliedRequests, hasLength(1));
+    expect(
+      appliedRequests.single.path,
+      '/api/v1/dashboard-layouts/layout_best/apply',
+    );
+    expect(appliedRequests.single.queryParameters['owner'], 'sky_rider');
     final preferences = await SharedPreferences.getInstance();
     final saved =
         jsonDecode(preferences.getString('pb.layout.v1')!)

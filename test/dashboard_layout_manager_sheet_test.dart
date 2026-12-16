@@ -12,6 +12,7 @@ import 'package:parabeacon/controls/placed_control.dart';
 import 'package:parabeacon/data/dashboard_layout_library.dart';
 import 'package:parabeacon/data/dashboard_layout_remote_service.dart';
 import 'package:parabeacon/data/dashboard_layout_template_source.dart';
+import 'package:parabeacon/data/layout_config_io.dart';
 import 'package:parabeacon/data/layout_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -422,6 +423,196 @@ void main() {
     await _advance(tester);
     expect(templateSource.selection?.id, 'layout_1');
     expect(templateSource.selection?.owner, 'cloud_nine');
+    AppNotice.clear();
+  });
+
+  testWidgets('shows apply counts and lets owners edit server layouts', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Map<String, dynamic>? posted;
+    final remote = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        if (request.method == 'POST') {
+          posted = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'layout': {
+                ..._summary(
+                  posted!['id'] as String,
+                  name: posted!['name'] as String,
+                ),
+                'owner': 'sky_rider',
+                'is_mine': true,
+                'like_count': 5,
+                'apply_count': 7,
+              },
+            }),
+            201,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'layouts': [
+              {
+                ..._summary('layout_mine', name: 'Mine'),
+                'owner': 'sky_rider',
+                'is_mine': true,
+                'like_count': 5,
+                'apply_count': 7,
+              },
+              {
+                ..._summary('layout_other', name: 'Other'),
+                'owner': 'cloud_nine',
+                'is_mine': false,
+                'like_count': 1,
+                'apply_count': 2,
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+      endpoint: Uri.parse('https://example.com/api/v1/dashboard-layouts'),
+      authorizationHeadersOverride: () async => {'Authorization': 'Bearer t'},
+    );
+
+    await tester.pumpWidget(
+      _host(
+        currentLayout: _twoPageLayout,
+        onApplyLayout: (_) async {},
+        remoteService: remote,
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await _advance(tester);
+    await tester.dragUntilVisible(
+      find.text('Other'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await _advance(tester);
+
+    expect(find.byTooltip('Applied 7 times'), findsOneWidget);
+    expect(find.byTooltip('Applied 2 times'), findsOneWidget);
+
+    // Non-owners only get the Apply action.
+    await tester.tap(find.text('Other'));
+    await _advance(tester);
+    expect(find.text('Rename'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('Update with current dashboard'), findsNothing);
+    await tester.tap(find.text('Other'));
+    await _advance(tester);
+
+    // Owners can update the stored layout with the current dashboard.
+    await tester.tap(find.text('Mine'));
+    await _advance(tester);
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    final updateAction = find.text('Update with current dashboard');
+    expect(updateAction, findsOneWidget);
+    await tester.ensureVisible(updateAction);
+    await _advance(tester);
+    await tester.tap(updateAction);
+    await _advance(tester);
+    await tester.tap(_dialogButton('Update with current dashboard'));
+    await _advance(tester);
+
+    expect(posted, isNotNull);
+    expect(posted!['id'], 'layout_mine');
+    expect(posted!['name'], 'Mine');
+    final pages = (posted!['bundle'] as Map<String, dynamic>)['pages'] as List;
+    expect(pages, hasLength(2));
+    AppNotice.clear();
+  });
+
+  testWidgets('records an apply when applying a server layout', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final bundle = LayoutConfigIO.instance.buildBundleMap(_twoPageLayout());
+    final appliedRequests = <Uri>[];
+    final remote = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        if (request.method == 'POST' && request.url.path.endsWith('/apply')) {
+          appliedRequests.add(request.url);
+          return http.Response(
+            jsonEncode({
+              'layout': {
+                ..._summary('layout_other', name: 'Other'),
+                'owner': 'cloud_nine',
+                'apply_count': 3,
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/dashboard-layouts/layout_other')) {
+          return http.Response(
+            jsonEncode({
+              'layout': {
+                ..._summary('layout_other', name: 'Other'),
+                'owner': 'cloud_nine',
+                'bundle': bundle,
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'layouts': [
+              {
+                ..._summary('layout_other', name: 'Other'),
+                'owner': 'cloud_nine',
+                'is_mine': false,
+                'apply_count': 2,
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+      endpoint: Uri.parse('https://example.com/api/v1/dashboard-layouts'),
+      authorizationHeadersOverride: () async => {'Authorization': 'Bearer t'},
+    );
+
+    SavedLayout? applied;
+    await tester.pumpWidget(
+      _host(
+        onApplyLayout: (layout) async => applied = layout,
+        remoteService: remote,
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await _advance(tester);
+    await tester.dragUntilVisible(
+      find.text('Other'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await _advance(tester);
+
+    await tester.tap(find.text('Other'));
+    await _advance(tester);
+    final applyAction = find.text('Apply to dashboard');
+    await tester.ensureVisible(applyAction);
+    await _advance(tester);
+    await tester.tap(applyAction);
+    await _advance(tester);
+    await tester.tap(_dialogButton('Apply to dashboard'));
+    await _advance(tester);
+
+    expect(applied, isNotNull);
+    expect(appliedRequests, hasLength(1));
+    expect(
+      appliedRequests.single.path,
+      '/api/v1/dashboard-layouts/layout_other/apply',
+    );
+    expect(appliedRequests.single.queryParameters['owner'], 'cloud_nine');
     AppNotice.clear();
   });
 }

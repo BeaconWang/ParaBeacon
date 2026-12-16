@@ -1508,10 +1508,11 @@ class _DashGridPageState extends State<DashGridPage> {
   Future<void> _loadOptimalTemplate() async {
     final l10n = AppLocalizations.of(context);
     final SavedLayout? layout;
+    RemoteDashboardLayout? best;
     try {
       final layouts = await _remote.list(allUsers: true);
       if (!mounted) return;
-      final best = DashboardLayoutTemplateSource.mostLiked(layouts);
+      best = DashboardLayoutTemplateSource.mostLiked(layouts);
       if (best == null) {
         AppNotice.show(l10n.dashboardLayoutRemoteEmpty);
         return;
@@ -1525,13 +1526,22 @@ class _DashGridPageState extends State<DashGridPage> {
       AppNotice.show(l10n.dashboardLayoutLoadFailed);
       return;
     }
-    if (!mounted) return;
+    final appliedTemplate = best;
+    if (!mounted || layout == null || appliedTemplate == null) return;
     _applyLayout(layout, fitToViewport: true);
     await LayoutStore.instance.flush(
       pages: _pages,
       gridSize: _gridSize,
       currentPage: _currentPage,
     );
+    try {
+      await _remote.incrementApply(
+        appliedTemplate.id,
+        owner: appliedTemplate.owner.isEmpty ? null : appliedTemplate.owner,
+      );
+    } on Exception {
+      // Best-effort: the layout is already applied locally.
+    }
   }
 
   /// Loads the templates offered under "Page layout template": the pages of

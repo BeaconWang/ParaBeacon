@@ -76,7 +76,7 @@ class _DashboardLayoutManagerSheet extends StatefulWidget {
 
 enum _LocalAction { apply, rename, upload, snapshot, delete }
 
-enum _RemoteAction { apply, rename, delete }
+enum _RemoteAction { apply, update, rename, delete }
 
 class _DashboardLayoutManagerSheetState
     extends State<_DashboardLayoutManagerSheet> {
@@ -619,6 +619,15 @@ class _DashboardLayoutManagerSheetState
     );
   }
 
+  bool _isOwner(RemoteDashboardLayout layout) {
+    if (layout.isMine) return true;
+    final username = _account.user?.username;
+    return _account.isSignedIn &&
+        username != null &&
+        username.isNotEmpty &&
+        layout.owner == username;
+  }
+
   // ---------------------------------------------------------------------
   // Remote layouts
   // ---------------------------------------------------------------------
@@ -631,12 +640,10 @@ class _DashboardLayoutManagerSheetState
     if (choice == null || !mounted) return;
 
     final pageIndex = choice.pageIndex;
+    final owner = _isOwner(layout) ? null : layout.owner;
     setState(() => _busy = true);
     try {
-      final downloaded = await _remote.download(
-        layout.id,
-        owner: layout.isMine ? null : layout.owner,
-      );
+      final downloaded = await _remote.download(layout.id, owner: owner);
       if (pageIndex == null) {
         await widget.onApplyLayout(downloaded);
       } else {
@@ -646,6 +653,13 @@ class _DashboardLayoutManagerSheetState
           );
         }
         await widget.onApplyPage(downloaded, pageIndex);
+      }
+      // The apply itself succeeded; the counter update must not turn it into
+      // a failure when the server or network rejects it.
+      try {
+        await _remote.incrementApply(layout.id, owner: owner);
+      } on Exception {
+        // Best-effort: the layout is already applied locally.
       }
       if (!mounted) return;
       Navigator.of(context).maybePop();
@@ -672,7 +686,7 @@ class _DashboardLayoutManagerSheetState
     int pageIndex,
   ) async {
     final l10n = AppLocalizations.of(context);
-    if (!remote.isMine ||
+    if (!_isOwner(remote) ||
         pageIndex < 0 ||
         pageIndex >= remote.pageTitles.length) {
       return;
@@ -729,7 +743,7 @@ class _DashboardLayoutManagerSheetState
     try {
       final updated = await _remote.setLike(
         layout.id,
-        owner: layout.isMine ? null : layout.owner,
+        owner: _isOwner(layout) ? null : layout.owner,
         liked: liked,
       );
       _replaceRemote(updated);
@@ -744,6 +758,36 @@ class _DashboardLayoutManagerSheetState
     }
   }
 
+  Future<void> _updateRemoteFromDashboard(RemoteDashboardLayout layout) async {
+    if (!_isOwner(layout)) return;
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _confirm(
+      message: l10n.dashboardLayoutRemoteSnapshotConfirm(layout.name),
+      confirmLabel: l10n.dashboardLayoutSaveSnapshot,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await _remote.upload(
+        id: layout.id,
+        name: layout.name,
+        layout: widget.currentLayout(),
+      );
+      if (!mounted) return;
+      AppNotice.show(l10n.dashboardLayoutRemoteUpdated);
+      await _refreshRemote();
+    } on DashboardLayoutRemoteException catch (error) {
+      if (!mounted) return;
+      AppNotice.show(_remoteFailureMessage(l10n, error.failure));
+    } on Exception {
+      if (!mounted) return;
+      AppNotice.show(l10n.dashboardLayoutUploadFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _replaceRemote(RemoteDashboardLayout updated) {
     final layouts = _remoteLayouts;
     if (!mounted || layouts == null) return;
@@ -755,7 +799,7 @@ class _DashboardLayoutManagerSheetState
   }
 
   Future<void> _renameRemote(RemoteDashboardLayout layout) async {
-    if (!layout.isMine) return;
+    if (!_isOwner(layout)) return;
     final l10n = AppLocalizations.of(context);
     final name = await _promptName(
       title: l10n.dashboardLayoutRenameTitle,
@@ -781,7 +825,7 @@ class _DashboardLayoutManagerSheetState
   }
 
   Future<void> _deleteRemote(RemoteDashboardLayout layout) async {
-    if (!layout.isMine) return;
+    if (!_isOwner(layout)) return;
     final l10n = AppLocalizations.of(context);
     final confirmed = await _confirm(
       message: l10n.dashboardLayoutDeleteRemoteConfirm(layout.name),
@@ -1039,6 +1083,7 @@ class _DashboardLayoutManagerSheetState
     bool isMine = false,
     int? likeCount,
     bool likedByMe = false,
+    int? applyCount,
     VoidCallback? onToggleLike,
     bool selectedAsTemplate = false,
     VoidCallback? onSelectAsTemplate,
@@ -1098,6 +1143,13 @@ class _DashboardLayoutManagerSheetState
                       ? theme.colorScheme.primary
                       : theme.colorScheme.onSurfaceVariant,
                 ),
+              ),
+            ],
+            if (applyCount != null) ...[
+              const SizedBox(width: 4),
+              _ApplyCount(
+                count: applyCount,
+                tooltip: l10n.dashboardLayoutApplyCountTooltip(applyCount),
               ),
             ],
             if (likeCount != null) ...[
@@ -1210,7 +1262,7 @@ class _DashboardLayoutManagerSheetState
         l10n.dashboardLayoutUpload,
         false,
       ),
-      _LocalAction.snapshot => (
+      _LocalAction.snapshot || _RemoteAction.update => (
         Icons.sync,
         l10n.dashboardLayoutSaveSnapshot,
         false,
@@ -1323,45 +1375,54 @@ class _DashboardLayoutManagerSheetState
     return [
       search,
       for (final layout in layouts)
-        _layoutTile(
-          context: context,
-          name: layout.name,
-          pageTitles: layout.pageTitles,
-          owner: layout.owner,
-          isMine: layout.isMine,
-          selectedAsTemplate:
-              templateSelection != null &&
-              templateSelection.matches(id: layout.id, owner: layout.owner),
-          onSelectAsTemplate: () => unawaited(_selectTemplateSource(layout)),
-          footer: layout.updatedAt == null
-              ? ''
-              : l10n.dashboardLayoutUpdatedAt(
-                  _formatDate(context, layout.updatedAt!),
-                ),
-          // Other pilots' layouts can be applied, but only their owner may
-          // rename or delete them.
-          actions: layout.isMine
-              ? _RemoteAction.values
-              : const [_RemoteAction.apply],
-          onAction: (action) {
-            switch (action) {
-              case _RemoteAction.apply:
-                unawaited(_applyRemote(layout));
-              case _RemoteAction.rename:
-                unawaited(_renameRemote(layout));
-              case _RemoteAction.delete:
-                unawaited(_deleteRemote(layout));
-            }
+        Builder(
+          builder: (context) {
+            final owner = _isOwner(layout);
+            return _layoutTile(
+              context: context,
+              name: layout.name,
+              pageTitles: layout.pageTitles,
+              owner: layout.owner,
+              isMine: owner,
+              selectedAsTemplate:
+                  templateSelection != null &&
+                  templateSelection.matches(id: layout.id, owner: layout.owner),
+              onSelectAsTemplate: () =>
+                  unawaited(_selectTemplateSource(layout)),
+              footer: layout.updatedAt == null
+                  ? ''
+                  : l10n.dashboardLayoutUpdatedAt(
+                      _formatDate(context, layout.updatedAt!),
+                    ),
+              // Other pilots' layouts can be applied, but only their owner may
+              // update, rename or delete them.
+              actions: owner
+                  ? _RemoteAction.values
+                  : const [_RemoteAction.apply],
+              onAction: (action) {
+                switch (action) {
+                  case _RemoteAction.apply:
+                    unawaited(_applyRemote(layout));
+                  case _RemoteAction.update:
+                    unawaited(_updateRemoteFromDashboard(layout));
+                  case _RemoteAction.rename:
+                    unawaited(_renameRemote(layout));
+                  case _RemoteAction.delete:
+                    unawaited(_deleteRemote(layout));
+                }
+              },
+              onRenamePage: owner
+                  ? (index) => unawaited(_renameRemotePage(layout, index))
+                  : null,
+              likeCount: layout.likeCount,
+              likedByMe: layout.likedByMe,
+              applyCount: layout.applyCount,
+              // Liking needs an account; signed-out readers get a read-only count.
+              onToggleLike: _account.isSignedIn
+                  ? () => unawaited(_toggleLike(layout))
+                  : null,
+            );
           },
-          onRenamePage: layout.isMine
-              ? (index) => unawaited(_renameRemotePage(layout, index))
-              : null,
-          likeCount: layout.likeCount,
-          likedByMe: layout.likedByMe,
-          // Liking needs an account; signed-out readers get a read-only count.
-          onToggleLike: _account.isSignedIn
-              ? () => unawaited(_toggleLike(layout))
-              : null,
         ),
     ];
   }
@@ -1454,6 +1515,42 @@ class _DashboardLayoutManagerSheetState
       alwaysUse24HourFormat: true,
     );
     return '${localizations.formatShortDate(date)} $time';
+  }
+}
+
+/// Compact read-only indicator showing how many times a layout was applied.
+class _ApplyCount extends StatelessWidget {
+  const _ApplyCount({required this.count, required this.tooltip});
+
+  final int count;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.touch_app_outlined,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '$count',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

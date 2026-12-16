@@ -2378,6 +2378,19 @@
   "dashboardLayoutLikeFailed": "无法更新点赞。",
   "dashboardLayoutUseAsTemplate": "用作页面模板",
   "dashboardLayoutUsingAsTemplate": "已用作页面模板",
+  "dashboardLayoutApplyCountTooltip": "已应用 {count} 次",
+  "@dashboardLayoutApplyCountTooltip": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardLayoutRemoteSnapshotConfirm": "用当前仪表盘更新 ParaBeacon 服务器上的“{name}”？",
+  "@dashboardLayoutRemoteSnapshotConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutRemoteUpdated": "布局已更新到 ParaBeacon 服务器。",
   "airspaceEditor": "空域编辑",
   "airspaceEditorSubtitle": "绘制、编辑、导入与导出空域",
   "airspaceEditorSummary": "共 {total} 个 · 启用 {active} 个",

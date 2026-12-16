@@ -12177,6 +12177,24 @@ abstract class AppLocalizations {
   /// **'Used as the page layout template'**
   String get dashboardLayoutUsingAsTemplate;
 
+  /// No description provided for @dashboardLayoutApplyCountTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Applied 1 time} other{Applied {count} times}}'**
+  String dashboardLayoutApplyCountTooltip(int count);
+
+  /// No description provided for @dashboardLayoutRemoteSnapshotConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Update “{name}” on the ParaBeacon Server with the current dashboard?'**
+  String dashboardLayoutRemoteSnapshotConfirm(String name);
+
+  /// No description provided for @dashboardLayoutRemoteUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout updated on the ParaBeacon Server.'**
+  String get dashboardLayoutRemoteUpdated;
+
   /// No description provided for @airspaceEditor.
   ///
   /// In en, this message translates to:

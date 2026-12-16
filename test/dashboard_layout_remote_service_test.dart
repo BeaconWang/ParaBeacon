@@ -63,7 +63,7 @@ void main() {
         return http.Response(
           jsonEncode({
             'layouts': [
-              _summary('layout_1', name: 'XC machine'),
+              {..._summary('layout_1', name: 'XC machine'), 'apply_count': 12},
               _summary('layout_2'),
             ],
           }),
@@ -80,6 +80,8 @@ void main() {
     expect(layouts.first.id, 'layout_1');
     expect(layouts.first.name, 'XC machine');
     expect(layouts.first.pageTitles, ['Flight']);
+    expect(layouts.first.applyCount, 12);
+    expect(layouts.last.applyCount, 0);
     expect(layouts.first.updatedAt, isNotNull);
   });
 
@@ -150,6 +152,7 @@ void main() {
               ..._summary('layout_1'),
               'like_count': 7,
               'liked_by_me': likedByMe,
+              'apply_count': 3,
             },
           }),
           200,
@@ -166,6 +169,7 @@ void main() {
     expect(seen.url.toString(), '$_endpoint/layout_1/like?owner=cloud_nine');
     expect(liked.likeCount, 7);
     expect(liked.likedByMe, isTrue);
+    expect(liked.applyCount, 3);
 
     likedByMe = false;
     final unliked = await service.setLike(
@@ -176,6 +180,66 @@ void main() {
     expect(seen.method, 'DELETE');
     expect(unliked.likeCount, 7);
     expect(unliked.likedByMe, isFalse);
+    expect(unliked.applyCount, 3);
+  });
+
+  test('records an apply on a layout and reads the new count', () async {
+    late http.Request seen;
+    final service = _service(
+      MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'layout': {
+              ..._summary('layout_1'),
+              'owner': 'cloud_nine',
+              'apply_count': 8,
+            },
+          }),
+          200,
+        );
+      }),
+    );
+
+    final applied = await service.incrementApply(
+      'layout_1',
+      owner: 'cloud_nine',
+    );
+    expect(seen.method, 'POST');
+    expect(seen.url.toString(), '$_endpoint/layout_1/apply?owner=cloud_nine');
+    expect(applied.applyCount, 8);
+  });
+
+  test('records an apply without an account session', () async {
+    late http.Request seen;
+    final service = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'layout': {
+              ..._summary('layout_1'),
+              'owner': 'cloud_nine',
+              'apply_count': 4,
+            },
+          }),
+          200,
+        );
+      }),
+      endpoint: _endpoint,
+      authorizationHeadersOverride: () async =>
+          throw const LiveTrackingProxyAuthException(
+            'parabeacon_account_required',
+          ),
+    );
+
+    final applied = await service.incrementApply(
+      'layout_1',
+      owner: 'cloud_nine',
+    );
+    expect(applied.applyCount, 4);
+    expect(seen.url.toString(), '$_endpoint/layout_1/apply?owner=cloud_nine');
+    expect(seen.headers.containsKey('Authorization'), isFalse);
   });
 
   test('rejects malformed server payloads', () async {
@@ -184,7 +248,11 @@ void main() {
         (request) async => http.Response(
           jsonEncode({
             'layouts': [
-              {'id': '../etc', 'name': 'Bad', 'page_titles': ['x']},
+              {
+                'id': '../etc',
+                'name': 'Bad',
+                'page_titles': ['x'],
+              },
             ],
           }),
           200,
@@ -213,7 +281,10 @@ void main() {
         body = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({
-            'layout': _summary(body['id'] as String, name: body['name'] as String),
+            'layout': _summary(
+              body['id'] as String,
+              name: body['name'] as String,
+            ),
           }),
           201,
         );
@@ -233,7 +304,12 @@ void main() {
     final bundle = body['bundle'] as Map<String, dynamic>;
     expect(bundle['format'], 'parabeacon.dashboard');
     expect(bundle['version'], 1);
-    expect(LayoutConfigIO.instance.parseBundle(utf8.encode(jsonEncode(bundle))).pages, hasLength(1));
+    expect(
+      LayoutConfigIO.instance
+          .parseBundle(utf8.encode(jsonEncode(bundle)))
+          .pages,
+      hasLength(1),
+    );
   });
 
   test('renames and deletes server layouts', () async {
@@ -325,9 +401,7 @@ void main() {
         seen = request;
         return http.Response(
           jsonEncode({
-            'layouts': [
-              _summary('layout_1', name: 'Shared'),
-            ],
+            'layouts': [_summary('layout_1', name: 'Shared')],
           }),
           200,
         );

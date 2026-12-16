@@ -45,6 +45,7 @@ import 'data/session_metrics_service.dart';
 import 'data/chat_service.dart';
 import 'data/chat_notification_service.dart';
 import 'data/chat_notification_settings.dart';
+import 'data/weather_alert_service.dart';
 import 'data/parabeacon_server_config.dart';
 import 'data/parabeacon_server_settings.dart';
 import 'data/live_tracking_config.dart';
@@ -283,6 +284,7 @@ class _ParaBeaconAppState extends State<ParaBeaconApp>
     // Altimeter/QNH settings stops the updater and leaves the active reference
     // untouched. Failures never change the active QNH.
     unawaited(QnhAutoCalibrationService.instance.start());
+    unawaited(WeatherAlertService.instance.start());
 
     // Bring up the device battery monitor (best-effort). Powers the charging /
     // level indicator on the Status Line widget.

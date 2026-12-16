@@ -334,6 +334,7 @@ class WeatherHour {
   // Extended fields (Open-Meteo full parameter set; null elsewhere).
   final double? apparentTemperature;
   final double? relativeHumidity;
+  final double? dewPoint;
   final double? rain;
   final double? snowfall;
   final double? cloudCover;
@@ -357,6 +358,19 @@ class WeatherHour {
 
   /// Upper-air wind direction (degrees FROM), keyed by pressure level (hPa).
   final Map<int, double>? windDirectionByLevel;
+
+  /// Upper-air temperature, keyed by pressure level (hPa).
+  final Map<int, double>? temperatureByLevel;
+
+  /// Upper-air dew point, keyed by pressure level (hPa).
+  final Map<int, double>? dewPointByLevel;
+
+  /// Upper-air geopotential height (metres AMSL), keyed by pressure level.
+  final Map<int, double>? geopotentialHeightByLevel;
+
+  /// Freezing level height above sea level in metres, when supplied.
+  final double? freezingLevel;
+
   final double? soilTemperature;
   final double? shortwaveRadiation;
   final double? soilMoisture; // m³/m³
@@ -375,6 +389,7 @@ class WeatherHour {
     required this.kind,
     this.apparentTemperature,
     this.relativeHumidity,
+    this.dewPoint,
     this.rain,
     this.snowfall,
     this.cloudCover,
@@ -388,6 +403,10 @@ class WeatherHour {
     this.windDirection120m,
     this.windSpeedByLevel,
     this.windDirectionByLevel,
+    this.temperatureByLevel,
+    this.dewPointByLevel,
+    this.geopotentialHeightByLevel,
+    this.freezingLevel,
     this.soilTemperature,
     this.shortwaveRadiation,
     this.soilMoisture,
@@ -402,6 +421,7 @@ class WeatherHour {
   WeatherHour copyWith({
     double? temperature,
     double? apparentTemperature,
+    double? dewPoint,
     double? precipitation,
     double? rain,
     double? snowfall,
@@ -424,6 +444,7 @@ class WeatherHour {
       kind: kind,
       apparentTemperature: apparentTemperature ?? this.apparentTemperature,
       relativeHumidity: relativeHumidity,
+      dewPoint: dewPoint ?? this.dewPoint,
       rain: rain ?? this.rain,
       snowfall: snowfall ?? this.snowfall,
       cloudCover: cloudCover,
@@ -437,6 +458,10 @@ class WeatherHour {
       windDirection120m: windDirection120m,
       windSpeedByLevel: windSpeedByLevel ?? this.windSpeedByLevel,
       windDirectionByLevel: windDirectionByLevel,
+      temperatureByLevel: temperatureByLevel,
+      dewPointByLevel: dewPointByLevel,
+      geopotentialHeightByLevel: geopotentialHeightByLevel,
+      freezingLevel: freezingLevel,
       soilTemperature: soilTemperature ?? this.soilTemperature,
       shortwaveRadiation: shortwaveRadiation,
       soilMoisture: soilMoisture,

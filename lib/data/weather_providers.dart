@@ -161,6 +161,7 @@ WeatherData toRequestedUnits(WeatherData data, WeatherUnits units) {
         h.copyWith(
           temperature: t(h.temperature),
           apparentTemperature: tn(h.apparentTemperature),
+          dewPoint: tn(h.dewPoint),
           precipitation: p(h.precipitation),
           rain: pn(h.rain),
           snowfall: pn(h.snowfall),
@@ -223,6 +224,7 @@ class OpenMeteoProvider extends WeatherProvider {
     'temperature_2m',
     'apparent_temperature',
     'relative_humidity_2m',
+    'dew_point_2m',
     'precipitation_probability',
     'precipitation',
     'rain',
@@ -240,9 +242,10 @@ class OpenMeteoProvider extends WeatherProvider {
     'wind_speed_120m',
     'wind_direction_80m',
     'wind_direction_120m',
-    // Upper-air wind on pressure levels: one swipeable altitude page per
-    // level in the weather panel (see kWindAloftPressureLevels).
+    // Upper-air wind/temperature/height on pressure levels: used by the
+    // wind-aloft grid and the vertical profile (see kWindAloftPressureLevels).
     ..._pressureLevelParams,
+    'freezing_level_height',
     'soil_temperature_0cm',
     'shortwave_radiation',
     'soil_moisture_0_to_1cm',
@@ -251,11 +254,14 @@ class OpenMeteoProvider extends WeatherProvider {
     'is_day',
   ].join(',');
 
-  /// `wind_speed_<hPa>hPa` / `wind_direction_<hPa>hPa` columns for every
+  /// `wind_speed_<hPa>hPa` / `wind_direction_<hPa>hPa` etc. columns for every
   /// requested pressure level.
   static List<String> get _pressureLevelParams => [
     for (final hPa in kWindAloftPressureLevels) 'wind_speed_${hPa}hPa',
     for (final hPa in kWindAloftPressureLevels) 'wind_direction_${hPa}hPa',
+    for (final hPa in kWindAloftPressureLevels) 'temperature_${hPa}hPa',
+    for (final hPa in kWindAloftPressureLevels) 'dew_point_${hPa}hPa',
+    for (final hPa in kWindAloftPressureLevels) 'geopotential_height_${hPa}hPa',
   ];
 
   static const String _dailyParams =
@@ -358,6 +364,7 @@ class OpenMeteoProvider extends WeatherProvider {
           kind: weatherKindFromWmo(WxParse.i(s['weather_code']) ?? -1),
           apparentTemperature: WxParse.dOrNull(s['apparent_temperature']),
           relativeHumidity: WxParse.dOrNull(s['relative_humidity_2m']),
+          dewPoint: WxParse.dOrNull(s['dew_point_2m']),
           rain: WxParse.dOrNull(s['rain']),
           snowfall: WxParse.dOrNull(s['snowfall']),
           cloudCover: WxParse.dOrNull(s['cloud_cover']),
@@ -371,6 +378,13 @@ class OpenMeteoProvider extends WeatherProvider {
           windDirection120m: WxParse.dOrNull(s['wind_direction_120m']),
           windSpeedByLevel: _parsePressureLevels(s, 'wind_speed'),
           windDirectionByLevel: _parsePressureLevels(s, 'wind_direction'),
+          temperatureByLevel: _parsePressureLevels(s, 'temperature'),
+          dewPointByLevel: _parsePressureLevels(s, 'dew_point'),
+          geopotentialHeightByLevel: _parsePressureLevels(
+            s,
+            'geopotential_height',
+          ),
+          freezingLevel: WxParse.dOrNull(s['freezing_level_height']),
           soilTemperature: WxParse.dOrNull(s['soil_temperature_0cm']),
           shortwaveRadiation: WxParse.dOrNull(s['shortwave_radiation']),
           soilMoisture: WxParse.dOrNull(s['soil_moisture_0_to_1cm']),

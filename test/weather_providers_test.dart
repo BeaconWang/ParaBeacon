@@ -76,7 +76,7 @@ void main() {
           'wind_deg': 45,
           'wind_gust': 8.0, // m/s → 28.8 km/h
           'weather': [
-            {'id': 802}
+            {'id': 802},
           ],
         },
         'hourly': [
@@ -88,7 +88,7 @@ void main() {
             'wind_deg': 30,
             'wind_gust': 7.0,
             'weather': [
-              {'id': 500}
+              {'id': 500},
             ],
           },
         ],
@@ -101,7 +101,7 @@ void main() {
             'wind_gust': 9.0,
             'wind_deg': 60,
             'weather': [
-              {'id': 800}
+              {'id': 800},
             ],
           },
         ],
@@ -210,7 +210,7 @@ void main() {
             'windspeedKmph': '11',
             'winddirDegree': '225',
             'weatherCode': '113',
-          }
+          },
         ],
         'weather': [
           {
@@ -237,7 +237,7 @@ void main() {
                 'weatherCode': '299',
               },
             ],
-          }
+          },
         ],
       });
 
@@ -261,11 +261,7 @@ void main() {
     test('daily kind comes from the midday slot, not the windiest one', () {
       final data = WttrInProvider.parse({
         'current_condition': [
-          {
-            'temp_C': '10',
-            'windspeedKmph': '5',
-            'weatherCode': '113',
-          }
+          {'temp_C': '10', 'windspeedKmph': '5', 'weatherCode': '113'},
         ],
         'weather': [
           {
@@ -292,7 +288,7 @@ void main() {
                 'weatherCode': '113', // clear, midday slot
               },
             ],
-          }
+          },
         ],
       });
       expect(data.daily.single.kind, WeatherKind.clear);
@@ -316,17 +312,19 @@ void main() {
         WeatherServiceManager.chainFor(WeatherProviderId.openMeteo),
         const [WeatherProviderId.openMeteo, WeatherProviderId.wttr],
       );
-      expect(
-        WeatherServiceManager.chainFor(WeatherProviderId.wttr),
-        const [WeatherProviderId.wttr, WeatherProviderId.openMeteo],
-      );
+      expect(WeatherServiceManager.chainFor(WeatherProviderId.wttr), const [
+        WeatherProviderId.wttr,
+        WeatherProviderId.openMeteo,
+      ]);
     });
 
     test('fails over to the next provider when one throws', () async {
       // A key must be configured for the keyed provider to even be tried;
       // simulate the user having saved one.
-      await WeatherProviderSettings.instance
-          .setApiKey(WeatherProviderId.weatherApi, 'test-key');
+      await WeatherProviderSettings.instance.setApiKey(
+        WeatherProviderId.weatherApi,
+        'test-key',
+      );
       final failing = _FakeProvider(
         id: WeatherProviderId.weatherApi,
         label: 'FakeWAPI',
@@ -337,12 +335,14 @@ void main() {
         id: WeatherProviderId.openMeteo,
         label: 'FakeOM',
       );
-      final manager = WeatherServiceManager(providers: {
-        WeatherProviderId.openMeteo: working,
-        WeatherProviderId.openWeatherMap: failing,
-        WeatherProviderId.weatherApi: failing,
-        WeatherProviderId.wttr: failing,
-      });
+      final manager = WeatherServiceManager(
+        providers: {
+          WeatherProviderId.openMeteo: working,
+          WeatherProviderId.openWeatherMap: failing,
+          WeatherProviderId.weatherApi: failing,
+          WeatherProviderId.wttr: failing,
+        },
+      );
 
       final data = await manager.fetch(
         lat: 30.0,
@@ -354,8 +354,10 @@ void main() {
     });
 
     test('skips a keyed provider that has no key configured', () async {
-      await WeatherProviderSettings.instance
-          .setApiKey(WeatherProviderId.weatherApi, null);
+      await WeatherProviderSettings.instance.setApiKey(
+        WeatherProviderId.weatherApi,
+        null,
+      );
       final keyed = _FakeProvider(
         id: WeatherProviderId.weatherApi,
         label: 'FakeWAPI',
@@ -365,11 +367,13 @@ void main() {
         id: WeatherProviderId.openMeteo,
         label: 'FakeOM',
       );
-      final manager = WeatherServiceManager(providers: {
-        WeatherProviderId.openMeteo: working,
-        WeatherProviderId.weatherApi: keyed,
-        WeatherProviderId.wttr: keyed,
-      });
+      final manager = WeatherServiceManager(
+        providers: {
+          WeatherProviderId.openMeteo: working,
+          WeatherProviderId.weatherApi: keyed,
+          WeatherProviderId.wttr: keyed,
+        },
+      );
 
       final data = await manager.fetch(
         lat: 30.0,
@@ -380,16 +384,34 @@ void main() {
       expect(data.servedByFallback, isTrue);
     });
 
+    test('keeps the grid elevation on the unified result', () async {
+      final working = _FakeProvider(
+        id: WeatherProviderId.openMeteo,
+        label: 'FakeOM',
+        elevation: 1350,
+      );
+      final manager = WeatherServiceManager(
+        providers: {
+          WeatherProviderId.openMeteo: working,
+          WeatherProviderId.wttr: working,
+        },
+      );
+      final data = await manager.fetch(lat: 30.0, lon: 104.0);
+      expect(data.elevation, 1350);
+    });
+
     test('throws the last error when every provider fails', () async {
       final failing = _FakeProvider(
         id: WeatherProviderId.openMeteo,
         label: 'FakeOM',
         throws: const WeatherException(WeatherError.network),
       );
-      final manager = WeatherServiceManager(providers: {
-        WeatherProviderId.openMeteo: failing,
-        WeatherProviderId.wttr: failing,
-      });
+      final manager = WeatherServiceManager(
+        providers: {
+          WeatherProviderId.openMeteo: failing,
+          WeatherProviderId.wttr: failing,
+        },
+      );
 
       await expectLater(
         manager.fetch(lat: 30.0, lon: 104.0, provider: WeatherProviderId.wttr),
@@ -428,6 +450,7 @@ void main() {
         'temperature_2m',
         'apparent_temperature',
         'relative_humidity_2m',
+        'dew_point_2m',
         'precipitation_probability',
         'precipitation',
         'rain',
@@ -448,6 +471,11 @@ void main() {
         // Speed and direction of every pressure level: one grid row each.
         for (final hPa in kWindAloftPressureLevels) 'wind_speed_${hPa}hPa',
         for (final hPa in kWindAloftPressureLevels) 'wind_direction_${hPa}hPa',
+        for (final hPa in kWindAloftPressureLevels) 'temperature_${hPa}hPa',
+        for (final hPa in kWindAloftPressureLevels) 'dew_point_${hPa}hPa',
+        for (final hPa in kWindAloftPressureLevels)
+          'geopotential_height_${hPa}hPa',
+        'freezing_level_height',
         'soil_temperature_0cm',
         'shortwave_radiation',
         'soil_moisture_0_to_1cm',
@@ -456,35 +484,42 @@ void main() {
         'is_day',
       ]);
       final daily = uri.queryParameters['daily']!;
-      for (final p in ['sunrise', 'sunset', 'temperature_2m_max',
-        'wind_gusts_10m_max', 'precipitation_probability_max']) {
+      for (final p in [
+        'sunrise',
+        'sunset',
+        'temperature_2m_max',
+        'wind_gusts_10m_max',
+        'precipitation_probability_max',
+      ]) {
         expect(daily.contains(p), isTrue, reason: 'missing daily param: $p');
       }
     });
 
-    test('past days, forecast days, model and units are applied (and clamped)',
-        () {
-      final uri = OpenMeteoProvider.buildUri(
-        const WeatherFetchRequest(
-          lat: 0,
-          lon: 0,
-          pastDays: 200, // beyond the API ceiling → clamped to 92
-          forecastDays: 30, // beyond the API ceiling → clamped to 16
-          model: WeatherModel.gfsSeamless,
-          units: WeatherUnits(
-            temperature: TemperatureUnit.fahrenheit,
-            wind: WindSpeedUnit.mph,
-            precipitation: PrecipitationUnit.inch,
+    test(
+      'past days, forecast days, model and units are applied (and clamped)',
+      () {
+        final uri = OpenMeteoProvider.buildUri(
+          const WeatherFetchRequest(
+            lat: 0,
+            lon: 0,
+            pastDays: 200, // beyond the API ceiling → clamped to 92
+            forecastDays: 30, // beyond the API ceiling → clamped to 16
+            model: WeatherModel.gfsSeamless,
+            units: WeatherUnits(
+              temperature: TemperatureUnit.fahrenheit,
+              wind: WindSpeedUnit.mph,
+              precipitation: PrecipitationUnit.inch,
+            ),
           ),
-        ),
-      );
-      expect(uri.queryParameters['past_days'], '92');
-      expect(uri.queryParameters['forecast_days'], '16');
-      expect(uri.queryParameters['models'], 'gfs_seamless');
-      expect(uri.queryParameters['temperature_unit'], 'fahrenheit');
-      expect(uri.queryParameters['wind_speed_unit'], 'mph');
-      expect(uri.queryParameters['precipitation_unit'], 'inch');
-    });
+        );
+        expect(uri.queryParameters['past_days'], '92');
+        expect(uri.queryParameters['forecast_days'], '16');
+        expect(uri.queryParameters['models'], 'gfs_seamless');
+        expect(uri.queryParameters['temperature_unit'], 'fahrenheit');
+        expect(uri.queryParameters['wind_speed_unit'], 'mph');
+        expect(uri.queryParameters['precipitation_unit'], 'inch');
+      },
+    );
 
     test('model api values map 1:1 to the Open-Meteo parameter', () {
       expect(WeatherModel.bestMatch.apiValue, 'best_match');
@@ -596,7 +631,7 @@ void main() {
       final times = [
         for (var i = 0; i < 400; i++)
           '2026-09-${(i ~/ 24 + 1).toString().padLeft(2, '0')}'
-          'T${(i % 24).toString().padLeft(2, '0')}:00',
+              'T${(i % 24).toString().padLeft(2, '0')}:00',
       ];
       final data = OpenMeteoProvider.parse({
         'current': {'weather_code': 0, 'is_day': 1},
@@ -605,7 +640,9 @@ void main() {
           'temperature_2m': [for (var i = 0; i < 400; i++) 10.0],
           // cape column missing entirely (e.g. model without the variable).
         },
-        'daily': {'time': ['2026-09-01']},
+        'daily': {
+          'time': ['2026-09-01'],
+        },
       });
       expect(data.hourly, hasLength(400));
       expect(data.hourly.first.cape, isNull);
@@ -697,12 +734,18 @@ void main() {
     test('temperature round-trips', () {
       expect(
         WeatherUnits.convertTemperature(
-            32, TemperatureUnit.fahrenheit, TemperatureUnit.celsius),
+          32,
+          TemperatureUnit.fahrenheit,
+          TemperatureUnit.celsius,
+        ),
         closeTo(0, 1e-9),
       );
       expect(
         WeatherUnits.convertTemperature(
-            100, TemperatureUnit.celsius, TemperatureUnit.fahrenheit),
+          100,
+          TemperatureUnit.celsius,
+          TemperatureUnit.fahrenheit,
+        ),
         212,
       );
       expect(
@@ -713,7 +756,10 @@ void main() {
 
     test('wind converts between km/h and m/s / mph / kn', () {
       expect(WeatherUnits.windToKmh(10, WindSpeedUnit.ms), closeTo(36, 1e-9));
-      expect(WeatherUnits.windToKmh(10, WindSpeedUnit.kn), closeTo(18.52, 0.001));
+      expect(
+        WeatherUnits.windToKmh(10, WindSpeedUnit.kn),
+        closeTo(18.52, 0.001),
+      );
       expect(
         WeatherUnits.convertWindFromKmh(36, WindSpeedUnit.mph),
         closeTo(22.3694, 0.0001),
@@ -729,10 +775,7 @@ void main() {
         WeatherUnits.convertPrecipFromMm(25.4, PrecipitationUnit.inch),
         closeTo(1, 1e-9),
       );
-      expect(
-        WeatherUnits.convertPrecipFromMm(5, PrecipitationUnit.mm),
-        5,
-      );
+      expect(WeatherUnits.convertPrecipFromMm(5, PrecipitationUnit.mm), 5);
     });
   });
 
@@ -763,8 +806,7 @@ void main() {
 
     test('rejects malformed entries', () {
       expect(
-        GeocodedPlace.tryParse(
-            {'lat': '99', 'lon': '2', 'display_name': 'X'}),
+        GeocodedPlace.tryParse({'lat': '99', 'lon': '2', 'display_name': 'X'}),
         isNull,
       ); // latitude out of range
       expect(
@@ -790,6 +832,7 @@ class _FakeProvider extends WeatherProvider {
   @override
   final String label;
   final WeatherException? throws;
+  final double? elevation;
   @override
   final bool requiresKey;
 
@@ -797,6 +840,7 @@ class _FakeProvider extends WeatherProvider {
     required this.id,
     required this.label,
     this.throws,
+    this.elevation,
     this.requiresKey = false,
   });
 
@@ -807,8 +851,8 @@ class _FakeProvider extends WeatherProvider {
   Future<WeatherData> fetch(WeatherFetchRequest request) async {
     final error = throws;
     if (error != null) throw error;
-    return const WeatherData(
-      current: WeatherCurrent(
+    return WeatherData(
+      current: const WeatherCurrent(
         temperature: 1,
         apparentTemperature: 1,
         humidity: 1,
@@ -823,6 +867,7 @@ class _FakeProvider extends WeatherProvider {
       ),
       hourly: [],
       daily: [],
+      elevation: elevation,
     );
   }
 }
@@ -833,158 +878,188 @@ class _FakeProvider extends WeatherProvider {
 /// weather panel. Called from [main].
 void windAloftTests() {
   group('wind aloft', () {
-  test('pressure levels are turned into altitudes above ground', () {
-    // Sea level: every requested level is available.
-    final seaLevel = windAloftLevels(elevationMeters: 0);
-    expect(seaLevel.first.metersAgl, 10);
-    expect(seaLevel.map((l) => l.metersAgl).take(3), [10, 80, 120]);
-    expect(seaLevel.length, 3 + kWindAloftPressureLevels.length);
-    // Labels round to 50 m below 2 km and to 100 m above, which is what the
-    // altitude rows show at a sea level site.
-    expect(
-      seaLevel.where((l) => l.pressureHPa != null).map((l) => l.metersAgl),
-      [550, 1000, 1450, 3000, 5600],
-    );
+    test('pressure levels are turned into altitudes above ground', () {
+      // Sea level: every requested level is available.
+      final seaLevel = windAloftLevels(elevationMeters: 0);
+      expect(seaLevel.first.metersAgl, 10);
+      expect(seaLevel.map((l) => l.metersAgl).take(3), [10, 80, 120]);
+      expect(seaLevel.length, 3 + kWindAloftPressureLevels.length);
+      // Labels round to 50 m below 2 km and to 100 m above, which is what the
+      // altitude rows show at a sea level site.
+      expect(
+        seaLevel.where((l) => l.pressureHPa != null).map((l) => l.metersAgl),
+        [550, 1000, 1450, 3000, 5600],
+      );
 
-    // A high site drops the levels that would sit inside the terrain. The
-    // three above-ground levels always stay, whatever the elevation.
-    final highSite = windAloftLevels(elevationMeters: 1800);
-    expect(highSite.map((l) => l.metersAgl).take(3), [10, 80, 120]);
-    expect(
-      highSite
-          .where((l) => l.pressureHPa != null)
-          .every((l) => l.metersAgl >= 100),
-      isTrue,
-    );
-    expect(highSite.length, lessThan(seaLevel.length));
-    // 950 hPa (~540 m AMSL) is underground here, 500 hPa is not.
-    expect(
-      highSite.any((l) => l.pressureHPa == 950),
-      isFalse,
-    );
-    expect(highSite.any((l) => l.pressureHPa == 500), isTrue);
-  });
-
-  test('wind speeds are read per level from an hourly sample', () {
-    final hour = WeatherHour(
-      time: DateTime(2026, 9, 14, 10),
-      temperature: 20,
-      precipitation: 0,
-      precipProbability: 0,
-      windSpeed: 12,
-      windDirection: 270,
-      windGusts: 16,
-      windSpeed80m: 18,
-      windSpeed120m: 21,
-      windSpeedByLevel: const {950: 25, 700: 40},
-      kind: WeatherKind.clear,
-    );
-    final levels = windAloftLevels(elevationMeters: 0);
-    final at10 = levels.firstWhere((l) => l.metersAgl == 10);
-    final at120 = levels.firstWhere((l) => l.metersAgl == 120);
-    final at850 =
-        levels.firstWhere((l) => l.pressureHPa == 850, orElse: () => at10);
-    expect(at10.read(hour), 12);
-    expect(at120.read(hour), 21);
-    expect(at850.read(hour), isNull);
-    expect(levels.firstWhere((l) => l.pressureHPa == 700).read(hour), 40);
-  });
-
-  test('wind directions are read per level for the grid arrows', () {
-    final hour = WeatherHour(
-      time: DateTime(2026, 9, 14, 10),
-      temperature: 20,
-      precipitation: 0,
-      precipProbability: 0,
-      windSpeed: 12,
-      windDirection: 270,
-      windGusts: 16,
-      windSpeed80m: 18,
-      windSpeed120m: 21,
-      windDirection80m: 280,
-      windDirectionByLevel: const {700: 310},
-      kind: WeatherKind.clear,
-    );
-    final levels = windAloftLevels(elevationMeters: 0);
-    double? directionAt(int meters) => levels
-        .firstWhere((l) => l.metersAgl == meters)
-        .readDirection(hour);
-
-    expect(directionAt(10), 270);
-    expect(directionAt(80), 280);
-    // Levels the payload does not carry keep a null direction, so the grid
-    // simply omits the arrow instead of pointing north.
-    expect(directionAt(120), isNull);
-    expect(
-      levels.firstWhere((l) => l.pressureHPa == 700).readDirection(hour),
-      310,
-    );
-    expect(
-      levels.firstWhere((l) => l.pressureHPa == 500).readDirection(hour),
-      isNull,
-    );
-  });
-
-  test('Open-Meteo payload carries the levels and the grid elevation', () {
-    final data = OpenMeteoProvider.parse({
-      'elevation': 1500.0,
-      'current': {'time': '2026-09-14T10:00'},
-      'hourly': {
-        'time': ['2026-09-14T10:00', '2026-09-14T11:00'],
-        'wind_speed_10m': [10.0, 12.0],
-        'wind_speed_950hPa': [20.0, 22.0],
-        'wind_speed_500hPa': [60.0, 62.0],
-        'wind_direction_950hPa': [200.0, 210.0],
-        'wind_direction_500hPa': [250.0, 260.0],
-        'wind_direction_80m': [190.0, 195.0],
-      },
-      'daily': {
-        'time': ['2026-09-14'],
-        'temperature_2m_max': [20.0],
-        'temperature_2m_min': [10.0],
-      },
+      // A high site drops the levels that would sit inside the terrain. The
+      // three above-ground levels always stay, whatever the elevation.
+      final highSite = windAloftLevels(elevationMeters: 1800);
+      expect(highSite.map((l) => l.metersAgl).take(3), [10, 80, 120]);
+      expect(
+        highSite
+            .where((l) => l.pressureHPa != null)
+            .every((l) => l.metersAgl >= 100),
+        isTrue,
+      );
+      expect(highSite.length, lessThan(seaLevel.length));
+      // 950 hPa (~540 m AMSL) is underground here, 500 hPa is not.
+      expect(highSite.any((l) => l.pressureHPa == 950), isFalse);
+      expect(highSite.any((l) => l.pressureHPa == 500), isTrue);
     });
 
-    expect(data.elevation, 1500);
-    expect(data.hourly.first.windSpeedByLevel, {950: 20, 500: 60});
-    expect(data.hourly.last.windSpeedByLevel, {950: 22, 500: 62});
-    expect(data.hourly.first.windDirectionByLevel, {950: 200, 500: 250});
-    expect(data.hourly.last.windDirectionByLevel, {950: 210, 500: 260});
-    expect(data.hourly.first.windDirection80m, 190);
-    expect(data.hourly.first.windDirection120m, isNull);
-  });
-
-  test('levels are converted together with the rest of the wind', () {
-    final metric = OpenMeteoProvider.parse({
-      'elevation': 0,
-      'current': {'time': '2026-09-14T10:00'},
-      'hourly': {
-        'time': ['2026-09-14T10:00'],
-        'wind_speed_10m': [10.0],
-        'wind_speed_500hPa': [40.0],
-        'wind_direction_500hPa': [240.0],
-      },
-      'daily': {
-        'time': ['2026-09-14'],
-        'temperature_2m_max': [20.0],
-        'temperature_2m_min': [10.0],
-      },
+    test('wind speeds are read per level from an hourly sample', () {
+      final hour = WeatherHour(
+        time: DateTime(2026, 9, 14, 10),
+        temperature: 20,
+        precipitation: 0,
+        precipProbability: 0,
+        windSpeed: 12,
+        windDirection: 270,
+        windGusts: 16,
+        windSpeed80m: 18,
+        windSpeed120m: 21,
+        windSpeedByLevel: const {950: 25, 700: 40},
+        kind: WeatherKind.clear,
+      );
+      final levels = windAloftLevels(elevationMeters: 0);
+      final at10 = levels.firstWhere((l) => l.metersAgl == 10);
+      final at120 = levels.firstWhere((l) => l.metersAgl == 120);
+      final at850 = levels.firstWhere(
+        (l) => l.pressureHPa == 850,
+        orElse: () => at10,
+      );
+      expect(at10.read(hour), 12);
+      expect(at120.read(hour), 21);
+      expect(at850.read(hour), isNull);
+      expect(levels.firstWhere((l) => l.pressureHPa == 700).read(hour), 40);
     });
-    expect(metric.hourly.first.windSpeedByLevel, {500: 40});
 
-    final imperial = toRequestedUnits(
-      metric,
-      const WeatherUnits(
-        temperature: TemperatureUnit.fahrenheit,
-        wind: WindSpeedUnit.mph,
-        precipitation: PrecipitationUnit.inch,
-      ),
-    );
-    expect(imperial.elevation, 0);
-    expect(imperial.hourly.first.windSpeedByLevel![500],
-        closeTo(40 / 1.609344, 0.001));
-    // Directions are angles: they survive a unit change untouched.
-    expect(imperial.hourly.first.windDirectionByLevel, {500: 240});
+    test('wind directions are read per level for the grid arrows', () {
+      final hour = WeatherHour(
+        time: DateTime(2026, 9, 14, 10),
+        temperature: 20,
+        precipitation: 0,
+        precipProbability: 0,
+        windSpeed: 12,
+        windDirection: 270,
+        windGusts: 16,
+        windSpeed80m: 18,
+        windSpeed120m: 21,
+        windDirection80m: 280,
+        windDirectionByLevel: const {700: 310},
+        kind: WeatherKind.clear,
+      );
+      final levels = windAloftLevels(elevationMeters: 0);
+      double? directionAt(int meters) =>
+          levels.firstWhere((l) => l.metersAgl == meters).readDirection(hour);
+
+      expect(directionAt(10), 270);
+      expect(directionAt(80), 280);
+      // Levels the payload does not carry keep a null direction, so the grid
+      // simply omits the arrow instead of pointing north.
+      expect(directionAt(120), isNull);
+      expect(
+        levels.firstWhere((l) => l.pressureHPa == 700).readDirection(hour),
+        310,
+      );
+      expect(
+        levels.firstWhere((l) => l.pressureHPa == 500).readDirection(hour),
+        isNull,
+      );
+    });
+
+    test('Open-Meteo payload carries the levels and the grid elevation', () {
+      final data = OpenMeteoProvider.parse({
+        'elevation': 1500.0,
+        'current': {'time': '2026-09-14T10:00'},
+        'hourly': {
+          'time': ['2026-09-14T10:00', '2026-09-14T11:00'],
+          'wind_speed_10m': [10.0, 12.0],
+          'wind_speed_950hPa': [20.0, 22.0],
+          'wind_speed_500hPa': [60.0, 62.0],
+          'wind_direction_950hPa': [200.0, 210.0],
+          'wind_direction_500hPa': [250.0, 260.0],
+          'wind_direction_80m': [190.0, 195.0],
+        },
+        'daily': {
+          'time': ['2026-09-14'],
+          'temperature_2m_max': [20.0],
+          'temperature_2m_min': [10.0],
+        },
+      });
+
+      expect(data.elevation, 1500);
+      expect(data.hourly.first.windSpeedByLevel, {950: 20, 500: 60});
+      expect(data.hourly.last.windSpeedByLevel, {950: 22, 500: 62});
+      expect(data.hourly.first.windDirectionByLevel, {950: 200, 500: 250});
+      expect(data.hourly.last.windDirectionByLevel, {950: 210, 500: 260});
+      expect(data.hourly.first.windDirection80m, 190);
+      expect(data.hourly.first.windDirection120m, isNull);
+    });
+
+    test('levels are converted together with the rest of the wind', () {
+      final metric = OpenMeteoProvider.parse({
+        'elevation': 0,
+        'current': {'time': '2026-09-14T10:00'},
+        'hourly': {
+          'time': ['2026-09-14T10:00'],
+          'wind_speed_10m': [10.0],
+          'wind_speed_500hPa': [40.0],
+          'wind_direction_500hPa': [240.0],
+        },
+        'daily': {
+          'time': ['2026-09-14'],
+          'temperature_2m_max': [20.0],
+          'temperature_2m_min': [10.0],
+        },
+      });
+      expect(metric.hourly.first.windSpeedByLevel, {500: 40});
+
+      final imperial = toRequestedUnits(
+        metric,
+        const WeatherUnits(
+          temperature: TemperatureUnit.fahrenheit,
+          wind: WindSpeedUnit.mph,
+          precipitation: PrecipitationUnit.inch,
+        ),
+      );
+      expect(imperial.elevation, 0);
+      expect(
+        imperial.hourly.first.windSpeedByLevel![500],
+        closeTo(40 / 1.609344, 0.001),
+      );
+      // Directions are angles: they survive a unit change untouched.
+      expect(imperial.hourly.first.windDirectionByLevel, {500: 240});
+    });
+
+    test('parses pressure-level temperature/dew point and freezing level', () {
+      final data = OpenMeteoProvider.parse({
+        'elevation': 1200.0,
+        'current': {'time': '2026-09-14T10:00'},
+        'hourly': {
+          'time': ['2026-09-14T10:00'],
+          'temperature_2m': [18.0],
+          'dew_point_2m': [9.0],
+          'temperature_850hPa': [8.0],
+          'dew_point_850hPa': [2.0],
+          'geopotential_height_850hPa': [1500.0],
+          'temperature_500hPa': [-12.0],
+          'dew_point_500hPa': [-20.0],
+          'geopotential_height_500hPa': [5600.0],
+          'freezing_level_height': [3100.0],
+        },
+        'daily': {
+          'time': ['2026-09-14'],
+          'temperature_2m_max': [22.0],
+          'temperature_2m_min': [10.0],
+        },
+      });
+      final h = data.hourly.single;
+      expect(h.dewPoint, 9.0);
+      expect(h.dewPointByLevel, {850: 2.0, 500: -20.0});
+      expect(h.temperatureByLevel, {850: 8.0, 500: -12.0});
+      expect(h.geopotentialHeightByLevel, {850: 1500.0, 500: 5600.0});
+      expect(h.freezingLevel, 3100.0);
+    });
   });
-});
 }

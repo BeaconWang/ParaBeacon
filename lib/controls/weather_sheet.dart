@@ -93,6 +93,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   Timer? _searchDebounce;
+  bool _searchExpanded = false;
   bool _searching = false;
   bool _searchFailed = false;
   List<GeocodedPlace> _searchResults = const [];
@@ -111,6 +112,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(_onSearchFocusChanged);
     _favorites.addListener(_onFavoritesChanged);
     _favorites.load();
     _load();
@@ -119,6 +121,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchFocus.removeListener(_onSearchFocusChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     _dailyGlanceScroll.dispose();
@@ -128,6 +131,29 @@ class _WeatherSheetState extends State<_WeatherSheet> {
 
   void _onFavoritesChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onSearchFocusChanged() {
+    if (!mounted) return;
+    if (_searchFocus.hasFocus) {
+      if (!_searchExpanded) setState(() => _searchExpanded = true);
+      return;
+    }
+    _searchDebounce?.cancel();
+    setState(() {
+      _searchExpanded = false;
+      _searchResults = const [];
+      _searchFailed = false;
+      _searching = false;
+    });
+  }
+
+  /// Expands the top bar into a full-width search line and focuses it.
+  void _openSearch() {
+    setState(() => _searchExpanded = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
   }
 
   // ── Data loading ─────────────────────────────────────────────────────────
@@ -278,6 +304,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   }
 
   Future<void> _runSearch(String query) async {
+    if (!_searchExpanded) return;
     setState(() {
       _searching = true;
       _searchFailed = false;
@@ -289,13 +316,13 @@ class _WeatherSheetState extends State<_WeatherSheet> {
         lat: _lat ?? 0,
         lon: _lon ?? 0,
       );
-      if (!mounted) return;
+      if (!mounted || !_searchExpanded) return;
       setState(() {
         _searching = false;
         _searchResults = results;
       });
     } on WeatherException {
-      if (!mounted) return;
+      if (!mounted || !_searchExpanded) return;
       setState(() {
         _searching = false;
         _searchFailed = true;
@@ -619,42 +646,49 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   Widget _buildTopBar(AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
-      child: Row(
-        children: [
-          Expanded(child: _buildSearchField(l10n)),
-          _actionButton(
-            icon: _locating ? null : Icons.my_location,
-            busy: _locating,
-            tooltip: l10n.mapPickerMyLocation,
-            onPressed: _locating ? null : _useCurrentLocation,
-          ),
-          _actionButton(
-            icon: Icons.pin_drop_outlined,
-            tooltip: l10n.weatherPickOnMap,
-            onPressed: _pickOnMap,
-          ),
-          _buildMapSourceButton(l10n),
-          _buildFavoritesButton(l10n),
-          _actionButton(
-            icon: Icons.straighten,
-            color: _refetching ? Colors.orangeAccent : Colors.white70,
-            tooltip: l10n.weatherUnits,
-            onPressed: _showUnitsSheet,
-          ),
-          _actionButton(
-            icon: Icons.refresh,
-            tooltip: l10n.weatherRefresh,
-            onPressed: _phase == _Phase.loading
-                ? null
-                : () => _load(keepLocation: true),
-          ),
-          _actionButton(
-            icon: Icons.close,
-            tooltip: l10n.close,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
+      child: _searchExpanded
+          ? Row(children: [Expanded(child: _buildSearchField(l10n))])
+          : Row(
+              children: [
+                _actionButton(
+                  icon: Icons.search,
+                  tooltip: l10n.weatherSearchHint,
+                  onPressed: _openSearch,
+                ),
+                const Spacer(),
+                _actionButton(
+                  icon: _locating ? null : Icons.my_location,
+                  busy: _locating,
+                  tooltip: l10n.mapPickerMyLocation,
+                  onPressed: _locating ? null : _useCurrentLocation,
+                ),
+                _actionButton(
+                  icon: Icons.pin_drop_outlined,
+                  tooltip: l10n.weatherPickOnMap,
+                  onPressed: _pickOnMap,
+                ),
+                _buildMapSourceButton(l10n),
+                _buildFavoritesButton(l10n),
+                _actionButton(
+                  icon: Icons.straighten,
+                  color: _refetching ? Colors.orangeAccent : Colors.white70,
+                  tooltip: l10n.weatherUnits,
+                  onPressed: _showUnitsSheet,
+                ),
+                _actionButton(
+                  icon: Icons.refresh,
+                  tooltip: l10n.weatherRefresh,
+                  onPressed: _phase == _Phase.loading
+                      ? null
+                      : () => _load(keepLocation: true),
+                ),
+                _actionButton(
+                  icon: Icons.close,
+                  tooltip: l10n.close,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
     );
   }
 
@@ -836,6 +870,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
               focusNode: _searchFocus,
               style: const TextStyle(color: Colors.white, fontSize: 14),
               textInputAction: TextInputAction.search,
+              onTapOutside: (_) => _searchFocus.unfocus(),
               onSubmitted: _runSearch,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(

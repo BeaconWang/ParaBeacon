@@ -93,6 +93,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   Timer? _searchDebounce;
+  int _searchSeq = 0;
   bool _searchExpanded = false;
   bool _searching = false;
   bool _searchFailed = false;
@@ -140,6 +141,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       return;
     }
     _searchDebounce?.cancel();
+    _searchSeq++;
     setState(() {
       _searchExpanded = false;
       _searchResults = const [];
@@ -291,6 +293,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
     if (value.trim().isEmpty) {
+      _searchSeq++;
       setState(() {
         _searchResults = const [];
         _searchFailed = false;
@@ -303,8 +306,18 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     });
   }
 
+  /// Keyboard "search" action: skip the debounce and query right away while
+  /// keeping the field focused so the results stay visible and selectable.
+  void _onSearchSubmitted(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) return;
+    _runSearch(query);
+  }
+
   Future<void> _runSearch(String query) async {
     if (!_searchExpanded) return;
+    final seq = ++_searchSeq;
     setState(() {
       _searching = true;
       _searchFailed = false;
@@ -316,13 +329,13 @@ class _WeatherSheetState extends State<_WeatherSheet> {
         lat: _lat ?? 0,
         lon: _lon ?? 0,
       );
-      if (!mounted || !_searchExpanded) return;
+      if (!mounted || !_searchExpanded || seq != _searchSeq) return;
       setState(() {
         _searching = false;
         _searchResults = results;
       });
     } on WeatherException {
-      if (!mounted || !_searchExpanded) return;
+      if (!mounted || !_searchExpanded || seq != _searchSeq) return;
       setState(() {
         _searching = false;
         _searchFailed = true;
@@ -332,6 +345,8 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   }
 
   void _selectPlace(GeocodedPlace place) {
+    _searchDebounce?.cancel();
+    _searchSeq++;
     _searchFocus.unfocus();
     setState(() {
       _searchResults = const [];
@@ -875,7 +890,10 @@ class _WeatherSheetState extends State<_WeatherSheet> {
               style: const TextStyle(color: Colors.white, fontSize: 14),
               textInputAction: TextInputAction.search,
               onTapOutside: (_) => _searchFocus.unfocus(),
-              onSubmitted: _runSearch,
+              // Keep focus: the default submit behavior unfocuses on search,
+              // which would collapse the bar and hide the results.
+              onEditingComplete: () {},
+              onSubmitted: _onSearchSubmitted,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
                 isDense: true,

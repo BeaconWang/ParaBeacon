@@ -70,6 +70,16 @@ void main() {
             controls.map((control) => control.instanceId).toSet().length,
             controls.length,
           );
+          expect(controls.map((control) => control.col).reduce(_min), 0);
+          expect(controls.map((control) => control.row).reduce(_min), 0);
+          expect(
+            controls.map((control) => control.col + control.cols).reduce(_max),
+            cols,
+          );
+          expect(
+            controls.map((control) => control.row + control.rows).reduce(_max),
+            rows,
+          );
 
           for (var i = 0; i < controls.length; i++) {
             final control = controls[i];
@@ -97,6 +107,47 @@ void main() {
       );
     }
   }
+
+  test('rescaleControls stretches an offset layout to fill the page', () {
+    PlacedControl control(
+      String id,
+      String typeId,
+      int col,
+      int row,
+      int cols,
+      int rows,
+    ) => PlacedControl(
+      instanceId: id,
+      type: ControlCatalog.byId(typeId)!,
+      col: col,
+      row: row,
+      cols: cols,
+      rows: rows,
+    );
+
+    var sequence = 0;
+    final controls = DashboardPageTemplates.rescaleControls(
+      sourceControls: [
+        control('ctrl_0', 'vario', 2, 3, 4, 5),
+        control('ctrl_1', 'altitude', 6, 3, 4, 5),
+      ],
+      viewport: const Size(384, 832),
+      gridSize: 32,
+      nextInstanceId: () => 'rescaled_${sequence++}',
+    );
+
+    expect(controls, hasLength(2));
+    expect(controls.map((control) => control.col).reduce(_min), 0);
+    expect(controls.map((control) => control.row).reduce(_min), 0);
+    expect(
+      controls.map((control) => control.col + control.cols).reduce(_max),
+      12,
+    );
+    expect(
+      controls.map((control) => control.row + control.rows).reduce(_max),
+      26,
+    );
+  });
 
   testWidgets('edit menu lists the pages of the selected server layout', (
     tester,
@@ -192,3 +243,6 @@ void main() {
     expect(find.byType(DropdownButton<PageLayoutTemplate>), findsNothing);
   });
 }
+
+int _min(int a, int b) => a < b ? a : b;
+int _max(int a, int b) => a > b ? a : b;

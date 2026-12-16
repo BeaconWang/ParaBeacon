@@ -236,12 +236,36 @@ class _DashGridPageState extends State<DashGridPage> {
 
   /// Replaces the live dashboard and resets transient state after an import or
   /// restore.
-  void _applyLayout(SavedLayout saved) {
+  ///
+  /// With [fitToViewport], every page's controls are rescaled so the layout
+  /// fills the current screen regardless of the resolution it was authored on.
+  void _applyLayout(SavedLayout saved, {bool fitToViewport = false}) {
     _pageIndicatorHideTimer?.cancel();
+    final List<DashPage> pages;
+    if (fitToViewport) {
+      final viewport = MediaQuery.sizeOf(context);
+      var nextControlSeq = 0;
+      pages = [
+        for (final page in saved.pages)
+          DashPage(
+            id: page.id,
+            icon: page.icon,
+            title: page.title,
+            controls: DashboardPageTemplates.rescaleControls(
+              sourceControls: page.controls,
+              viewport: viewport,
+              gridSize: saved.gridSize,
+              nextInstanceId: () => 'ctrl_${nextControlSeq++}',
+            ),
+          ),
+      ];
+    } else {
+      pages = saved.pages;
+    }
     setState(() {
       _pages
         ..clear()
-        ..addAll(saved.pages);
+        ..addAll(pages);
       _gridSize = saved.gridSize;
       _currentPage = saved.currentPage;
       _selectedControlId = null;
@@ -307,7 +331,7 @@ class _DashGridPageState extends State<DashGridPage> {
       ),
       onApplyLayout: (layout) async {
         if (!mounted) return;
-        _applyLayout(layout);
+        _applyLayout(layout, fitToViewport: true);
         await LayoutStore.instance.flush(
           pages: _pages,
           gridSize: _gridSize,
@@ -343,20 +367,14 @@ class _DashGridPageState extends State<DashGridPage> {
       return;
     }
     final source = layout.pages[pageIndex];
-    // Controls get fresh instance ids: the applied page usually comes from
-    // another dashboard, so its ids may already exist on the remaining pages.
-    final controls = <PlacedControl>[
-      for (final control in source.controls)
-        PlacedControl(
-          instanceId: 'ctrl_${_controlSeq++}',
-          type: control.type,
-          col: control.col,
-          row: control.row,
-          cols: control.cols,
-          rows: control.rows,
-          settings: Map<String, dynamic>.from(control.settings),
-        ),
-    ];
+    // Controls get fresh instance ids and are rescaled to fill the current
+    // page regardless of the source layout's resolution.
+    final controls = DashboardPageTemplates.rescaleControls(
+      sourceControls: source.controls,
+      viewport: MediaQuery.sizeOf(context),
+      gridSize: _gridSize,
+      nextInstanceId: () => 'ctrl_${_controlSeq++}',
+    );
     setState(() {
       final target = _pages[_currentPage];
       target
@@ -1508,7 +1526,7 @@ class _DashGridPageState extends State<DashGridPage> {
       return;
     }
     if (!mounted) return;
-    _applyLayout(layout);
+    _applyLayout(layout, fitToViewport: true);
     await LayoutStore.instance.flush(
       pages: _pages,
       gridSize: _gridSize,

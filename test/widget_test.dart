@@ -142,8 +142,8 @@ void main() {
                         {
                           'instanceId': 'ctrl_0',
                           'typeId': 'vario',
-                          'col': 0,
-                          'row': 0,
+                          'col': 2,
+                          'row': 3,
                           'cols': 4,
                           'rows': 4,
                           'settings': <String, dynamic>{},
@@ -196,7 +196,12 @@ void main() {
     expect(pages.map((page) => page['title']), ['Flight', 'Map']);
     final controls = pages.first['controls'] as List<dynamic>;
     expect(controls, hasLength(1));
-    expect((controls.single as Map<String, dynamic>)['typeId'], 'vario');
+    final control = controls.single as Map<String, dynamic>;
+    expect(control['typeId'], 'vario');
+    expect(control['col'], 0);
+    expect(control['row'], 0);
+    expect(control['cols'], 12);
+    expect(control['rows'], 26);
   });
 
   testWidgets('a populated single page does not prompt for templates', (

@@ -67,9 +67,23 @@ class DashboardPageTemplates {
     required Size viewport,
     required double gridSize,
     required String Function() nextInstanceId,
-  }) => _createControls(
+  }) => rescaleControls(
     sourceControls: template.sourceControls,
-    compactPriority: _compactPriorityFor(template.sourceControls),
+    viewport: viewport,
+    gridSize: gridSize,
+    nextInstanceId: nextInstanceId,
+  );
+
+  /// Rescales [sourceControls] onto the device grid, stretching their bounding
+  /// box to fill the whole page regardless of the source resolution.
+  static List<PlacedControl> rescaleControls({
+    required List<PlacedControl> sourceControls,
+    required Size viewport,
+    required double gridSize,
+    required String Function() nextInstanceId,
+  }) => _createControls(
+    sourceControls: sourceControls,
+    compactPriority: _compactPriorityFor(sourceControls),
     viewport: viewport,
     gridSize: gridSize,
     nextInstanceId: nextInstanceId,
@@ -146,7 +160,8 @@ class DashboardPageTemplates {
 
   static Map<int, int>? _mapEdges(List<int> edges, int targetExtent) {
     if (edges.length < 2 || targetExtent < edges.length - 1) return null;
-    final sourceExtent = edges.last;
+    final firstEdge = edges.first;
+    final sourceExtent = edges.last - firstEdge;
     if (sourceExtent <= 0) return null;
 
     final mapped = <int, int>{};
@@ -154,7 +169,8 @@ class DashboardPageTemplates {
       final edge = edges[index];
       final minValue = index == 0 ? 0 : mapped[edges[index - 1]]! + 1;
       final maxValue = targetExtent - (edges.length - index - 1);
-      final preferred = (edge * targetExtent / sourceExtent).round();
+      final preferred = ((edge - firstEdge) * targetExtent / sourceExtent)
+          .round();
       mapped[edge] = preferred.clamp(minValue, maxValue);
     }
     return mapped;

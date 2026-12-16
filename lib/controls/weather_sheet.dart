@@ -2,11 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../data/flight_data_provider.dart';
+import '../data/gcj02.dart';
 import '../data/geocoding_service.dart';
+import '../data/map_tile_cache.dart';
+import '../data/offline_tiles_service.dart';
 import '../data/weather_service.dart';
 import '../data/weather_service_manager.dart';
 import '../data/weather_favorites.dart';
@@ -21,6 +26,7 @@ import '../l10n/app_localizations.dart';
 import 'app_notice.dart';
 import 'desktop_scrolling.dart';
 import 'favorite_rename_dialog.dart';
+import 'map_control.dart' show MapTileSource, MapTileSources;
 import 'map_picker_sheet.dart';
 import 'sheet_notice_host.dart';
 
@@ -74,6 +80,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
 
   // View / interaction state.
   int? _selectedHour; // null = "now" (current conditions)
+  String _mapSourceId = MapPickerDefaults.tileSourceId;
   _BottomTab _bottomTab = _BottomTab.hourly;
   WeatherModel _model = WeatherModel.bestMatch;
   int _pastDays = 0;
@@ -320,7 +327,11 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       initialTileSourceId: MapPickerDefaults.tileSourceId,
       resolveCurrentLocation: _resolveCurrentFix,
     );
-    if (!mounted || picked == null) return;
+    if (!mounted) return;
+    // The picker may have changed the basemap; mirror it behind the forecast.
+    final sourceId = MapPickerDefaults.tileSourceId;
+    if (sourceId != _mapSourceId) setState(() => _mapSourceId = sourceId);
+    if (picked == null) return;
     _applyLocation(picked.$1, picked.$2);
     await _load(keepLocation: true);
   }
@@ -543,34 +554,61 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     return AnimatedBuilder(
       animation: WeatherUnitSettings.instance,
       builder: (context, _) {
-        // Static deep-sky backdrop (replaces the old animated background);
-        // keeps the white foreground chrome readable.
-        return DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0C1B3A), Color(0xFF040917)],
-            ),
-          ),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTopBar(l10n),
-                if (_searchResults.isNotEmpty || _searchFailed)
-                  _buildSearchResults(l10n),
-                Expanded(
-                  child: switch (_phase) {
-                    _Phase.loading => _buildLoading(l10n),
-                    _Phase.error => _buildError(l10n),
-                    _Phase.ready => _buildReady(l10n),
-                  },
+        final lat = _lat;
+        final lon = _lon;
+        final sourceId = _mapSourceId;
+        final showMap =
+            lat != null && lon != null && !MapTileSources.byId(sourceId).isNone;
+        // Map backdrop centred on the forecast location, darkened by a scrim
+        // so the white foreground chrome stays readable.
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF0C1B3A), Color(0xFF040917)],
                 ),
-                _buildBottomPanel(l10n),
-              ],
+              ),
             ),
-          ),
+            if (showMap)
+              _WeatherMapBackground(lat: lat, lon: lon, sourceId: sourceId),
+            if (showMap)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x99101F3F),
+                      Color(0xB30C1B3A),
+                      Color(0xE6040917),
+                    ],
+                    stops: [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+            SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildTopBar(l10n),
+                  if (_searchResults.isNotEmpty || _searchFailed)
+                    _buildSearchResults(l10n),
+                  Expanded(
+                    child: switch (_phase) {
+                      _Phase.loading => _buildLoading(l10n),
+                      _Phase.error => _buildError(l10n),
+                      _Phase.ready => _buildReady(l10n),
+                    },
+                  ),
+                  _buildBottomPanel(l10n),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );
@@ -595,6 +633,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
             tooltip: l10n.weatherPickOnMap,
             onPressed: _pickOnMap,
           ),
+          _buildMapSourceButton(l10n),
           _buildFavoritesButton(l10n),
           _actionButton(
             icon: Icons.straighten,
@@ -619,7 +658,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     );
   }
 
-  /// Compact top-bar action: the bar carries six actions next to the search
+  /// Compact top-bar action: the bar carries seven actions next to the search
   /// field, so the default IconButton padding would overflow narrow screens.
   Widget _actionButton({
     required IconData? icon,
@@ -647,6 +686,55 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       onPressed: onPressed,
     );
   }
+
+  /// Basemap picker for the map backdrop. Shares the weather map picker's
+  /// remembered source so both screens stay on the same basemap.
+  Widget _buildMapSourceButton(AppLocalizations l10n) {
+    return PopupMenuButton<String>(
+      tooltip: l10n.settingMapSource,
+      color: const Color(0xE6101B33),
+      padding: EdgeInsets.zero,
+      position: PopupMenuPosition.under,
+      initialValue: _mapSourceId,
+      onSelected: (id) {
+        if (id == _mapSourceId) return;
+        MapPickerDefaults.rememberSource(id);
+        setState(() => _mapSourceId = id);
+      },
+      itemBuilder: (context) => [
+        for (final s in MapTileSources.all)
+          PopupMenuItem<String>(
+            value: s.id,
+            child: Text(
+              _sourceLabel(l10n, s.id),
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+          ),
+      ],
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Icon(
+          Icons.layers_outlined,
+          size: 22,
+          color: Colors.white70,
+        ),
+      ),
+    );
+  }
+
+  String _sourceLabel(AppLocalizations l10n, String id) => switch (id) {
+    'none' => l10n.settingMapSourceNone,
+    'osm' => l10n.settingMapSourceOsm,
+    'osmfr' => l10n.settingMapSourceOsmFr,
+    'carto-dark' => l10n.settingMapSourceCartoDark,
+    'carto-voyager' => l10n.settingMapSourceCartoVoyager,
+    'google' => l10n.settingMapSourceGoogle,
+    'google-sat' => l10n.settingMapSourceGoogleSat,
+    'amap' => l10n.settingMapSourceAmap,
+    'amap-sat' => l10n.settingMapSourceAmapSat,
+    _ => MapTileSources.byId(id).label,
+  };
 
   /// Favorites menu: save/un-save the active location, plus the saved list
   /// (tap an entry to load its forecast).
@@ -1321,6 +1409,10 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     final parts = <String>[];
     if (data != null) {
       parts.add(l10n.weatherSourceBy(data.source ?? 'Open-Meteo'));
+    }
+    final mapSource = MapTileSources.byId(_mapSourceId);
+    if (!mapSource.isNone && mapSource.attribution.isNotEmpty) {
+      parts.add(mapSource.attribution);
     }
     final coords = _coordsLabel();
     if (coords.isNotEmpty) parts.add(coords);
@@ -3241,4 +3333,124 @@ Color _gustHeatColor(double kmh) {
   if (kmh < 45) return const Color(0xFFFFCA28);
   if (kmh < 60) return const Color(0xFFFF9800);
   return const Color(0xFFEF5350);
+}
+
+/// Decorative basemap behind the weather sheet, centred on the forecast
+/// location. Purely ambient: it ignores pointers so the forecast panels keep
+/// receiving every gesture.
+class _WeatherMapBackground extends StatefulWidget {
+  const _WeatherMapBackground({
+    required this.lat,
+    required this.lon,
+    required this.sourceId,
+  });
+
+  final double lat;
+  final double lon;
+  final String sourceId;
+
+  @override
+  State<_WeatherMapBackground> createState() => _WeatherMapBackgroundState();
+}
+
+class _WeatherMapBackgroundState extends State<_WeatherMapBackground> {
+  static const double _zoom = 10;
+
+  final MapController _map = MapController();
+  MapTileCacheProvider? _onlineTileProvider;
+  OfflineFirstTileProvider? _offlineFirstTileProvider;
+  bool _ready = false;
+
+  MapTileCacheProvider get _cachedTileProvider =>
+      _onlineTileProvider ??= MapTileCacheProvider();
+
+  OfflineFirstTileProvider get _tileProvider => _offlineFirstTileProvider ??=
+      OfflineFirstTileProvider(onlineProvider: _cachedTileProvider);
+
+  MapTileSource get _src => MapTileSources.byId(widget.sourceId);
+
+  bool get _offlineActive => OfflineTilesService.instance.isActive;
+
+  /// Forecast position in the basemap's coordinate system (GCJ-02 for the
+  /// Chinese providers unless offline tiles are active).
+  LatLng get _displayCenter {
+    if (_offlineActive || !_src.requiresGcjShift) {
+      return LatLng(widget.lat, widget.lon);
+    }
+    final p = Gcj02.wgsToGcj(widget.lat, widget.lon);
+    return LatLng(p[0], p[1]);
+  }
+
+  @override
+  void didUpdateWidget(covariant _WeatherMapBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lat != widget.lat ||
+        oldWidget.lon != widget.lon ||
+        oldWidget.sourceId != widget.sourceId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_ready) return;
+        _map.move(_displayCenter, _zoom);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: OfflineTilesService.instance.revision,
+      builder: (context, _, _) {
+        final offlineActive = _offlineActive;
+        final src = _src;
+        final displayCenter = _displayCenter;
+        return IgnorePointer(
+          child: FlutterMap(
+            mapController: _map,
+            options: MapOptions(
+              initialCenter: displayCenter,
+              initialZoom: _zoom,
+              minZoom: 2,
+              maxZoom: src.maxZoom,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.none,
+              ),
+              onMapReady: () {
+                _ready = true;
+                _map.move(_displayCenter, _zoom);
+              },
+            ),
+            children: [
+              TileLayer(
+                key: ValueKey<String>(
+                  'weather-tiles-${src.id}-${offlineActive ? OfflineTilesService.instance.activeFileName : 'online'}-r${OfflineTilesService.instance.revision.value}',
+                ),
+                tileProvider: _tileProvider,
+                urlTemplate: src.isNone ? null : src.urlTemplate,
+                maxNativeZoom: offlineActive ? 19 : src.maxZoom.round(),
+                userAgentPackageName: 'com.beacon.parabeacon',
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: displayCenter,
+                    width: 18,
+                    height: 18,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF7CC4FF),
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black54, blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

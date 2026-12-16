@@ -12,6 +12,11 @@ import '../data/weather_service_manager.dart';
 import '../data/weather_favorites.dart';
 import '../data/weather_providers.dart' show WeatherModel;
 import '../data/weather_units.dart';
+import '../data/windy_weather/windy_adapter.dart';
+import '../data/windy_weather/windy_data.dart';
+import '../data/windy_weather/windy_display.dart';
+import '../data/windy_weather/windy_metrics.dart';
+import '../data/windy_weather/windy_table.dart';
 import '../l10n/app_localizations.dart';
 import 'app_notice.dart';
 import 'desktop_scrolling.dart';
@@ -2401,12 +2406,11 @@ class _WindAloftGrid extends StatelessWidget {
 
 // ── Hourly detail table ──────────────────────────────────────────────────────
 
-/// Windy-style hourly detail table for the bottom panel: a fixed label
-/// gutter plus one scrollable column per hour (hourly interval). Rows are
-/// the day header, hour + condition icon, temperature (tinted by the
-/// temperature palette), rain amount, wind speed, wind gusts (tinted by a
-/// Beaufort-like heat scale) and wind-direction arrows. Tapping a column
-/// selects that hour; the selected column gets the rounded selection box.
+/// Windy-style hourly detail table for the bottom panel. Rows, row heights,
+/// cell formatting, unit conversions and colour gradients are produced by the
+/// ported Windy forecast-table logic (`windyRowsFor`, `WindyRowDef`,
+/// `WindyRowRenderer`, `windySlicePayload`), driven by an adapter that maps
+/// ParaBeacon's unified hourly model into Windy's canonical columns.
 class _HourlyDetailTable extends StatefulWidget {
   const _HourlyDetailTable({
     required this.hours,
@@ -2415,41 +2419,32 @@ class _HourlyDetailTable extends StatefulWidget {
     this.currentTime,
   });
 
-  /// The full hourly series (may include `past_days` history, rendered
-  /// dimmed before [currentTime]).
+  /// The full hourly series (may include past days; the Windy day-slicing
+  /// logic trims it to the current/forecast days).
   final List<WeatherHour> hours;
 
-  /// The provider's current time (location-local): the table auto-scrolls
-  /// here and dims earlier hours.
+  /// The provider's current time (location-local): used to place the initial
+  /// scroll position via Windy's timestamp→px mapping.
   final DateTime? currentTime;
 
-  /// Selected hour index.
+  /// Selected hour index (into [hours]).
   final int selectedIndex;
 
-  /// Reports the tapped hour index.
+  /// Reports the tapped hour index (into [hours]).
   final ValueChanged<int> onSelect;
 
-  // Row heights (mirrored by the gutter). Kept tight so the panel steals as
-  // little map as possible while still showing every row.
-  static const double _headerH = 15;
-  static const double _hourH = 14;
-  static const double _iconH = 20;
-  static const double _tempH = 20;
-  static const double _rainH = 19;
-  static const double _windH = 18;
-  static const double _gustH = 18;
-  static const double _dirH = 18;
-
-  /// Total table height (gutter and columns share the same rows).
-  static const double tableHeight =
-      _headerH + _hourH + _iconH + _tempH + _rainH + _windH + _gustH + _dirH;
+  /// Windy day-header row height (`tr--days`).
+  static const double _headerH = 28;
 
   /// Fixed label gutter width.
   static const double _gutterWidth = 80;
 
-  /// Per-hour column width. Narrow enough that a 3-digit wind value and a
-  /// negative temperature still fit on one line (see the cell text styles).
-  static const double _colWidth = 32;
+  /// Windy td width for mobile/tablet (`Tt = isMobileOrTablet ? 34 : 30`).
+  static const double _colWidth = 34;
+
+  /// Day header (28) + Windy "table" row heights:
+  /// hour 23 + icon 30 + temp 22 + rain 22 + wind 20 + gust 16 + windDir 20.
+  static const double tableHeight = 181;
 
   @override
   State<_HourlyDetailTable> createState() => _HourlyDetailTableState();
@@ -2459,43 +2454,35 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
   final ScrollController _scroll = ScrollController();
   bool _autoScrolled = false;
 
-  /// Index of the first hour at-or-after the provider's current time.
-  int get _nowIndex {
-    final t = widget.currentTime;
-    if (t == null) return -1;
-    return widget.hours.indexWhere((h) => !h.time.isBefore(t));
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _scheduleAutoScroll();
-  }
-
   @override
   void didUpdateWidget(_HourlyDetailTable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.hours != widget.hours) {
+    if (oldWidget.hours != widget.hours ||
+        oldWidget.currentTime != widget.currentTime) {
       _autoScrolled = false;
-      _scheduleAutoScroll();
     }
   }
 
-  /// Centers "now" in the viewport on first layout (and after a reload).
-  void _scheduleAutoScroll() {
+  void _scheduleAutoScroll(WindyTablePayload payload) {
+    if (_autoScrolled) return;
+    _autoScrolled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _autoScrolled || !_scroll.hasClients) return;
-      final now = _nowIndex;
-      if (now < 0) return;
-      final target =
-          (now * _HourlyDetailTable._colWidth -
-                  _scroll.position.viewportDimension / 2)
-              .clamp(
-                0.0,
-                math.max(0, _scroll.position.maxScrollExtent).toDouble(),
-              );
+      if (!mounted || !_scroll.hasClients) {
+        _autoScrolled = false;
+        return;
+      }
+      final now = widget.currentTime;
+      double target = 0;
+      if (now != null) {
+        final nowTs = windyHourTs(now);
+        final px = windyTimestampToPx(payload, nowTs);
+        target = px - _scroll.position.viewportDimension / 2;
+      }
+      target = target.clamp(
+        0.0,
+        math.max(0, _scroll.position.maxScrollExtent).toDouble(),
+      );
       _scroll.jumpTo(target);
-      _autoScrolled = true;
     });
   }
 
@@ -2507,11 +2494,76 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.hours.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final units = WeatherUnitSettings.instance.units;
-    final now = _nowIndex;
+    if (widget.hours.isEmpty) return const SizedBox.shrink();
+
+    final is12h = !(MediaQuery.maybeOf(context)?.alwaysUse24HourFormat ?? true);
+    final forecast = windyFromWeatherHours(
+      widget.hours,
+      units,
+      currentTime: widget.currentTime,
+    );
+    final metrics = WindyMetricSet.fromUnits(units);
+    final options = WindyTableOptions(
+      display: windyDisplayTable,
+      step: 1,
+      days: 6,
+      tdWidth: _HourlyDetailTable._colWidth,
+      is12hFormat: is12h,
+      isMobileOrTablet: true,
+    );
+    final payload = windySlicePayload(
+      forecast,
+      options,
+      'forecast',
+      now: windyNowForHours(widget.currentTime),
+    );
+    if (payload.dataLength <= 0) return const SizedBox.shrink();
+    final dataLength = payload.dataLength;
+
+    final rows = windyRowsFor('ecmwf', windyDisplayTable);
+    final sliced = WindyForecastData(
+      header: forecast.header,
+      summary: payload.summary,
+      data: payload.data,
+      celestial: forecast.celestial,
+      type: 'forecast',
+    );
+    final rendered = <String, WindyRenderedRow>{};
+    for (final row in rows) {
+      final def = windyRowDefFor(row);
+      final renderer = WindyRowRenderer(
+        def: def,
+        metrics: metrics,
+        options: options,
+      );
+      rendered[row] = renderer.renderTableRow(sliced, forecast.header);
+    }
+
+    // Map sliced columns back to indices in the caller's hours list.
+    final tsCol = payload.data['ts'] ?? const <dynamic>[];
+    final tsToOrig = <int, int>{};
+    for (var i = 0; i < widget.hours.length; i++) {
+      tsToOrig[windyHourTs(widget.hours[i].time)] = i;
+    }
+    final origIndices = <int>[
+      for (final t in tsCol) tsToOrig[(t as num).toInt()] ?? -1,
+    ];
+    final selectedColumn = origIndices.indexOf(widget.selectedIndex);
+
+    _scheduleAutoScroll(payload);
+
+    final dayCol = payload.data['day'] ?? const <dynamic>[];
+    final dayStartFlags = <bool>[
+      for (var i = 0; i < dataLength; i++)
+        i == 0 || dayCol[i] != dayCol[math.max(i - 1, 0)],
+    ];
+    final daySegments = <String, int>{};
+    for (final key in payload.usedDays) {
+      daySegments[key] = payload.summary[key]?.segments ?? 0;
+    }
 
     return MouseWheelHScroll(
       controller: _scroll,
@@ -2522,15 +2574,24 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildGutter(l10n, units),
+              _buildGutter(l10n, units, rows),
               Expanded(
                 child: ListView.builder(
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
                   itemExtent: _HourlyDetailTable._colWidth,
-                  itemCount: widget.hours.length,
-                  itemBuilder: (context, i) =>
-                      _buildColumn(i, locale, units, now),
+                  itemCount: dataLength,
+                  itemBuilder: (context, i) => _buildColumn(
+                    i,
+                    rows,
+                    rendered,
+                    payload,
+                    origIndices,
+                    selectedColumn,
+                    locale,
+                    dayStartFlags[i],
+                    daySegments,
+                  ),
                 ),
               ),
             ],
@@ -2540,7 +2601,7 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
     );
   }
 
-  // ── Gutter (fixed row labels) ─────────────────────────────────────────────
+  // ── Gutter (fixed row labels, heights from Windy row definitions) ─────────
 
   Widget _gutterLabel(double height, String label, String? unit) {
     return SizedBox(
@@ -2549,14 +2610,15 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
         padding: const EdgeInsets.only(left: 6, right: 3),
         child: Row(
           children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white54, fontSize: 10),
+            if (label.isNotEmpty)
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white54, fontSize: 10),
+                ),
               ),
-            ),
             if (unit != null) ...[
               const SizedBox(width: 2),
               Text(
@@ -2570,74 +2632,97 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
     );
   }
 
-  Widget _buildGutter(AppLocalizations l10n, WeatherUnits units) {
+  Widget _buildGutter(
+    AppLocalizations l10n,
+    WeatherUnits units,
+    List<String> rows,
+  ) {
+    Widget rowLabel(String row) {
+      final height = windyRowDefFor(row).height;
+      if (row == rowIcon || row == rowIconSmall) {
+        return SizedBox(height: height);
+      }
+      final String label;
+      String? unit;
+      switch (row) {
+        case rowHour:
+        case rowHourNoSeparator:
+        case rowHourZulu:
+          label = l10n.weatherRowHours;
+          break;
+        case rowTemp:
+        case rowTempCombined:
+          label = l10n.weatherRowTemperature;
+          unit = units.temperature.symbol;
+          break;
+        case rowRain:
+          label = l10n.weatherRowRain;
+          unit = units.precipitation.symbol;
+          break;
+        case rowWind:
+          label = l10n.weatherRowWind;
+          unit = units.wind.symbol;
+          break;
+        case rowGust:
+          label = l10n.weatherRowGusts;
+          unit = units.wind.symbol;
+          break;
+        case rowWindDir:
+          label = l10n.weatherRowWindDir;
+          break;
+        default:
+          label = row;
+          break;
+      }
+      return _gutterLabel(height, label, unit);
+    }
+
     return SizedBox(
       width: _HourlyDetailTable._gutterWidth,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: _HourlyDetailTable._headerH),
-          // "Hours" spans the hour-label + icon rows.
-          SizedBox(
-            height: _HourlyDetailTable._hourH + _HourlyDetailTable._iconH,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6, right: 3),
-              child: Row(
-                children: [
-                  const Icon(Icons.schedule, size: 11, color: Colors.white54),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      l10n.weatherRowHours,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._tempH,
-            l10n.weatherRowTemperature,
-            units.temperature.symbol,
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._rainH,
-            l10n.weatherRowRain,
-            units.precipitation.symbol,
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._windH,
-            l10n.weatherRowWind,
-            units.wind.symbol,
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._gustH,
-            l10n.weatherRowGusts,
-            units.wind.symbol,
-          ),
-          _gutterLabel(_HourlyDetailTable._dirH, l10n.weatherRowWindDir, null),
+          for (final row in rows) rowLabel(row),
         ],
       ),
     );
   }
 
-  // ── Hour columns ──────────────────────────────────────────────────────────
+  // ── Columns ───────────────────────────────────────────────────────────────
 
-  Widget _buildColumn(int i, String locale, WeatherUnits units, int now) {
-    final h = widget.hours[i];
-    final sel = i == widget.selectedIndex;
-    final dayStart = i == 0 || widget.hours[i - 1].time.day != h.time.day;
-    final past = now >= 0 && i < now;
+  WindyRenderedCell? _cellFor(WindyRenderedRow? row, int column) {
+    if (row == null) return null;
+    for (final c in row.cells) {
+      if (c.column == column) return c;
+    }
+    if (column >= 0 && column < row.cells.length) return row.cells[column];
+    return null;
+  }
+
+  Widget _buildColumn(
+    int col,
+    List<String> rows,
+    Map<String, WindyRenderedRow> rendered,
+    WindyTablePayload payload,
+    List<int> origIndices,
+    int selectedColumn,
+    String locale,
+    bool dayStart,
+    Map<String, int> daySegments,
+  ) {
+    final selected = col == selectedColumn;
+    final dayKey = (payload.data['day']?[col] ?? '').toString();
+    final segments = daySegments[dayKey] ?? 0;
+    final dayEnd = _cellFor(rendered[rowHour], col)?.dayEnd ?? false;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => widget.onSelect(i),
+      onTap: () {
+        if (col < origIndices.length && origIndices[col] >= 0) {
+          widget.onSelect(origIndices[col]);
+        }
+      },
       child: SizedBox(
         width: _HourlyDetailTable._colWidth,
         child: Stack(
@@ -2645,86 +2730,13 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
           children: [
             Column(
               children: [
-                _headerCell(i, dayStart, locale),
-                _cell(
-                  _HourlyDetailTable._hourH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: Text(
-                    DateFormat('HH', locale).format(h.time),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
-                      color: sel ? Colors.orangeAccent : Colors.white70,
-                    ),
-                  ),
-                ),
-                _cell(
-                  _HourlyDetailTable._iconH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: Icon(
-                    kindIcon(h.kind, isDay: h.isDay ?? true),
-                    size: 15,
-                    color: Colors.orangeAccent,
-                  ),
-                ),
-                _cell(
-                  _HourlyDetailTable._tempH,
-                  dayStart: dayStart,
-                  past: past,
-                  band: _tempPaletteColor(
-                    WeatherUnits.temperatureToCelsius(
-                      h.temperature,
-                      units.temperature,
-                    ),
-                  ).withAlpha(44),
-                  child: Text(
-                    '${h.temperature.round()}°',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                _buildRainCell(h, units, dayStart, past),
-                _cell(
-                  _HourlyDetailTable._windH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: Text(
-                    '${h.windSpeed.round()}',
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                ),
-                _cell(
-                  _HourlyDetailTable._gustH,
-                  dayStart: dayStart,
-                  past: past,
-                  band: _gustHeatColor(
-                    WeatherUnits.windToKmh(h.windGusts, units.wind),
-                  ).withAlpha(190),
-                  child: Text(
-                    '${h.windGusts.round()}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                _cell(
-                  _HourlyDetailTable._dirH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: _WindArrow(direction: h.windDirection, size: 11),
-                ),
+                _headerCell(col, dayStart, dayEnd, dayKey, segments, locale),
+                for (final row in rows)
+                  _buildCell(row, col, _cellFor(rendered[row], col), payload,
+                      dayStart, dayEnd),
               ],
             ),
-            // Rounded selection box around the column body (below the day
-            // header), like Windy's hour cursor.
-            if (sel)
+            if (selected)
               Positioned(
                 top: _HourlyDetailTable._headerH,
                 left: 0,
@@ -2751,102 +2763,45 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
     );
   }
 
-  Widget _buildRainCell(
-    WeatherHour h,
-    WeatherUnits units,
+  Widget _headerCell(
+    int col,
     bool dayStart,
-    bool past,
+    bool dayEnd,
+    String dayKey,
+    int segments,
+    String locale,
   ) {
-    final v = h.precipitation;
-    final hasRain = v >= 0.05;
-    return _cell(
-      _HourlyDetailTable._rainH,
-      dayStart: dayStart,
-      past: past,
-      child: hasRain
-          ? Text(
-              v.toStringAsFixed(
-                units.precipitation == PrecipitationUnit.inch ? 2 : 1,
-              ),
-              style: const TextStyle(
-                color: Colors.lightBlueAccent,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-              ),
-            )
-          : null,
-      rainBar: hasRain
-          ? Colors.lightBlueAccent.withAlpha(
-              ((v / 4).clamp(0.12, 1.0) * 255).round(),
-            )
-          : null,
-    );
-  }
-
-  Widget _headerCell(int i, bool dayStart, String locale) {
-    if (!dayStart) return const SizedBox(height: _HourlyDetailTable._headerH);
-    final t = widget.hours[i].time;
+    Widget? title;
+    if (dayStart && segments > 3) {
+      final date = DateTime.tryParse(dayKey);
+      final label = date == null
+          ? dayKey
+          : '${DateFormat('EEE', locale).format(date).toUpperCase()} '
+                '${date.day}';
+      title = Positioned(
+        left: 4,
+        top: 0,
+        bottom: 0,
+        width: segments * _HourlyDetailTable._colWidth - 4,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       height: _HourlyDetailTable._headerH,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          const Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 1,
-            child: ColoredBox(color: Color(0x2EFFFFFF)),
-          ),
-          Positioned(
-            left: 4,
-            top: 0,
-            bottom: 0,
-            // Clip.none lets the label span the whole day's columns.
-            child: Center(
-              child: Text(
-                DateFormat('EEE d', locale).format(t).toUpperCase(),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cell(
-    double height, {
-    Widget? child,
-    Color? band,
-    Color? rainBar,
-    required bool dayStart,
-    required bool past,
-  }) {
-    return SizedBox(
-      height: height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (band != null) Positioned.fill(child: ColoredBox(color: band)),
-          if (rainBar != null)
-            Positioned(
-              left: 3,
-              right: 3,
-              bottom: 1,
-              child: Container(
-                height: 2.5,
-                decoration: BoxDecoration(
-                  color: rainBar,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
           if (dayStart)
             const Positioned(
               left: 0,
@@ -2855,60 +2810,255 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
               width: 1,
               child: ColoredBox(color: Color(0x2EFFFFFF)),
             ),
-          if (child != null)
+          if (dayEnd)
+            const Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              child: ColoredBox(color: Color(0x2EFFFFFF)),
+            ),
+          ?title,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCell(
+    String row,
+    int col,
+    WindyRenderedCell? cell,
+    WindyTablePayload payload,
+    bool dayStart,
+    bool dayEnd,
+  ) {
+    final height = windyRowDefFor(row).height;
+    if (cell == null) {
+      return SizedBox(height: height, width: _HourlyDetailTable._colWidth);
+    }
+    final gradient = _gradientFromCss(cell.gradient);
+    final content = _contentForCell(row, col, cell, payload);
+    return SizedBox(
+      height: height,
+      width: _HourlyDetailTable._colWidth,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (gradient != null) Positioned.fill(child: DecoratedBox(
+            decoration: BoxDecoration(gradient: gradient),
+          )),
+          if (dayStart)
+            const Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              child: ColoredBox(color: Color(0x2EFFFFFF)),
+            ),
+          if (dayEnd)
+            const Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              child: ColoredBox(color: Color(0x2EFFFFFF)),
+            ),
+          if (cell.secondaryModel)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 1,
+              child: const ColoredBox(color: Colors.white38),
+            ),
+          if (content != null)
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                // Narrow columns: scale rare wide values (3-digit gusts,
-                // negative temperatures) down instead of overflowing.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Opacity(opacity: past ? 0.45 : 1, child: child),
-                ),
+                child: FittedBox(fit: BoxFit.scaleDown, child: content),
               ),
             ),
         ],
       ),
     );
   }
-}
 
-/// Maps a °C value onto the classic weather-map temperature ramp; tints the
-/// temperature row of the hourly detail table.
-Color _tempPaletteColor(double celsius) {
-  // Non-const: double map keys have no primitive equality.
-  final stops = <double, Color>{
-    -25: const Color(0xFF6A3DE8),
-    -12: const Color(0xFF3D5AFE),
-    -2: const Color(0xFF00BCD4),
-    6: const Color(0xFF4CAF50),
-    14: const Color(0xFFFFC107),
-    22: const Color(0xFFFF9800),
-    30: const Color(0xFFF4511E),
-    40: const Color(0xFFD50000),
-  };
-  if (celsius <= stops.keys.first) return stops.values.first;
-  double? prevT;
-  Color? prevC;
-  for (final entry in stops.entries) {
-    if (celsius <= entry.key) {
-      final t = (celsius - prevT!) / (entry.key - prevT);
-      return Color.lerp(prevC, entry.value, t.clamp(0.0, 1.0))!;
+  // ── Cell rendering ────────────────────────────────────────────────────────
+
+  Widget? _contentForCell(
+    String row,
+    int col,
+    WindyRenderedCell cell,
+    WindyTablePayload payload,
+  ) {
+    if (cell.empty) return null;
+    final html = cell.contentHtml;
+    if (html.isEmpty) return null;
+
+    if (row == rowIcon || row == rowIconSmall) {
+      final kinds = payload.data['_kind'];
+      final kindName = kinds != null && col < kinds.length
+          ? kinds[col]?.toString()
+          : null;
+      var kind = WeatherKind.unknown;
+      for (final k in WeatherKind.values) {
+        if (k.name == kindName) {
+          kind = k;
+          break;
+        }
+      }
+      final isDays = payload.data['isDay'];
+      final isDay = isDays == null || col >= isDays.length
+          ? true
+          : (isDays[col] is num ? (isDays[col] as num) > 0 : true);
+      return Icon(
+        kindIcon(kind, isDay: isDay),
+        size: row == rowIconSmall ? 15 : 18,
+        color: Colors.orangeAccent,
+      );
     }
-    prevT = entry.key;
-    prevC = entry.value;
-  }
-  return stops.values.last;
-}
 
-/// Beaufort-like heat scale for the gust row (green → cyan → yellow →
-/// orange → red as gusts strengthen). Values are in canonical km/h.
-Color _gustHeatColor(double kmh) {
-  if (kmh < 15) return const Color(0xFF43A047);
-  if (kmh < 30) return const Color(0xFF26C6DA);
-  if (kmh < 45) return const Color(0xFFFFCA28);
-  if (kmh < 60) return const Color(0xFFFF9800);
-  return const Color(0xFFEF5350);
+    if (row == rowWindDir) {
+      final m = RegExp(r'rotate\(([-\d.]+)deg\)').firstMatch(html);
+      final deg = m != null ? double.tryParse(m.group(1)!) ?? 0 : 0.0;
+      return _WindArrow(direction: deg, size: 11);
+    }
+
+    if (row == rowWindAndDirection ||
+        row == rowWindCombined ||
+        row.startsWith(rowModelAndWindPrefix)) {
+      final m = RegExp(r'rotate\(([-\d.]+)deg\)').firstMatch(html);
+      final deg = m != null ? double.tryParse(m.group(1)!) ?? 0 : 0.0;
+      final rest = html.replaceFirst(
+        RegExp(r'<div style="transform: rotate\([-\d.]+deg\);.*?</div>'),
+        '',
+      );
+      final textColor = _textColorForGradient(cell.gradient);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _WindArrow(direction: deg, size: 10),
+          Flexible(
+            child: _htmlContent(rest, 10, textColor),
+          ),
+        ],
+      );
+    }
+
+    final textColor = _textColorForGradient(cell.gradient);
+    final fontSize = switch (row) {
+      rowTemp => 11.5,
+      rowTempCombined => 11.5,
+      rowHour || rowHourNoSeparator || rowHourZulu => 10.0,
+      rowGust => 10.0,
+      _ => 10.5,
+    };
+    return _htmlContent(html, fontSize, textColor);
+  }
+
+  Widget _htmlContent(String html, double fontSize, Color color) {
+    final spans = <InlineSpan>[];
+    final re = RegExp(
+      r'<small>(.*?)</small>|<div class="([^"]+)">(.*?)</div>|([^<]+)',
+    );
+    for (final m in re.allMatches(html)) {
+      if (m.group(1) != null) {
+        spans.add(
+          TextSpan(
+            text: m.group(1),
+            style: TextStyle(
+              fontSize: fontSize * 0.7,
+              color: color.withAlpha(190),
+            ),
+          ),
+        );
+      } else if (m.group(2) != null) {
+        final cls = m.group(2)!;
+        final txt = m.group(3) ?? '';
+        Color c = color;
+        if (cls == 'snow') {
+          c = const Color(0xFF8FD8FF);
+        } else if (cls == 'td-m-snow') {
+          c = const Color(0xFF8FD8E8);
+        } else if (cls == 'td-m-rain') {
+          c = const Color(0xFF9AC8FF);
+        } else if (cls == 'td-m-conv') {
+          c = const Color(0xFFD0B0FF);
+        }
+        spans.add(
+          TextSpan(
+            text: txt,
+            style: TextStyle(fontSize: fontSize, color: c),
+          ),
+        );
+      } else if (m.group(4) != null) {
+        final txt = m.group(4)!;
+        if (txt.isEmpty) continue;
+        spans.add(
+          TextSpan(
+            text: txt,
+            style: TextStyle(
+              fontSize: fontSize,
+              color: color,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        );
+      }
+    }
+    if (spans.isEmpty) return const SizedBox.shrink();
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(fontSize: fontSize),
+        children: spans,
+      ),
+      textAlign: TextAlign.center,
+    );
+  }
+
+  static Color _textColorForGradient(String? gradientCss) {
+    final colors = _parseGradientColors(gradientCss);
+    if (colors.isEmpty) return Colors.white;
+    var lumSum = 0.0;
+    for (final c in colors) {
+      lumSum += 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+    }
+    return lumSum / colors.length > 0.55
+        ? Colors.black87
+        : Colors.white;
+  }
+
+  static List<Color> _parseGradientColors(String? css) {
+    if (css == null) return const [];
+    final out = <Color>[];
+    for (final m in RegExp(r'rgba?\(([^)]+)\)').allMatches(css)) {
+      final parts = m.group(1)!.split(',').map((s) => s.trim()).toList();
+      if (parts.length < 3) continue;
+      final r = int.tryParse(parts[0]) ?? 0;
+      final g = int.tryParse(parts[1]) ?? 0;
+      final b = int.tryParse(parts[2]) ?? 0;
+      var a = 1.0;
+      if (parts.length >= 4) {
+        final av = double.tryParse(parts[3]) ?? 1.0;
+        a = av > 1 ? av / 255 : av;
+      }
+      out.add(Color.fromRGBO(r, g, b, a));
+    }
+    return out;
+  }
+
+  static LinearGradient? _gradientFromCss(String? css) {
+    final colors = _parseGradientColors(css);
+    if (colors.isEmpty) return null;
+    if (colors.length == 1) {
+      return LinearGradient(colors: [colors[0], colors[0]]);
+    }
+    return LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: colors,
+    );
+  }
 }
 
 // ── Small widgets ────────────────────────────────────────────────────────────
@@ -3081,4 +3231,12 @@ String kindLabel(AppLocalizations l10n, WeatherKind kind) {
 /// the daily glance offers the full 16-day outlook.
 class OpenMeteoHorizon {
   static const int days = 16;
+}
+
+Color _gustHeatColor(double kmh) {
+  if (kmh < 15) return const Color(0xFF43A047);
+  if (kmh < 30) return const Color(0xFF26C6DA);
+  if (kmh < 45) return const Color(0xFFFFCA28);
+  if (kmh < 60) return const Color(0xFFFF9800);
+  return const Color(0xFFEF5350);
 }

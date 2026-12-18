@@ -20,14 +20,23 @@ import 'profile_details_page.dart';
 import 'profile_image_crop_page.dart';
 import 'profile_image_preview.dart';
 
-Future<void> showParaBeaconAccountSheet(BuildContext context) {
+Future<void> showParaBeaconAccountSheet(
+  BuildContext context, {
+  ParaBeaconAccountService? account,
+}) {
   return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const _ParaBeaconAccountSheet()),
+    MaterialPageRoute<void>(
+      builder: (_) => _ParaBeaconAccountSheet(account: account),
+    ),
   );
 }
 
 class _ParaBeaconAccountSheet extends StatefulWidget {
-  const _ParaBeaconAccountSheet();
+  const _ParaBeaconAccountSheet({this.account});
+
+  /// The service the sheet reads and writes; tests pass their own instance,
+  /// while the app uses the shared one.
+  final ParaBeaconAccountService? account;
 
   @override
   State<_ParaBeaconAccountSheet> createState() =>
@@ -45,11 +54,15 @@ class _ParaBeaconAccountSheetState extends State<_ParaBeaconAccountSheet> {
   bool _obscurePassword = true;
   bool _obscureConfirmation = true;
   bool _signingOut = false;
+  bool _signingOutOtherDevices = false;
+
+  late final ParaBeaconAccountService _account =
+      widget.account ?? ParaBeaconAccountService.instance;
 
   @override
   void initState() {
     super.initState();
-    ParaBeaconAccountService.instance.load();
+    _account.load();
   }
 
   @override
@@ -63,7 +76,7 @@ class _ParaBeaconAccountSheetState extends State<_ParaBeaconAccountSheet> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final service = ParaBeaconAccountService.instance;
+    final service = _account;
     if (_registering) {
       await service.register(
         username: _usernameController.text,
@@ -206,9 +219,9 @@ class _ParaBeaconAccountSheetState extends State<_ParaBeaconAccountSheet> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     return AnimatedBuilder(
-      animation: ParaBeaconAccountService.instance,
+      animation: _account,
       builder: (context, _) {
-        final service = ParaBeaconAccountService.instance;
+        final service = _account;
         return AnimatedPadding(
           duration: const Duration(milliseconds: 150),
           curve: Curves.easeOut,
@@ -296,6 +309,41 @@ class _ParaBeaconAccountSheetState extends State<_ParaBeaconAccountSheet> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _signOutOtherDevices(
+    ParaBeaconAccountService service,
+    AppLocalizations l10n,
+  ) async {
+    if (_signingOutOtherDevices || _signingOut || service.isBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.accountSignOutOtherDevicesConfirmTitle),
+        content: Text(l10n.accountSignOutOtherDevicesConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.accountSignOutOtherDevices),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _signingOutOtherDevices = true);
+    final revoked = await service.signOutOtherDevices();
+    if (!mounted) return;
+    setState(() => _signingOutOtherDevices = false);
+    if (revoked == null) return;
+    AppNotice.show(
+      revoked == 0
+          ? l10n.accountNoOtherDevicesSignedIn
+          : l10n.accountOtherDevicesSignedOut,
     );
   }
 
@@ -420,7 +468,21 @@ class _ParaBeaconAccountSheetState extends State<_ParaBeaconAccountSheet> {
         ],
         const SizedBox(height: 16),
         OutlinedButton.icon(
-          onPressed: service.isLoading || _signingOut
+          onPressed: service.isLoading || _signingOut || _signingOutOtherDevices
+              ? null
+              : () => _signOutOtherDevices(service, l10n),
+          icon: _signingOutOtherDevices
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.devices_other_outlined),
+          label: Text(l10n.accountSignOutOtherDevices),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: service.isLoading || _signingOut || _signingOutOtherDevices
               ? null
               : () async {
                   setState(() => _signingOut = true);

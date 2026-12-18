@@ -176,6 +176,7 @@ class AirspaceAlertSettings {
     this.altitudeSource = AirspaceAltitudeSource.automatic,
     this.voiceEnabled = true,
     this.voiceApproaching = false,
+    this.voiceExited = true,
     this.voiceRepeatInterval = const Duration(seconds: 12),
   });
 
@@ -235,6 +236,9 @@ class AirspaceAlertSettings {
   /// band. Off by default: it fires much more often than the other two tiers.
   final bool voiceApproaching;
 
+  /// Announce once when the aircraft leaves an airspace it was inside.
+  final bool voiceExited;
+
   /// How often the intrusion phrase is repeated while inside a volume. Kept
   /// well above the alarm chirp period so the two do not fight for attention.
   final Duration voiceRepeatInterval;
@@ -257,6 +261,7 @@ class AirspaceAlertSettings {
     AirspaceAltitudeSource? altitudeSource,
     bool? voiceEnabled,
     bool? voiceApproaching,
+    bool? voiceExited,
     Duration? voiceRepeatInterval,
   }) => AirspaceAlertSettings(
     enabled: enabled ?? this.enabled,
@@ -277,6 +282,7 @@ class AirspaceAlertSettings {
     altitudeSource: altitudeSource ?? this.altitudeSource,
     voiceEnabled: voiceEnabled ?? this.voiceEnabled,
     voiceApproaching: voiceApproaching ?? this.voiceApproaching,
+    voiceExited: voiceExited ?? this.voiceExited,
     voiceRepeatInterval: voiceRepeatInterval ?? this.voiceRepeatInterval,
   );
 
@@ -297,6 +303,7 @@ class AirspaceAlertSettings {
     'altitudeSource': altitudeSource.name,
     'voiceEnabled': voiceEnabled,
     'voiceApproaching': voiceApproaching,
+    'voiceExited': voiceExited,
     'voiceRepeatSeconds': voiceRepeatInterval.inSeconds,
   };
 
@@ -379,6 +386,7 @@ class AirspaceAlertSettings {
         'voiceApproaching',
         defaults.voiceApproaching,
       ),
+      voiceExited: readBool('voiceExited', defaults.voiceExited),
       voiceRepeatInterval: Duration(
         seconds: readInt(
           'voiceRepeatSeconds',

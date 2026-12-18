@@ -38,6 +38,42 @@ String _eventLabel(AppLocalizations l10n, AnnouncementEvent event) =>
       AnnouncementEvent.glide => l10n.altitudeAnnouncementEventGlide,
       AnnouncementEvent.altitudeRecord =>
         l10n.altitudeAnnouncementEventAltitudeRecord,
+      AnnouncementEvent.phoneBatteryLow =>
+        l10n.altitudeAnnouncementEventPhoneBatteryLow,
+      AnnouncementEvent.phoneBatteryCritical =>
+        l10n.altitudeAnnouncementEventPhoneBatteryCritical,
+      AnnouncementEvent.sensorBatteryLow =>
+        l10n.altitudeAnnouncementEventSensorBatteryLow,
+      AnnouncementEvent.gpsLost => l10n.altitudeAnnouncementEventGpsLost,
+      AnnouncementEvent.gpsRestored =>
+        l10n.altitudeAnnouncementEventGpsRestored,
+      AnnouncementEvent.lowAgl => l10n.altitudeAnnouncementEventLowAgl,
+      AnnouncementEvent.strongSink =>
+        l10n.altitudeAnnouncementEventStrongSink,
+      AnnouncementEvent.landingPointApproach =>
+        l10n.altitudeAnnouncementEventLandingPointApproach,
+      AnnouncementEvent.landingPointReached =>
+        l10n.altitudeAnnouncementEventLandingPointReached,
+      AnnouncementEvent.taskNextTurnpoint =>
+        l10n.altitudeAnnouncementEventTaskNextTurnpoint,
+      AnnouncementEvent.taskTurnpointReached =>
+        l10n.altitudeAnnouncementEventTaskTurnpointReached,
+      AnnouncementEvent.taskFinished =>
+        l10n.altitudeAnnouncementEventTaskFinished,
+      AnnouncementEvent.takeoffPointFar =>
+        l10n.altitudeAnnouncementEventTakeoffPointFar,
+      AnnouncementEvent.periodicSummary =>
+        l10n.altitudeAnnouncementEventPeriodicSummary,
+      AnnouncementEvent.flightTimeMilestone =>
+        l10n.altitudeAnnouncementEventFlightTimeMilestone,
+      AnnouncementEvent.distanceMilestone =>
+        l10n.altitudeAnnouncementEventDistanceMilestone,
+      AnnouncementEvent.sunsetReminder =>
+        l10n.altitudeAnnouncementEventSunsetReminder,
+      AnnouncementEvent.chatMessage =>
+        l10n.altitudeAnnouncementEventChatMessage,
+      AnnouncementEvent.thermalDetected =>
+        l10n.altitudeAnnouncementEventThermalDetected,
     };
 
 String _placeholderLabel(
@@ -72,6 +108,43 @@ String _placeholderLabel(
   AnnouncementPlaceholder.distanceUnit =>
     l10n.altitudeAnnouncementPlaceholderDistanceUnit,
   AnnouncementPlaceholder.time => l10n.altitudeAnnouncementPlaceholderTime,
+  AnnouncementPlaceholder.battery =>
+    l10n.altitudeAnnouncementPlaceholderBattery,
+  AnnouncementPlaceholder.satellites =>
+    l10n.altitudeAnnouncementPlaceholderSatellites,
+  AnnouncementPlaceholder.gpsAccuracy =>
+    l10n.altitudeAnnouncementPlaceholderGpsAccuracy,
+  AnnouncementPlaceholder.heading =>
+    l10n.altitudeAnnouncementPlaceholderHeading,
+  AnnouncementPlaceholder.windDirection =>
+    l10n.altitudeAnnouncementPlaceholderWindDirection,
+  AnnouncementPlaceholder.takeoffDistance =>
+    l10n.altitudeAnnouncementPlaceholderTakeoffDistance,
+  AnnouncementPlaceholder.landingName =>
+    l10n.altitudeAnnouncementPlaceholderLandingName,
+  AnnouncementPlaceholder.landingDistance =>
+    l10n.altitudeAnnouncementPlaceholderLandingDistance,
+  AnnouncementPlaceholder.arrivalHeight =>
+    l10n.altitudeAnnouncementPlaceholderArrivalHeight,
+  AnnouncementPlaceholder.requiredGlideRatio =>
+    l10n.altitudeAnnouncementPlaceholderRequiredGlideRatio,
+  AnnouncementPlaceholder.landingEta =>
+    l10n.altitudeAnnouncementPlaceholderLandingEta,
+  AnnouncementPlaceholder.turnpointName =>
+    l10n.altitudeAnnouncementPlaceholderTurnpointName,
+  AnnouncementPlaceholder.nextTurnpointName =>
+    l10n.altitudeAnnouncementPlaceholderNextTurnpointName,
+  AnnouncementPlaceholder.nextTurnpointDistance =>
+    l10n.altitudeAnnouncementPlaceholderNextTurnpointDistance,
+  AnnouncementPlaceholder.taskRemaining =>
+    l10n.altitudeAnnouncementPlaceholderTaskRemaining,
+  AnnouncementPlaceholder.taskEta =>
+    l10n.altitudeAnnouncementPlaceholderTaskEta,
+  AnnouncementPlaceholder.sunsetMinutes =>
+    l10n.altitudeAnnouncementPlaceholderSunsetMinutes,
+  AnnouncementPlaceholder.sender => l10n.altitudeAnnouncementPlaceholderSender,
+  AnnouncementPlaceholder.message =>
+    l10n.altitudeAnnouncementPlaceholderMessage,
 };
 
 class _AltitudeAnnouncementSettingsSheet extends StatefulWidget {
@@ -155,6 +228,32 @@ class _AltitudeAnnouncementSettingsSheetState
     );
     if (!mounted || saved == null) return;
     settings.saveCustomRule(saved);
+  }
+
+  Widget _settingSlider({
+    required String label,
+    required String display,
+    required double value,
+    required double min,
+    required double max,
+    required int divisions,
+    required ValueChanged<double>? onChanged,
+  }) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        Slider(
+          value: value.clamp(min, max).toDouble(),
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: display,
+          onChanged: onChanged,
+        ),
+      ],
+    );
   }
 
   @override
@@ -401,6 +500,259 @@ class _AltitudeAnnouncementSettingsSheetState
                       : null,
                 ),
                 _textTile(AnnouncementEvent.altitudeRecord),
+
+                // ── Safety & status ───────────────────────────────────────
+                _SectionHeader(
+                  icon: Icons.health_and_safety_outlined,
+                  title: l10n.altitudeAnnouncementSectionSafety,
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementPhoneBatteryEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementPhoneBatteryEnabledDescription,
+                  ),
+                  value: settings.phoneBatteryAnnouncementsEnabled,
+                  onChanged: settings.setPhoneBatteryAnnouncementsEnabled,
+                ),
+                _textTile(AnnouncementEvent.phoneBatteryLow),
+                _textTile(AnnouncementEvent.phoneBatteryCritical),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementSensorBatteryEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementSensorBatteryEnabledDescription,
+                  ),
+                  value: settings.sensorBatteryAnnouncementsEnabled,
+                  onChanged: settings.setSensorBatteryAnnouncementsEnabled,
+                ),
+                _settingSlider(
+                  label: l10n.altitudeAnnouncementSensorBatteryThreshold(
+                    settings.sensorBatteryThresholdPercent.round().toString(),
+                  ),
+                  display:
+                      '${settings.sensorBatteryThresholdPercent.round()}%',
+                  value: settings.sensorBatteryThresholdPercent,
+                  min: AltitudeAnnouncementSettings.minSensorBatteryThreshold,
+                  max: AltitudeAnnouncementSettings.maxSensorBatteryThreshold,
+                  divisions: 45,
+                  onChanged: settings.sensorBatteryAnnouncementsEnabled
+                      ? settings.setSensorBatteryThresholdPercent
+                      : null,
+                ),
+                _textTile(AnnouncementEvent.sensorBatteryLow),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementGpsEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementGpsEnabledDescription,
+                  ),
+                  value: settings.gpsAnnouncementsEnabled,
+                  onChanged: settings.setGpsAnnouncementsEnabled,
+                ),
+                _textTile(AnnouncementEvent.gpsLost),
+                _textTile(AnnouncementEvent.gpsRestored),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementLowAglEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementLowAglEnabledDescription,
+                  ),
+                  value: settings.lowAglEnabled,
+                  onChanged: settings.setLowAglEnabled,
+                ),
+                _settingSlider(
+                  label: l10n.altitudeAnnouncementLowAglThreshold(
+                    settings.lowAglThresholdMeters.round().toString(),
+                  ),
+                  display: '${settings.lowAglThresholdMeters.round()} m',
+                  value: settings.lowAglThresholdMeters,
+                  min: AltitudeAnnouncementSettings.minLowAglThreshold,
+                  max: AltitudeAnnouncementSettings.maxLowAglThreshold,
+                  divisions: 48,
+                  onChanged: settings.lowAglEnabled
+                      ? settings.setLowAglThresholdMeters
+                      : null,
+                ),
+                _textTile(AnnouncementEvent.lowAgl),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementStrongSinkEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementStrongSinkEnabledDescription,
+                  ),
+                  value: settings.strongSinkEnabled,
+                  onChanged: settings.setStrongSinkEnabled,
+                ),
+                _settingSlider(
+                  label: l10n.altitudeAnnouncementStrongSinkThreshold(
+                    settings.strongSinkThresholdMps.toStringAsFixed(1),
+                  ),
+                  display:
+                      '${settings.strongSinkThresholdMps.toStringAsFixed(1)} m/s',
+                  value: settings.strongSinkThresholdMps,
+                  min: AltitudeAnnouncementSettings.minStrongSinkThreshold,
+                  max: AltitudeAnnouncementSettings.maxStrongSinkThreshold,
+                  divisions: 18,
+                  onChanged: settings.strongSinkEnabled
+                      ? settings.setStrongSinkThresholdMps
+                      : null,
+                ),
+                _textTile(AnnouncementEvent.strongSink),
+
+                // ── Navigation & tasks ────────────────────────────────────
+                _SectionHeader(
+                  icon: Icons.explore_outlined,
+                  title: l10n.altitudeAnnouncementSectionNavigation,
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementLandingPointEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementLandingPointEnabledDescription,
+                  ),
+                  value: settings.landingPointAnnouncementsEnabled,
+                  onChanged: settings.setLandingPointAnnouncementsEnabled,
+                ),
+                _settingSlider(
+                  label: l10n.altitudeAnnouncementLandingPointDistance(
+                    settings.landingPointDistanceMeters.round().toString(),
+                  ),
+                  display: '${settings.landingPointDistanceMeters.round()} m',
+                  value: settings.landingPointDistanceMeters,
+                  min: AltitudeAnnouncementSettings.minLandingPointDistance,
+                  max: AltitudeAnnouncementSettings.maxLandingPointDistance,
+                  divisions: 97,
+                  onChanged: settings.landingPointAnnouncementsEnabled
+                      ? settings.setLandingPointDistanceMeters
+                      : null,
+                ),
+                _textTile(AnnouncementEvent.landingPointApproach),
+                _textTile(AnnouncementEvent.landingPointReached),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementTaskEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementTaskEnabledDescription,
+                  ),
+                  value: settings.taskAnnouncementsEnabled,
+                  onChanged: settings.setTaskAnnouncementsEnabled,
+                ),
+                _textTile(AnnouncementEvent.taskNextTurnpoint),
+                _textTile(AnnouncementEvent.taskTurnpointReached),
+                _textTile(AnnouncementEvent.taskFinished),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementTakeoffDistanceEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementTakeoffDistanceEnabledDescription,
+                  ),
+                  value: settings.takeoffDistanceEnabled,
+                  onChanged: settings.setTakeoffDistanceEnabled,
+                ),
+                _settingSlider(
+                  label: l10n.altitudeAnnouncementTakeoffDistanceThreshold(
+                    settings.takeoffDistanceThresholdMeters.round().toString(),
+                  ),
+                  display:
+                      '${settings.takeoffDistanceThresholdMeters.round()} m',
+                  value: settings.takeoffDistanceThresholdMeters,
+                  min: AltitudeAnnouncementSettings.minTakeoffDistanceThreshold,
+                  max: AltitudeAnnouncementSettings.maxTakeoffDistanceThreshold,
+                  divisions: 39,
+                  onChanged: settings.takeoffDistanceEnabled
+                      ? settings.setTakeoffDistanceThresholdMeters
+                      : null,
+                ),
+                _textTile(AnnouncementEvent.takeoffPointFar),
+
+                // ── Timed reminders ───────────────────────────────────────
+                _SectionHeader(
+                  icon: Icons.schedule_outlined,
+                  title: l10n.altitudeAnnouncementSectionTimed,
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementPeriodicSummaryEnabled),
+                  subtitle: Text(
+                    l10n
+                        .altitudeAnnouncementPeriodicSummaryEnabledDescription,
+                  ),
+                  value: settings.periodicSummaryEnabled,
+                  onChanged: settings.setPeriodicSummaryEnabled,
+                ),
+                _settingSlider(
+                  label: l10n.altitudeAnnouncementPeriodicSummaryInterval(
+                    settings.periodicSummaryMinutes.round().toString(),
+                  ),
+                  display: '${settings.periodicSummaryMinutes.round()} min',
+                  value: settings.periodicSummaryMinutes,
+                  min: AltitudeAnnouncementSettings.minPeriodicMinutes,
+                  max: AltitudeAnnouncementSettings.maxPeriodicMinutes,
+                  divisions: 29,
+                  onChanged: settings.periodicSummaryEnabled
+                      ? settings.setPeriodicSummaryMinutes
+                      : null,
+                ),
+                _textTile(AnnouncementEvent.periodicSummary),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementMilestoneEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementMilestoneEnabledDescription,
+                  ),
+                  value: settings.milestoneAnnouncementsEnabled,
+                  onChanged: settings.setMilestoneAnnouncementsEnabled,
+                ),
+                _textTile(AnnouncementEvent.flightTimeMilestone),
+                _textTile(AnnouncementEvent.distanceMilestone),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementSunsetReminderEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementSunsetReminderEnabledDescription,
+                  ),
+                  value: settings.sunsetReminderEnabled,
+                  onChanged: settings.setSunsetReminderEnabled,
+                ),
+                _textTile(AnnouncementEvent.sunsetReminder),
+
+                // ── Messages & thermals ───────────────────────────────────
+                _SectionHeader(
+                  icon: Icons.chat_bubble_outline,
+                  title: l10n.altitudeAnnouncementSectionChatThermal,
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementChatEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementChatEnabledDescription,
+                  ),
+                  value: settings.chatAnnouncementsEnabled,
+                  onChanged: settings.setChatAnnouncementsEnabled,
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementChatDirectOnly),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementChatDirectOnlyDescription,
+                  ),
+                  value: settings.chatDirectOnly,
+                  onChanged: settings.chatAnnouncementsEnabled
+                      ? settings.setChatDirectOnly
+                      : null,
+                ),
+                _textTile(AnnouncementEvent.chatMessage),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.altitudeAnnouncementThermalEnabled),
+                  subtitle: Text(
+                    l10n.altitudeAnnouncementThermalEnabledDescription,
+                  ),
+                  value: settings.thermalAnnouncementsEnabled,
+                  onChanged: settings.setThermalAnnouncementsEnabled,
+                ),
+                _textTile(AnnouncementEvent.thermalDetected),
 
                 // ── Custom data conditions ────────────────────────────────
                 _SectionHeader(
@@ -1357,6 +1709,27 @@ String _metricLabel(
   AnnouncementMetric.battery => l10n.altitudeAnnouncementMetricBattery,
   AnnouncementMetric.heartRate => l10n.altitudeAnnouncementMetricHeartRate,
   AnnouncementMetric.heading => l10n.altitudeAnnouncementMetricHeading,
+  AnnouncementMetric.heightAboveGround =>
+    l10n.altitudeAnnouncementMetricHeightAboveGround,
+  AnnouncementMetric.heightAboveTakeoff =>
+    l10n.altitudeAnnouncementMetricHeightAboveTakeoff,
+  AnnouncementMetric.flightTime => l10n.altitudeAnnouncementMetricFlightTime,
+  AnnouncementMetric.flightDistance =>
+    l10n.altitudeAnnouncementMetricFlightDistance,
+  AnnouncementMetric.distanceFromTakeoff =>
+    l10n.altitudeAnnouncementMetricDistanceFromTakeoff,
+  AnnouncementMetric.distanceToNextTurnpoint =>
+    l10n.altitudeAnnouncementMetricDistanceToNextTurnpoint,
+  AnnouncementMetric.distanceToLandingPoint =>
+    l10n.altitudeAnnouncementMetricDistanceToLandingPoint,
+  AnnouncementMetric.minutesToSunset =>
+    l10n.altitudeAnnouncementMetricMinutesToSunset,
+  AnnouncementMetric.satellites => l10n.altitudeAnnouncementMetricSatellites,
+  AnnouncementMetric.gpsAccuracy => l10n.altitudeAnnouncementMetricGpsAccuracy,
+  AnnouncementMetric.phoneBattery =>
+    l10n.altitudeAnnouncementMetricPhoneBattery,
+  AnnouncementMetric.windDirection =>
+    l10n.altitudeAnnouncementMetricWindDirection,
 };
 
 String _conditionLabel(
@@ -1370,12 +1743,22 @@ String _conditionLabel(
 };
 
 String _metricUnit(AnnouncementMetric metric) => switch (metric) {
-  AnnouncementMetric.altitude => 'm',
+  AnnouncementMetric.altitude ||
+  AnnouncementMetric.heightAboveGround ||
+  AnnouncementMetric.heightAboveTakeoff ||
+  AnnouncementMetric.flightDistance ||
+  AnnouncementMetric.distanceFromTakeoff ||
+  AnnouncementMetric.distanceToNextTurnpoint ||
+  AnnouncementMetric.distanceToLandingPoint => 'm',
   AnnouncementMetric.verticalSpeed => 'm/s',
   AnnouncementMetric.groundSpeed || AnnouncementMetric.windSpeed => 'km/h',
   AnnouncementMetric.temperature => '°C',
   AnnouncementMetric.pressure => 'hPa',
-  AnnouncementMetric.battery => '%',
+  AnnouncementMetric.battery || AnnouncementMetric.phoneBattery => '%',
   AnnouncementMetric.heartRate => 'bpm',
-  AnnouncementMetric.heading => '°',
+  AnnouncementMetric.heading || AnnouncementMetric.windDirection => '°',
+  AnnouncementMetric.flightTime => 's',
+  AnnouncementMetric.minutesToSunset => 'min',
+  AnnouncementMetric.satellites => '',
+  AnnouncementMetric.gpsAccuracy => 'm',
 };

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parabeacon/audio/announcement_template.dart';
 import 'package:parabeacon/audio/announcement_triggers.dart';
 import 'package:parabeacon/audio/custom_announcement_rule.dart';
 import 'package:parabeacon/data/flight_data.dart';
@@ -81,6 +82,88 @@ void main() {
         );
       },
     );
+
+    test('new metrics read supplied flight values and phone battery', () {
+      const data = FlightData(
+        latitude: 46,
+        longitude: 7,
+        hasFix: true,
+        verticalSpeed: 1,
+        windDirection: 180,
+        satellites: 9,
+        gpsAccuracy: 8,
+      );
+      const values = AnnouncementValues(
+        altitudeMeters: 1000,
+        climbMetersPerSecond: 1,
+        groundSpeedKmh: 30,
+        heightAboveGroundMeters: 300,
+        heightAboveTakeoffMeters: 200,
+        flightDuration: Duration(minutes: 10),
+        distanceMeters: 5000,
+        distanceFromTakeoffMeters: 1000,
+        nextTurnpointDistanceMeters: 2000,
+        distanceToLandingMeters: 1500,
+        minutesToSunset: 20,
+      );
+      expect(
+        AnnouncementMetric.heightAboveGround.valueFor(data, values: values),
+        300,
+      );
+      expect(
+        AnnouncementMetric.heightAboveTakeoff.valueFor(data, values: values),
+        200,
+      );
+      expect(
+        AnnouncementMetric.flightTime.valueFor(data, values: values),
+        600,
+      );
+      expect(
+        AnnouncementMetric.flightDistance.valueFor(data, values: values),
+        5000,
+      );
+      expect(
+        AnnouncementMetric.distanceFromTakeoff.valueFor(data, values: values),
+        1000,
+      );
+      expect(
+        AnnouncementMetric.distanceToNextTurnpoint.valueFor(
+          data,
+          values: values,
+        ),
+        2000,
+      );
+      expect(
+        AnnouncementMetric.distanceToLandingPoint.valueFor(
+          data,
+          values: values,
+        ),
+        1500,
+      );
+      expect(
+        AnnouncementMetric.minutesToSunset.valueFor(data, values: values),
+        20,
+      );
+      expect(AnnouncementMetric.satellites.valueFor(data), 9);
+      expect(AnnouncementMetric.gpsAccuracy.valueFor(data), 8);
+      expect(
+        AnnouncementMetric.phoneBattery.valueFor(data, phoneBattery: 15),
+        15,
+      );
+      expect(AnnouncementMetric.windDirection.valueFor(data), 180);
+
+      const rule = CustomAnnouncementRule(
+        id: 2,
+        metric: AnnouncementMetric.distanceFromTakeoff,
+        condition: AnnouncementCondition.greaterThan,
+        threshold: 500,
+        upperThreshold: 500,
+        repeatSeconds: null,
+        enabled: true,
+        content: 'Far',
+      );
+      expect(rule.matches(data, values: values), isTrue);
+    });
   });
 
   group('ConditionRepeatTrigger', () {

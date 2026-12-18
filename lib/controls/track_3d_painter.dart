@@ -20,10 +20,18 @@ import 'track_3d_map.dart';
 /// Self-contained port of the reference project's `Track3DPainter`, adapted to
 /// this project's [FlightSample] model.
 class Track3DGeometryCache {
-  Track3DGeometryCache(this.samples);
+  Track3DGeometryCache(this.samples, {this.useGpsAltitude = false});
 
   final List<FlightSample> samples;
+
+  /// Read the Z values from the GPS fix instead of the recorded altitude, so
+  /// the 3D scene matches the flight details when "use GPS altitude" is on.
+  final bool useGpsAltitude;
+
   _Track3DGeometry? _cached;
+
+  double _altitudeOf(FlightSample sample) =>
+      sample.data.altitudeFor(useGpsAltitude: useGpsAltitude);
 
   /// Screen-space offset of the projected sample at [index] from the canvas
   /// centre, ignoring [panOffset] — so the pan that centres it is the negation
@@ -81,7 +89,7 @@ class Track3DGeometryCache {
     for (final sample in samples) {
       latitudeSum += sample.data.latitude;
       longitudeSum += sample.data.longitude;
-      minAltitude = math.min(minAltitude, sample.data.altitude);
+      minAltitude = math.min(minAltitude, _altitudeOf(sample));
     }
     final lat0 = latitudeSum / samples.length;
     final lon0 = longitudeSum / samples.length;
@@ -96,7 +104,7 @@ class Track3DGeometryCache {
     for (final sample in samples) {
       final e = (sample.data.longitude - lon0) * mPerDegLon;
       final n = (sample.data.latitude - lat0) * mPerDegLat;
-      points3d.add(_V3(e, n, sample.data.altitude - minAltitude));
+      points3d.add(_V3(e, n, _altitudeOf(sample) - minAltitude));
       minE = math.min(minE, e);
       maxE = math.max(maxE, e);
       minN = math.min(minN, n);
@@ -305,6 +313,31 @@ class Track3DPainter extends CustomPainter {
   final Color gapColor;
   final Track3DGroundMap? groundMap;
 
+  /// Segment budget per frame. A 20 000-sample flight would otherwise submit
+  /// 20 000 `drawLine` calls (plus a `Paint` each) on every rotation frame,
+  /// which no phone GPU needs: at this density the extra points add less than
+  /// a pixel of detail.
+  static const int _maxTrackSegments = 2400;
+
+  /// Indices that actually get drawn: an even stride capped at
+  /// [_maxTrackSegments], plus both sides of every missing-data gap so those
+  /// connectors keep their place, always including the endpoints.
+  List<int> _drawnIndices() {
+    final count = samples.length;
+    final indices = <int>{0, count - 1};
+    for (final i in gapAfterIndices) {
+      if (i > 0 && i < count) {
+        indices.add(i - 1);
+        indices.add(i);
+      }
+    }
+    final stride = math.max(1, (count / _maxTrackSegments).ceil());
+    for (var i = stride; i < count - 1; i += stride) {
+      indices.add(i);
+    }
+    return indices.toList()..sort();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = background);
@@ -353,9 +386,11 @@ class Track3DPainter extends CustomPainter {
       );
     }
 
+    final drawn = _drawnIndices();
+
     // ── 6. Ground shadow polyline (broken at missing-data periods). ────────
     final shadowPath = Path();
-    for (var i = 0; i < groundProjected.length; i++) {
+    for (final i in drawn) {
       final s = toScreen(groundProjected[i]);
       if (i == 0 || gapAfterIndices.contains(i)) {
         shadowPath.moveTo(s.dx, s.dy);
@@ -376,28 +411,36 @@ class Track3DPainter extends CustomPainter {
       ..color = gapColor
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
-    for (var i = 1; i < projected.length; i++) {
-      if (gapAfterIndices.contains(i)) {
-        _drawDashed(
-          canvas,
-          toScreen(projected[i - 1]),
-          toScreen(projected[i]),
-          gapPaint,
+    // Draw the strided polyline. Gaps are skipped here and rendered dashed
+    // below, so the solid line never bridges a missing-data period.
+    Offset? previousPoint;
+    var previousIndex = -1;
+    for (final i in drawn) {
+      final point = toScreen(projected[i]);
+      if (previousIndex >= 0 &&
+          !(i == previousIndex + 1 && gapAfterIndices.contains(i))) {
+        canvas.drawLine(
+          previousPoint!,
+          point,
+          Paint()
+            ..color = _varioColor(samples[i].data.verticalSpeed)
+            ..strokeWidth = 2.5
+            ..strokeCap = StrokeCap.round,
         );
-        canvas.drawCircle(toScreen(projected[i - 1]), 4, gapPaint);
-        canvas.drawCircle(toScreen(projected[i]), 4, gapPaint);
-        continue;
       }
-      final v = samples[i].data.verticalSpeed;
-      final paint = Paint()
-        ..color = _varioColor(v)
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(
+      previousPoint = point;
+      previousIndex = i;
+    }
+    for (final i in gapAfterIndices) {
+      if (i <= 0 || i >= projected.length) continue;
+      _drawDashed(
+        canvas,
         toScreen(projected[i - 1]),
         toScreen(projected[i]),
-        paint,
+        gapPaint,
       );
+      canvas.drawCircle(toScreen(projected[i - 1]), 4, gapPaint);
+      canvas.drawCircle(toScreen(projected[i]), 4, gapPaint);
     }
 
     // ── 8. Start / end / cursor markers. ───────────────────────────────────
@@ -486,6 +529,7 @@ class Track3DPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant Track3DPainter old) {
     return old.samples != samples ||
+        old.geometryCache != geometryCache ||
         old.yaw != yaw ||
         old.pitch != pitch ||
         old.zScale != zScale ||

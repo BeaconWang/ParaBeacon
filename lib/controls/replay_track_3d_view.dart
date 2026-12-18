@@ -46,10 +46,15 @@ class ReplayTrack3DView extends StatefulWidget {
     required this.gapAfterIndices,
     required this.followCursor,
     required this.onToggleFollow,
+    this.useGpsAltitude = false,
     this.showCameraControls = true,
   });
 
   final List<FlightSample> samples;
+
+  /// Read the vertical axis from the GPS fix instead of the recorded altitude
+  /// (the flight details' "use GPS altitude" option).
+  final bool useGpsAltitude;
   final int cursorIndex;
   final bool cursorInGap;
   final Set<int> gapAfterIndices;
@@ -98,7 +103,10 @@ class _ReplayTrack3DViewState extends State<ReplayTrack3DView> {
   @override
   void initState() {
     super.initState();
-    _geometryCache = Track3DGeometryCache(widget.samples);
+    _geometryCache = Track3DGeometryCache(
+      widget.samples,
+      useGpsAltitude: widget.useGpsAltitude,
+    );
     Track3DSettings.instance.addListener(_onSettingsChanged);
     final mapSourceId = Track3DSettings.instance.mapSourceId;
     if (mapSourceId != 'none') unawaited(_loadGroundMap(mapSourceId));
@@ -108,8 +116,12 @@ class _ReplayTrack3DViewState extends State<ReplayTrack3DView> {
   @override
   void didUpdateWidget(covariant ReplayTrack3DView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.samples, widget.samples)) {
-      _geometryCache = Track3DGeometryCache(widget.samples);
+    if (!identical(oldWidget.samples, widget.samples) ||
+        oldWidget.useGpsAltitude != widget.useGpsAltitude) {
+      _geometryCache = Track3DGeometryCache(
+        widget.samples,
+        useGpsAltitude: widget.useGpsAltitude,
+      );
     }
     // didUpdateWidget is followed by a build, so mutate the pan directly here
     // instead of scheduling another frame with setState.

@@ -701,6 +701,93 @@ void main() {
     expect(service.isSignedIn, isFalse);
     expect(store.values, isEmpty);
   });
+
+  test('signs out the other devices and keeps this session', () async {
+    final store = _MemorySessionStore();
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path == '/api/v1/auth/login') {
+        return http.Response(
+          jsonEncode({
+            'access_token': 'other-devices-token',
+            'expires_at': DateTime.now()
+                .add(const Duration(minutes: 10))
+                .toUtc()
+                .toIso8601String(),
+            'refresh_token': 'other-devices-refresh-token-long-value',
+            'refresh_expires_at': null,
+            'user': _userJson,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      expect(request.url.path, '/api/v1/auth/logout-others');
+      expect(request.method, 'POST');
+      expect(request.headers['authorization'], 'Bearer other-devices-token');
+      return http.Response(
+        '{"revoked_sessions":2}',
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final service = ParaBeaconAccountService(
+      client: client,
+      sessionStore: store,
+    );
+    addTearDown(service.dispose);
+
+    expect(
+      await service.login(identifier: 'pilot_one', password: 'abc123'),
+      isTrue,
+    );
+
+    expect(await service.signOutOtherDevices(), 2);
+    expect(service.errorCode, isNull);
+    expect(service.isSignedIn, isTrue);
+    expect(service.user?.username, 'pilot_one');
+    expect(store.values, isNotEmpty);
+  });
+
+  test(
+    'reports an expired session when the server rejects the request',
+    () async {
+      final client = MockClient((request) async {
+        if (request.url.path == '/api/v1/auth/login') {
+          return http.Response(
+            jsonEncode({
+              'access_token': 'expired-other-devices-token',
+              'expires_at': DateTime.now()
+                  .add(const Duration(minutes: 10))
+                  .toUtc()
+                  .toIso8601String(),
+              'refresh_token': 'expired-refresh-token-long-enough-value',
+              'refresh_expires_at': null,
+              'user': _userJson,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(request.url.path, '/api/v1/auth/logout-others');
+        return http.Response('{"error":"unauthorized"}', 401);
+      });
+      final service = ParaBeaconAccountService(
+        client: client,
+        sessionStore: _MemorySessionStore(),
+      );
+      addTearDown(service.dispose);
+
+      expect(
+        await service.login(identifier: 'pilot_one', password: 'abc123'),
+        isTrue,
+      );
+
+      expect(await service.signOutOtherDevices(), isNull);
+      expect(service.errorCode, 'accountSessionExpired');
+    },
+  );
 }
 
 const _userJson = {

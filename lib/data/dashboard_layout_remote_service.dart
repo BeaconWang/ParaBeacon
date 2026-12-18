@@ -48,6 +48,7 @@ class RemoteDashboardLayout {
     this.isMine = false,
     this.likeCount = 0,
     this.likedByMe = false,
+    this.applyCount = 0,
   });
 
   final String id;
@@ -74,6 +75,13 @@ class RemoteDashboardLayout {
   /// True when the signed-in account already liked this layout.
   final bool likedByMe;
 
+  /// How many times pilots applied this layout to their dashboard.
+  final int applyCount;
+
+  /// Ranking score used to order published layouts and pick the default
+  /// template: `apply_count + like_count * 10`.
+  int get score => applyCount + likeCount * 10;
+
   int get pageCount => pageTitles.length;
 
   /// A copy with the like state replaced, used for optimistic UI updates.
@@ -91,6 +99,7 @@ class RemoteDashboardLayout {
     isMine: isMine,
     likeCount: likeCount,
     likedByMe: likedByMe,
+    applyCount: applyCount,
   );
 
   /// Parses a server summary, returning null when it is not structurally valid.
@@ -138,6 +147,8 @@ class RemoteDashboardLayout {
 
     final likeCountValue = value['like_count'];
     final likeCount = likeCountValue is num ? likeCountValue.toInt() : 0;
+    final applyCountValue = value['apply_count'];
+    final applyCount = applyCountValue is num ? applyCountValue.toInt() : 0;
     final updatedAtValue = value['updated_at'];
     return RemoteDashboardLayout(
       id: id,
@@ -152,6 +163,7 @@ class RemoteDashboardLayout {
       isMine: isMineValue == true,
       likeCount: likeCount < 0 ? 0 : likeCount,
       likedByMe: value['liked_by_me'] == true,
+      applyCount: applyCount < 0 ? 0 : applyCount,
     );
   }
 }
@@ -278,7 +290,9 @@ class DashboardLayoutRemoteService {
       );
     }
     try {
-      return LayoutConfigIO.instance.parseBundle(utf8.encode(jsonEncode(bundle)));
+      return LayoutConfigIO.instance.parseBundle(
+        utf8.encode(jsonEncode(bundle)),
+      );
     } on FormatException {
       throw const DashboardLayoutRemoteException(
         DashboardLayoutRemoteFailure.server,
@@ -311,11 +325,7 @@ class DashboardLayoutRemoteService {
         DashboardLayoutRemoteFailure.tooLarge,
       );
     }
-    final response = await _send(
-      'POST',
-      body: body,
-      expectedStatus: 201,
-    );
+    final response = await _send('POST', body: body, expectedStatus: 201);
     return _parseUploadedLayout(response, layoutId);
   }
 
@@ -357,7 +367,29 @@ class DashboardLayoutRemoteService {
     return _parseUploadedLayout(response, id);
   }
 
-  RemoteDashboardLayout _parseUploadedLayout(http.Response response, String id) {
+  /// Records that the layout was applied to a dashboard and returns its fresh
+  /// counts. [owner] addresses a layout published by another pilot, because ids
+  /// are only unique per account.
+  Future<RemoteDashboardLayout> incrementApply(
+    String id, {
+    String? owner,
+  }) async {
+    final response = await _send(
+      'POST',
+      id: id,
+      action: 'apply',
+      queryParameters: {
+        if (owner != null && owner.trim().isNotEmpty) 'owner': owner.trim(),
+      },
+      anonymous: true,
+    );
+    return _parseUploadedLayout(response, id);
+  }
+
+  RemoteDashboardLayout _parseUploadedLayout(
+    http.Response response,
+    String id,
+  ) {
     final value = _decodeObject(response)['layout'];
     final layout = RemoteDashboardLayout.tryParse(value);
     if (layout == null || layout.id != id) {
@@ -402,12 +434,10 @@ class DashboardLayoutRemoteService {
     int expectedStatus = 200,
     bool anonymous = false,
   }) async {
-    final request = http.Request(
-      method,
-      _uriFor(id, queryParameters, action: action),
-    )
-      ..followRedirects = false
-      ..headers.addAll(await _headers(anonymous: anonymous));
+    final request =
+        http.Request(method, _uriFor(id, queryParameters, action: action))
+          ..followRedirects = false
+          ..headers.addAll(await _headers(anonymous: anonymous));
     if (body != null) request.body = body;
 
     final http.Response response;

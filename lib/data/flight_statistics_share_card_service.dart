@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import 'flight_file_output_service.dart';
 import 'flight_recorder.dart';
 import 'flight_statistics.dart';
+import 'picture_png.dart';
 
 class FlightStatisticsShareCardService {
   FlightStatisticsShareCardService._();
@@ -35,12 +36,15 @@ class FlightStatisticsShareCardService {
       colorScheme: colorScheme,
     );
     final picture = painter.paint();
-    final image = await picture.toImage(_width, painter.height);
-    picture.dispose();
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    if (data == null) throw StateError('Could not encode statistics card.');
-    return data.buffer.asUint8List();
+    try {
+      return await rasterizePictureToPng(
+        picture,
+        width: _width,
+        height: painter.height,
+      );
+    } finally {
+      picture.dispose();
+    }
   }
 
   Future<bool> saveToGallery(

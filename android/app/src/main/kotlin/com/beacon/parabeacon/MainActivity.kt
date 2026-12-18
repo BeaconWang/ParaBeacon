@@ -41,6 +41,8 @@ class MainActivity : FlutterActivity() {
         private const val CHAT_NOTIFICATIONS_CHANNEL = "com.beacon.parabeacon/chat_notifications"
         private const val CHAT_NOTIFICATION_ID = "pilot-chat-message"
         private const val CHAT_NOTIFICATION_CHANNEL_ID = "pilot_chat_messages_v2"
+        private const val WEATHER_ALERT_CHANNEL_ID = "weather_alerts_v1"
+        private const val WEATHER_ALERT_ID = "weather-alert"
         private const val UPDATE_NOTIFICATION_CHANNEL_ID = "app_updates"
         private const val UPDATE_NOTIFICATION_ID = 7301
         private const val APP_UPDATE_PREFERENCES = "app_update_pending"
@@ -119,9 +121,70 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "showIncomingMessage" -> handleIncomingChatNotification(call, result)
+                "showWeatherAlert" -> handleWeatherAlertNotification(call, result)
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun handleWeatherAlertNotification(
+        call: io.flutter.plugin.common.MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val spotKey = call.argument<String>("id")?.takeIf { it.isNotBlank() }
+        val title = call.argument<String>("title")?.takeIf { it.isNotBlank() }
+        val body = call.argument<String>("body")?.takeIf { it.isNotBlank() }
+        if (spotKey == null || title == null || body == null) {
+            result.error("INVALID_WEATHER_ALERT", "Alert data is invalid.", null)
+            return
+        }
+        try {
+            val notificationManager = NotificationManagerCompat.from(this)
+            if (!notificationManager.areNotificationsEnabled()) {
+                result.success(false)
+                return
+            }
+            createWeatherAlertChannel()
+            val notification = NotificationCompat.Builder(this, WEATHER_ALERT_CHANNEL_ID)
+                .setSmallIcon(applicationInfo.icon)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setCategory(NotificationCompat.CATEGORY_EVENT)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        this,
+                        spotKey.hashCode(),
+                        Intent(this, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        },
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+                .build()
+            notificationManager.notify(WEATHER_ALERT_ID, spotKey.hashCode(), notification)
+            result.success(true)
+        } catch (_: SecurityException) {
+            result.success(false)
+        } catch (error: Exception) {
+            result.error("WEATHER_ALERT_FAILED", error.message, null)
+        }
+    }
+
+    private fun createWeatherAlertChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (notificationManager.getNotificationChannel(WEATHER_ALERT_CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            WEATHER_ALERT_CHANNEL_ID,
+            "Weather alerts",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Flyable weather windows for saved locations"
+        }
+        notificationManager.createNotificationChannel(channel)
     }
 
     private fun handleIncomingChatNotification(

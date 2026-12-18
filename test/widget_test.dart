@@ -5,11 +5,21 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:parabeacon/data/auto_flight_detector.dart';
+import 'package:parabeacon/data/dashboard_layout_remote_service.dart';
+import 'package:parabeacon/data/flight_data_provider.dart';
+import 'package:parabeacon/data/flight_data_transformer.dart';
 import 'package:parabeacon/data/flight_state.dart';
+import 'package:parabeacon/data/raw_flight_data_source.dart';
+import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:parabeacon/main.dart';
+
+const _blankPrompt =
+    'This dashboard is empty. Load the most liked layout from the ParaBeacon Server?';
 
 void main() {
   // Voice announcements are on by default and warm up the text-to-speech
@@ -53,12 +63,7 @@ void main() {
       await tester.pumpWidget(const ParaBeaconApp());
 
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'This dashboard is blank. Load all three starter pages: Default, Land, and Competition spectator?',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(_blankPrompt), findsOneWidget);
       await tester.tap(find.text('No'));
       await tester.pumpAndSettle();
       expect(
@@ -78,7 +83,7 @@ void main() {
     });
   });
 
-  testWidgets('Yes initializes all page templates on a blank single page', (
+  testWidgets('Yes loads the most liked server layout on a blank dashboard', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(384, 832);
@@ -86,53 +91,140 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await runWithWindowsPlatform(() async {
-      await tester.pumpWidget(const ParaBeaconApp());
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'This dashboard is blank. Load all three starter pages: Default, Land, and Competition spectator?',
-        ),
-        findsOneWidget,
-      );
+    final requests = <Uri>[];
+    final appliedRequests = <Uri>[];
+    final remote = DashboardLayoutRemoteService(
+      client: MockClient((request) async {
+        requests.add(request.url);
+        if (request.method == 'POST' && request.url.path.endsWith('/apply')) {
+          appliedRequests.add(request.url);
+          return http.Response(
+            jsonEncode({
+              'layout': {
+                'id': 'layout_best',
+                'name': 'Most liked',
+                'owner': 'sky_rider',
+                'grid_size': 32,
+                'page_titles': ['Flight', 'Map'],
+                'apply_count': 10,
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/dashboard-layouts')) {
+          return http.Response(
+            jsonEncode({
+              'layouts': [
+                {
+                  'id': 'layout_few',
+                  'name': 'Few likes',
+                  'grid_size': 32,
+                  'page_titles': ['Few'],
+                  'owner': 'cloud_nine',
+                  'like_count': 2,
+                },
+                {
+                  'id': 'layout_best',
+                  'name': 'Most liked',
+                  'grid_size': 32,
+                  'page_titles': ['Flight', 'Map'],
+                  'owner': 'sky_rider',
+                  'like_count': 9,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/dashboard-layouts/layout_best')) {
+          return http.Response(
+            jsonEncode({
+              'layout': {
+                'id': 'layout_best',
+                'name': 'Most liked',
+                'owner': 'sky_rider',
+                'grid_size': 32,
+                'page_titles': ['Flight', 'Map'],
+                'bundle': {
+                  'format': 'parabeacon.dashboard',
+                  'version': 1,
+                  'gridSize': 32,
+                  'currentPage': 0,
+                  'pages': [
+                    {
+                      'id': 'page_0',
+                      'title': 'Flight',
+                      'controls': [
+                        {
+                          'instanceId': 'ctrl_0',
+                          'typeId': 'vario',
+                          'col': 2,
+                          'row': 3,
+                          'cols': 4,
+                          'rows': 4,
+                          'settings': <String, dynamic>{},
+                        },
+                      ],
+                    },
+                    {'id': 'page_1', 'title': 'Map', 'controls': <dynamic>[]},
+                  ],
+                },
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      }),
+      endpoint: Uri.parse('https://example.com/api/v1/dashboard-layouts'),
+      authorizationHeadersOverride: () async => const {},
+    );
 
-      await tester.tap(find.text('Yes'));
-      await tester.pumpAndSettle();
-
-      final preferences = await SharedPreferences.getInstance();
-      final saved =
-          jsonDecode(preferences.getString('pb.layout.v1')!)
-              as Map<String, dynamic>;
-      final pages = (saved['pages'] as List<dynamic>)
-          .cast<Map<String, dynamic>>();
-      expect(pages, hasLength(3));
-      expect(pages.map((page) => page['id']), ['page_1', 'page_2', 'page_3']);
-      expect(pages.map((page) => page['title']), [
-        'Default',
-        'Land',
-        'Competition spectator',
-      ]);
-      expect(pages.map((page) => page['iconCodePoint']), [
-        Icons.dashboard_outlined.codePoint,
-        Icons.flight_land.codePoint,
-        Icons.flag_outlined.codePoint,
-      ]);
-      final pageControls = pages
-          .map((page) => (page['controls'] as List<dynamic>))
-          .toList();
-      expect(pageControls.map((controls) => controls.length), [21, 3, 1]);
-      expect(
-        pageControls.first.map(
-          (control) => (control as Map<String, dynamic>)['typeId'],
+    final transformer = FlightDataTransformer(
+      rawSource: SimulatedFlightDataSource(),
+    );
+    addTearDown(transformer.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: FlightDataProvider(
+          transformer: transformer,
+          child: DashGridPage(remoteService: remote),
         ),
-        containsAll(['map', 'vario', 'flight_button']),
-      );
-      final allControls = pageControls.expand((controls) => controls).toList();
-      final instanceIds = allControls
-          .map((control) => (control as Map<String, dynamic>)['instanceId'])
-          .toList();
-      expect(instanceIds.toSet(), hasLength(instanceIds.length));
-    });
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_blankPrompt), findsOneWidget);
+
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle();
+
+    expect(requests.first.queryParameters['scope'], 'all');
+    expect(requests.any((uri) => uri.path.endsWith('/layout_best')), isTrue);
+    expect(appliedRequests, hasLength(1));
+    expect(
+      appliedRequests.single.path,
+      '/api/v1/dashboard-layouts/layout_best/apply',
+    );
+    expect(appliedRequests.single.queryParameters['owner'], 'sky_rider');
+    final preferences = await SharedPreferences.getInstance();
+    final saved =
+        jsonDecode(preferences.getString('pb.layout.v1')!)
+            as Map<String, dynamic>;
+    final pages = (saved['pages'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+    expect(pages, hasLength(2));
+    expect(pages.map((page) => page['title']), ['Flight', 'Map']);
+    final controls = pages.first['controls'] as List<dynamic>;
+    expect(controls, hasLength(1));
+    final control = controls.single as Map<String, dynamic>;
+    expect(control['typeId'], 'vario');
+    expect(control['col'], 0);
+    expect(control['row'], 0);
+    expect(control['cols'], 12);
+    expect(control['rows'], 26);
   });
 
   testWidgets('a populated single page does not prompt for templates', (
@@ -164,16 +256,11 @@ void main() {
     await runWithWindowsPlatform(() async {
       await tester.pumpWidget(const ParaBeaconApp());
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'This dashboard is blank. Load all three starter pages: Default, Land, and Competition spectator?',
-        ),
-        findsNothing,
-      );
+      expect(find.text(_blankPrompt), findsNothing);
     });
   });
 
-  testWidgets('multiple empty pages do not prompt for a preset', (
+  testWidgets('multiple empty pages prompt for the optimal template', (
     WidgetTester tester,
   ) async {
     final layout = jsonEncode({
@@ -190,12 +277,9 @@ void main() {
     await runWithWindowsPlatform(() async {
       await tester.pumpWidget(const ParaBeaconApp());
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'This dashboard is blank. Load all three starter pages: Default, Land, and Competition spectator?',
-        ),
-        findsNothing,
-      );
+      expect(find.text(_blankPrompt), findsOneWidget);
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
     });
   });
 
@@ -357,9 +441,7 @@ void main() {
 }
 
 Future<void> _declineBlankPromptIfVisible(WidgetTester tester) async {
-  final prompt = find.text(
-    'This dashboard is blank. Load all three starter pages: Default, Land, and Competition spectator?',
-  );
+  final prompt = find.text(_blankPrompt);
   if (prompt.evaluate().isEmpty) return;
   await tester.tap(find.text('No'));
   await tester.pumpAndSettle();

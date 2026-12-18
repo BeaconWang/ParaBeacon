@@ -407,6 +407,33 @@ class FlightTrack {
   /// empty (i.e. the track was restored from disk).
   int? _persistedPointCount;
 
+  /// Set when the track was restored from the summary index and its per-sample
+  /// payload is still stored (see [FlightStore.loadSamples]). Keeps a later
+  /// save from replacing the payload with a samples-less one.
+  bool _samplesPendingRestore = false;
+
+  /// Whether the per-sample data is still stored and can be loaded with
+  /// [attachSamples] (see [FlightStore.loadSamples]).
+  bool get samplesPendingRestore => _samplesPendingRestore;
+
+  /// Marks the track as restored from the summary index, i.e. its samples are
+  /// still on disk and have not been read yet.
+  void markSamplesPendingRestore() {
+    _samplesPendingRestore = true;
+  }
+
+  /// Attaches samples read back from the stored payload.
+  ///
+  /// The summary statistics were persisted alongside the samples, so they are
+  /// kept as they are instead of being re-folded sample by sample.
+  void attachSamples(List<FlightSample> restored) {
+    if (restored.isEmpty) return;
+    samples
+      ..clear()
+      ..addAll(restored);
+    _samplesPendingRestore = false;
+  }
+
   /// Cumulative distance between successive, chronologically increasing fixes.
   double get distanceM => _distanceM;
 
@@ -453,6 +480,7 @@ class FlightTrack {
     _persistedPointCount = samples.length;
     samples.clear();
     _lastFixSample = null;
+    _samplesPendingRestore = false;
   }
 
   /// Removes samples before [startIndex] and after [endIndex] (both inclusive
@@ -808,6 +836,21 @@ class FlightTrack {
     return track;
   }
 
+  /// Parses only the `samples` array of a persisted payload.
+  ///
+  /// Used to attach the samples of a track restored from the summary index
+  /// without rebuilding its statistics, which were stored with the payload.
+  static List<FlightSample> samplesFromJson(Object? json) {
+    if (json is! List) return const [];
+    final samples = <FlightSample>[];
+    for (final item in json) {
+      if (item is! Map<String, dynamic>) continue;
+      final sample = FlightSample.fromJson(item);
+      if (sample != null) samples.add(sample);
+    }
+    return samples;
+  }
+
   static double _haversineM(
     double lat1,
     double lon1,
@@ -967,7 +1010,25 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
   /// Whether the persisted log has been read into [_tracks] yet. Writing the
   /// library before that would replace the stored flights with an empty list.
   bool _tracksLoaded = false;
+
+  /// Whether the persisted log has been restored. The Flights screen shows a
+  /// loading state until this is true, instead of claiming there are no flights.
+  bool get tracksLoaded => _tracksLoaded;
+
   List<FlightTrack> get tracks => List.unmodifiable(_tracks);
+
+  /// Reads [track]'s per-sample payload back from storage.
+  ///
+  /// The flight list restores summaries only (the samples of a long log take
+  /// seconds to decode), so an action that needs the points - replay, details,
+  /// export, upload - calls this first. Returns whether the track now carries
+  /// samples; a track whose samples were deleted stays summary-only.
+  Future<bool> ensureSamples(FlightTrack track) async {
+    if (track.hasSamples) return true;
+    final attached = await FlightStore.instance.loadSamples(track);
+    if (attached) notifyListeners();
+    return attached;
+  }
 
   /// Removes a completed track from the log.
   void deleteTrack(FlightTrack track) {
@@ -1230,15 +1291,25 @@ class FlightRecorder extends ChangeNotifier implements FlightSampleSource {
   /// Loads previously-persisted flight tracks from disk (best-effort).
   /// Idempotent — calling more than once merges nothing; the on-disk list
   /// replaces the in-memory one.
+  ///
+  /// The list is restored from the stored summaries, so it appears as soon as
+  /// the index is read; the per-sample payloads stay on disk until a flight is
+  /// opened (see [ensureSamples]).
   Future<void> loadPersisted() async {
     final loaded = await FlightStore.instance.load();
     _tracksLoaded = true;
-    if (loaded.isEmpty) return;
+    if (loaded.isEmpty) {
+      notifyListeners();
+      return;
+    }
     _tracks
       ..clear()
       ..addAll(loaded);
     _lastCompleted = _tracks.first;
     notifyListeners();
+    // The dashboard keeps showing the newest flight (the vario graph), so it
+    // gets its samples straight away; everything else loads on demand.
+    unawaited(ensureSamples(_lastCompleted!));
   }
 
   /// Pushes the in-progress recording to disk right now.

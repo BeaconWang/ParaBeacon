@@ -21,16 +21,16 @@ class WeatherServiceManager {
   /// [providers] overrides the adapter registry — used by tests to inject
   /// fakes; production code uses [instance].
   WeatherServiceManager({Map<WeatherProviderId, WeatherProvider>? providers})
-      : _providers = providers ?? _defaultProviders();
+    : _providers = providers ?? _defaultProviders();
 
   static final WeatherServiceManager instance = WeatherServiceManager();
 
   static Map<WeatherProviderId, WeatherProvider> _defaultProviders() => {
-        WeatherProviderId.openMeteo: OpenMeteoProvider(),
-        WeatherProviderId.openWeatherMap: OpenWeatherMapProvider(),
-        WeatherProviderId.weatherApi: WeatherApiComProvider(),
-        WeatherProviderId.wttr: WttrInProvider(),
-      };
+    WeatherProviderId.openMeteo: OpenMeteoProvider(),
+    WeatherProviderId.openWeatherMap: OpenWeatherMapProvider(),
+    WeatherProviderId.weatherApi: WeatherApiComProvider(),
+    WeatherProviderId.wttr: WttrInProvider(),
+  };
 
   final Map<WeatherProviderId, WeatherProvider> _providers;
 
@@ -107,6 +107,7 @@ class WeatherServiceManager {
           timezone: data.timezone,
           utcOffsetSeconds: data.utcOffsetSeconds,
           currentTime: data.currentTime,
+          elevation: data.elevation,
         );
       } on WeatherException catch (e) {
         lastError = e;

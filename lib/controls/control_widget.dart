@@ -517,15 +517,22 @@ class ControlWidget extends StatelessWidget {
           fallback: true,
         );
 
-        // Layouts saved before the mode setting only carry the old on/off
-        // toggle. Treat "on" as the full assistant (zoom + bubbles) until the
-        // settings sheet rewrites the key.
-        final assistMode = control.setting('thermalAssist');
-        final thermalAssist = assistMode is String
-            ? assistMode
-            : (control.boolSetting('showThermal', fallback: true)
-                  ? 'bubbles'
-                  : 'off');
+        // The assistant is two independent toggles. Layouts saved before the
+        // split only carry the old tri-state mode (or the even older on/off
+        // flag); map those onto the toggles until they are rewritten.
+        final legacyMode = control.setting('thermalAssist');
+        final legacyEnabled = legacyMode is String
+            ? legacyMode != 'off'
+            : control.boolSetting('showThermal', fallback: true);
+        final hasThermalToggles =
+            control.settings.containsKey('thermalZoom') ||
+            control.settings.containsKey('thermalBubbles');
+        final thermalZoom = hasThermalToggles
+            ? control.boolSetting('thermalZoom', fallback: true)
+            : legacyEnabled;
+        final thermalBubbles = hasThermalToggles
+            ? control.boolSetting('thermalBubbles', fallback: true)
+            : (legacyMode is String ? legacyMode == 'bubbles' : legacyEnabled);
 
         return ClipRRect(
           borderRadius: innerRadius,
@@ -636,7 +643,8 @@ class ControlWidget extends StatelessWidget {
             ),
             showScale: control.boolSetting('showScale', fallback: true),
             showTrack: control.boolSetting('showTrack', fallback: true),
-            thermalAssist: thermalAssist,
+            thermalZoom: thermalZoom,
+            thermalBubbles: thermalBubbles,
             thermalDetect: control.boolSetting('thermalDetect', fallback: true),
             showAirspace: control.boolSetting('showAirspace', fallback: true),
             airspaceCount: control

@@ -19,7 +19,64 @@ enum AnnouncementEvent {
   glide,
 
   /// The altitude exceeded the highest altitude recorded so far.
-  altitudeRecord;
+  altitudeRecord,
+
+  /// Device battery is getting low while recording.
+  phoneBatteryLow,
+
+  /// Device battery is critical and the flight was saved automatically.
+  phoneBatteryCritical,
+
+  /// A paired BLE sensor reports a low battery.
+  sensorBatteryLow,
+
+  /// GPS fix was lost during the flight.
+  gpsLost,
+
+  /// GPS fix returned after being lost.
+  gpsRestored,
+
+  /// Height above ground fell below the configured threshold.
+  lowAgl,
+
+  /// Sink rate exceeded the configured threshold.
+  strongSink,
+
+  /// The default/nearest landing point is within the configured distance.
+  landingPointApproach,
+
+  /// The aircraft arrived at the landing point.
+  landingPointReached,
+
+  /// The next competition turnpoint changed or a flight started with a task.
+  taskNextTurnpoint,
+
+  /// The aircraft entered the current turnpoint cylinder.
+  taskTurnpointReached,
+
+  /// The competition task is complete.
+  taskFinished,
+
+  /// The aircraft moved beyond the configured distance from takeoff.
+  takeoffPointFar,
+
+  /// Periodic flight summary while flying.
+  periodicSummary,
+
+  /// A flight-time milestone was reached.
+  flightTimeMilestone,
+
+  /// A flight-distance milestone was reached.
+  distanceMilestone,
+
+  /// The sun is about to set.
+  sunsetReminder,
+
+  /// An incoming chat message.
+  chatMessage,
+
+  /// A thermal was detected.
+  thermalDetected;
 
   /// Takeoff / landing events are preceded by a notification ding.
   bool get isFlightTransition =>
@@ -28,8 +85,8 @@ enum AnnouncementEvent {
 
 /// Values that can be inserted into a voice announcement template.
 ///
-/// Every optional value defaults to "unavailable" (NaN / null), which is
-/// spoken as zero.
+/// Every optional value defaults to "unavailable" (NaN / null / empty), which
+/// is spoken as zero where applicable.
 class AnnouncementValues {
   const AnnouncementValues({
     required this.altitudeMeters,
@@ -42,6 +99,25 @@ class AnnouncementValues {
     this.windSpeedKmh = double.nan,
     this.flightDuration,
     this.clockTime,
+    this.batteryPercent = double.nan,
+    this.satellites = double.nan,
+    this.gpsAccuracyMeters = double.nan,
+    this.headingDegrees = double.nan,
+    this.windDirectionDegrees = double.nan,
+    this.distanceFromTakeoffMeters = double.nan,
+    this.landingName = '',
+    this.distanceToLandingMeters = double.nan,
+    this.arrivalHeightMeters = double.nan,
+    this.requiredGlideRatio = double.nan,
+    this.landingEta,
+    this.turnpointName = '',
+    this.nextTurnpointName = '',
+    this.nextTurnpointDistanceMeters = double.nan,
+    this.taskRemainingMeters = double.nan,
+    this.taskEta,
+    this.minutesToSunset = double.nan,
+    this.chatSender = '',
+    this.chatMessage = '',
   });
 
   /// Representative values used for the preview and the test announcement.
@@ -56,6 +132,25 @@ class AnnouncementValues {
     windSpeedKmh: 12,
     flightDuration: const Duration(hours: 1, minutes: 5),
     clockTime: DateTime(2026, 1, 1, 14, 30),
+    batteryPercent: 15,
+    satellites: 9,
+    gpsAccuracyMeters: 12,
+    headingDegrees: 90,
+    windDirectionDegrees: 270,
+    distanceFromTakeoffMeters: 3200,
+    landingName: 'Home Field',
+    distanceToLandingMeters: 2000,
+    arrivalHeightMeters: 300,
+    requiredGlideRatio: 6.7,
+    landingEta: const Duration(minutes: 3),
+    turnpointName: 'TP1',
+    nextTurnpointName: 'TP2',
+    nextTurnpointDistanceMeters: 2500,
+    taskRemainingMeters: 12000,
+    taskEta: const Duration(minutes: 21),
+    minutesToSunset: 30,
+    chatSender: 'Alex',
+    chatMessage: 'Hello',
   );
 
   /// Sample values that match the situation of [event], so the preview reads
@@ -70,6 +165,13 @@ class AnnouncementValues {
           maxAltitudeMeters: 830,
           distanceMeters: 0,
           flightDuration: Duration.zero,
+          distanceFromTakeoffMeters: 0,
+          distanceToLandingMeters: double.nan,
+          requiredGlideRatio: double.nan,
+          clearLandingEta: true,
+          clearTaskEta: true,
+          taskRemainingMeters: double.nan,
+          nextTurnpointDistanceMeters: double.nan,
         ),
         AnnouncementEvent.landing => sample.copyWith(
           altitudeMeters: 420,
@@ -77,6 +179,7 @@ class AnnouncementValues {
           groundSpeedKmh: 0,
           heightAboveGroundMeters: 0,
           heightAboveTakeoffMeters: -410,
+          distanceToLandingMeters: 0,
         ),
         AnnouncementEvent.glide => sample.copyWith(climbMetersPerSecond: -0.1),
         AnnouncementEvent.altitudeRecord => sample.copyWith(
@@ -84,6 +187,53 @@ class AnnouncementValues {
           climbMetersPerSecond: 1.2,
         ),
         AnnouncementEvent.continueFlight => sample,
+        AnnouncementEvent.phoneBatteryLow => sample.copyWith(
+          batteryPercent: 15,
+        ),
+        AnnouncementEvent.phoneBatteryCritical => sample.copyWith(
+          batteryPercent: 5,
+        ),
+        AnnouncementEvent.sensorBatteryLow => sample.copyWith(
+          batteryPercent: 12,
+        ),
+        AnnouncementEvent.gpsLost => sample.copyWith(
+          satellites: 3,
+          gpsAccuracyMeters: 45,
+        ),
+        AnnouncementEvent.gpsRestored => sample.copyWith(
+          satellites: 9,
+          gpsAccuracyMeters: 8,
+        ),
+        AnnouncementEvent.lowAgl => sample.copyWith(
+          altitudeMeters: 915,
+          heightAboveGroundMeters: 85,
+        ),
+        AnnouncementEvent.strongSink => sample.copyWith(
+          climbMetersPerSecond: -4.5,
+        ),
+        AnnouncementEvent.landingPointApproach => sample,
+        AnnouncementEvent.landingPointReached => sample.copyWith(
+          distanceToLandingMeters: 80,
+        ),
+        AnnouncementEvent.taskNextTurnpoint => sample,
+        AnnouncementEvent.taskTurnpointReached => sample,
+        AnnouncementEvent.taskFinished => sample,
+        AnnouncementEvent.takeoffPointFar => sample,
+        AnnouncementEvent.periodicSummary => sample,
+        AnnouncementEvent.flightTimeMilestone => sample.copyWith(
+          flightDuration: const Duration(minutes: 30),
+        ),
+        AnnouncementEvent.distanceMilestone => sample.copyWith(
+          distanceMeters: 10000,
+          distanceFromTakeoffMeters: 10000,
+        ),
+        AnnouncementEvent.sunsetReminder => sample.copyWith(
+          minutesToSunset: 30,
+        ),
+        AnnouncementEvent.chatMessage => sample,
+        AnnouncementEvent.thermalDetected => sample.copyWith(
+          climbMetersPerSecond: 2.5,
+        ),
       };
 
   final double altitudeMeters;
@@ -110,6 +260,63 @@ class AnnouncementValues {
   /// Local clock time of the announcement, or null when unknown.
   final DateTime? clockTime;
 
+  /// Battery percentage relevant to the event (phone or sensor).
+  final double batteryPercent;
+
+  /// Number of satellites in the current fix.
+  final double satellites;
+
+  /// Horizontal GPS accuracy in metres.
+  final double gpsAccuracyMeters;
+
+  /// Compass heading in degrees.
+  final double headingDegrees;
+
+  /// Wind direction in degrees.
+  final double windDirectionDegrees;
+
+  /// Distance from the takeoff point of the current flight.
+  final double distanceFromTakeoffMeters;
+
+  /// Name of the landing point target.
+  final String landingName;
+
+  /// Distance to the landing point.
+  final double distanceToLandingMeters;
+
+  /// Height above (positive) or below (negative) the landing point.
+  final double arrivalHeightMeters;
+
+  /// Required glide ratio to reach the landing point.
+  final double requiredGlideRatio;
+
+  /// Estimated time to reach the landing point.
+  final Duration? landingEta;
+
+  /// Name of the turnpoint that was reached.
+  final String turnpointName;
+
+  /// Name of the next turnpoint.
+  final String nextTurnpointName;
+
+  /// Distance to the next turnpoint.
+  final double nextTurnpointDistanceMeters;
+
+  /// Remaining optimized task distance to goal.
+  final double taskRemainingMeters;
+
+  /// Estimated time to complete the task.
+  final Duration? taskEta;
+
+  /// Minutes remaining until sunset.
+  final double minutesToSunset;
+
+  /// Sender name of an incoming chat message.
+  final String chatSender;
+
+  /// Text of an incoming chat message.
+  final String chatMessage;
+
   AnnouncementValues copyWith({
     double? altitudeMeters,
     double? climbMetersPerSecond,
@@ -120,7 +327,29 @@ class AnnouncementValues {
     double? distanceMeters,
     double? windSpeedKmh,
     Duration? flightDuration,
+    bool clearFlightDuration = false,
     DateTime? clockTime,
+    double? batteryPercent,
+    double? satellites,
+    double? gpsAccuracyMeters,
+    double? headingDegrees,
+    double? windDirectionDegrees,
+    double? distanceFromTakeoffMeters,
+    String? landingName,
+    double? distanceToLandingMeters,
+    double? arrivalHeightMeters,
+    double? requiredGlideRatio,
+    Duration? landingEta,
+    bool clearLandingEta = false,
+    String? turnpointName,
+    String? nextTurnpointName,
+    double? nextTurnpointDistanceMeters,
+    double? taskRemainingMeters,
+    Duration? taskEta,
+    bool clearTaskEta = false,
+    double? minutesToSunset,
+    String? chatSender,
+    String? chatMessage,
   }) {
     return AnnouncementValues(
       altitudeMeters: altitudeMeters ?? this.altitudeMeters,
@@ -133,8 +362,32 @@ class AnnouncementValues {
       maxAltitudeMeters: maxAltitudeMeters ?? this.maxAltitudeMeters,
       distanceMeters: distanceMeters ?? this.distanceMeters,
       windSpeedKmh: windSpeedKmh ?? this.windSpeedKmh,
-      flightDuration: flightDuration ?? this.flightDuration,
+      flightDuration: clearFlightDuration
+          ? null
+          : (flightDuration ?? this.flightDuration),
       clockTime: clockTime ?? this.clockTime,
+      batteryPercent: batteryPercent ?? this.batteryPercent,
+      satellites: satellites ?? this.satellites,
+      gpsAccuracyMeters: gpsAccuracyMeters ?? this.gpsAccuracyMeters,
+      headingDegrees: headingDegrees ?? this.headingDegrees,
+      windDirectionDegrees: windDirectionDegrees ?? this.windDirectionDegrees,
+      distanceFromTakeoffMeters:
+          distanceFromTakeoffMeters ?? this.distanceFromTakeoffMeters,
+      landingName: landingName ?? this.landingName,
+      distanceToLandingMeters:
+          distanceToLandingMeters ?? this.distanceToLandingMeters,
+      arrivalHeightMeters: arrivalHeightMeters ?? this.arrivalHeightMeters,
+      requiredGlideRatio: requiredGlideRatio ?? this.requiredGlideRatio,
+      landingEta: clearLandingEta ? null : (landingEta ?? this.landingEta),
+      turnpointName: turnpointName ?? this.turnpointName,
+      nextTurnpointName: nextTurnpointName ?? this.nextTurnpointName,
+      nextTurnpointDistanceMeters:
+          nextTurnpointDistanceMeters ?? this.nextTurnpointDistanceMeters,
+      taskRemainingMeters: taskRemainingMeters ?? this.taskRemainingMeters,
+      taskEta: clearTaskEta ? null : (taskEta ?? this.taskEta),
+      minutesToSunset: minutesToSunset ?? this.minutesToSunset,
+      chatSender: chatSender ?? this.chatSender,
+      chatMessage: chatMessage ?? this.chatMessage,
     );
   }
 }
@@ -155,7 +408,26 @@ enum AnnouncementPlaceholder {
   flightTime('flightTime'),
   distance('distance'),
   distanceUnit('distanceUnit'),
-  time('time');
+  time('time'),
+  battery('battery'),
+  satellites('satellites'),
+  gpsAccuracy('gpsAccuracy'),
+  heading('heading'),
+  windDirection('windDirection'),
+  takeoffDistance('takeoffDistance'),
+  landingName('landingName'),
+  landingDistance('landingDistance'),
+  arrivalHeight('arrivalHeight'),
+  requiredGlideRatio('requiredGlideRatio'),
+  landingEta('landingEta'),
+  turnpointName('turnpointName'),
+  nextTurnpointName('nextTurnpointName'),
+  nextTurnpointDistance('nextTurnpointDistance'),
+  taskRemaining('taskRemaining'),
+  taskEta('taskEta'),
+  sunsetMinutes('sunsetMinutes'),
+  sender('sender'),
+  message('message');
 
   const AnnouncementPlaceholder(this.key);
 
@@ -194,6 +466,64 @@ class AnnouncementTemplate {
             : 'Altitude: {altitude}, Speed: {groundSpeed}',
       AnnouncementEvent.altitudeRecord =>
         zh ? '刷新高度：{maxAltitude}' : 'Refresh altitude: {maxAltitude}',
+      AnnouncementEvent.phoneBatteryLow =>
+        zh
+            ? '设备电量低，剩余百分之{battery}'
+            : 'Device battery low, {battery} percent',
+      AnnouncementEvent.phoneBatteryCritical =>
+        zh
+            ? '设备电量严重不足，已自动保存飞行记录'
+            : 'Device battery critical. Flight record saved.',
+      AnnouncementEvent.sensorBatteryLow =>
+        zh
+            ? '传感器电量低，剩余百分之{battery}'
+            : 'Sensor battery low, {battery} percent',
+      AnnouncementEvent.gpsLost => zh ? 'GPS信号丢失' : 'GPS signal lost',
+      AnnouncementEvent.gpsRestored =>
+        zh ? 'GPS信号已恢复' : 'GPS signal restored',
+      AnnouncementEvent.lowAgl =>
+        zh
+            ? '低高度警告，离地{agl}{altitudeUnit}'
+            : 'Low altitude, {agl} {altitudeUnit} above ground',
+      AnnouncementEvent.strongSink =>
+        zh
+            ? '强下沉，{climb}{climbUnit}'
+            : 'Strong sink, {climb} {climbUnit}',
+      AnnouncementEvent.landingPointApproach =>
+        zh
+            ? '接近降落点{landingName}，距离{landingDistance}，高度差{arrivalHeight}，所需滑翔比{requiredGlideRatio}'
+            : 'Approaching {landingName}, {landingDistance} away, height difference {arrivalHeight}, required glide ratio {requiredGlideRatio}',
+      AnnouncementEvent.landingPointReached =>
+        zh ? '已到达降落点{landingName}' : 'Reached {landingName}',
+      AnnouncementEvent.taskNextTurnpoint =>
+        zh
+            ? '下一转弯点{nextTurnpointName}，距离{nextTurnpointDistance}'
+            : 'Next turnpoint {nextTurnpointName}, {nextTurnpointDistance} away',
+      AnnouncementEvent.taskTurnpointReached =>
+        zh ? '到达转弯点{turnpointName}' : 'Reached turnpoint {turnpointName}',
+      AnnouncementEvent.taskFinished => zh ? '航线完成' : 'Task complete',
+      AnnouncementEvent.takeoffPointFar =>
+        zh
+            ? '已偏离起飞点{takeoffDistance}'
+            : 'You are {takeoffDistance} from takeoff',
+      AnnouncementEvent.periodicSummary =>
+        zh
+            ? '飞行时间{flightTime}，高度{altitude}{altitudeUnit}，离地{agl}{altitudeUnit}，速度{groundSpeed}{speedUnit}'
+            : 'Flight time {flightTime}, altitude {altitude} {altitudeUnit}, {agl} {altitudeUnit} above ground, speed {groundSpeed} {speedUnit}',
+      AnnouncementEvent.flightTimeMilestone =>
+        zh ? '已飞行{flightTime}' : 'Flight time {flightTime}',
+      AnnouncementEvent.distanceMilestone =>
+        zh ? '已飞行{distance}{distanceUnit}' : 'Distance flown {distance} {distanceUnit}',
+      AnnouncementEvent.sunsetReminder =>
+        zh
+            ? '距离日落还有{sunsetMinutes}分钟'
+            : '{sunsetMinutes} minutes until sunset',
+      AnnouncementEvent.chatMessage =>
+        zh ? '{sender}：{message}' : '{sender}: {message}',
+      AnnouncementEvent.thermalDetected =>
+        zh
+            ? '检测到热气流，平均上升{climb}{climbUnit}'
+            : 'Thermal detected, averaging {climb} {climbUnit}',
     };
   }
 
@@ -262,6 +592,34 @@ class AnnouncementTemplate {
 
     final distance = _distance(values.distanceMeters, distanceUnit, zh);
 
+    String joinValue(String value, String unit) =>
+        zh ? '$value$unit' : '$value $unit';
+
+    String distancePhrase(double meters) {
+      if (!meters.isFinite || meters < 0) {
+        return joinValue(unknown, _distanceWord('m', zh));
+      }
+      final formatted = _distance(meters, distanceUnit, zh);
+      if (formatted == null) return joinValue(unknown, _distanceWord('m', zh));
+      return joinValue(formatted.$1, formatted.$2);
+    }
+
+    String altitudePhrase(double meters) {
+      final unit = _altitudeWord(altitudeUnit, zh);
+      if (!meters.isFinite) return joinValue(unknown, unit);
+      final text = number(
+        UnitValues.convert(meters, UnitDimension.altitude, altitudeUnit),
+      );
+      return joinValue(text, unit);
+    }
+
+    String ratioValue(double value) {
+      if (!value.isFinite || value < 0) return unknown;
+      if (value <= 0) return unknown;
+      final ratio = math.min(99.0, value);
+      return ratio < 10 ? ratio.toStringAsFixed(1) : ratio.round().toString();
+    }
+
     final replacements = <String, String>{
       AnnouncementPlaceholder.altitude.key: altitudeValue(
         values.altitudeMeters,
@@ -304,6 +662,54 @@ class AnnouncementTemplate {
           distance?.$2 ??
           _distanceWord(distanceUnit == 'auto' ? 'km' : distanceUnit, zh),
       AnnouncementPlaceholder.time.key: _clock(values.clockTime, zh, unknown),
+      AnnouncementPlaceholder.battery.key: number(values.batteryPercent),
+      AnnouncementPlaceholder.satellites.key: number(values.satellites),
+      AnnouncementPlaceholder.gpsAccuracy.key: number(values.gpsAccuracyMeters),
+      AnnouncementPlaceholder.heading.key: number(
+        values.headingDegrees.isFinite
+            ? ((values.headingDegrees % 360) + 360) % 360
+            : double.nan,
+      ),
+      AnnouncementPlaceholder.windDirection.key: number(
+        values.windDirectionDegrees.isFinite
+            ? ((values.windDirectionDegrees % 360) + 360) % 360
+            : double.nan,
+      ),
+      AnnouncementPlaceholder.takeoffDistance.key: distancePhrase(
+        values.distanceFromTakeoffMeters,
+      ),
+      AnnouncementPlaceholder.landingName.key:
+          values.landingName.trim().isEmpty ? unknown : values.landingName,
+      AnnouncementPlaceholder.landingDistance.key: distancePhrase(
+        values.distanceToLandingMeters,
+      ),
+      AnnouncementPlaceholder.arrivalHeight.key: altitudePhrase(
+        values.arrivalHeightMeters,
+      ),
+      AnnouncementPlaceholder.requiredGlideRatio.key: ratioValue(
+        values.requiredGlideRatio,
+      ),
+      AnnouncementPlaceholder.landingEta.key: _duration(values.landingEta, zh),
+      AnnouncementPlaceholder.turnpointName.key:
+          values.turnpointName.trim().isEmpty ? unknown : values.turnpointName,
+      AnnouncementPlaceholder.nextTurnpointName.key:
+          values.nextTurnpointName.trim().isEmpty
+          ? unknown
+          : values.nextTurnpointName,
+      AnnouncementPlaceholder.nextTurnpointDistance.key: distancePhrase(
+        values.nextTurnpointDistanceMeters,
+      ),
+      AnnouncementPlaceholder.taskRemaining.key: distancePhrase(
+        values.taskRemainingMeters,
+      ),
+      AnnouncementPlaceholder.taskEta.key: _duration(values.taskEta, zh),
+      AnnouncementPlaceholder.sunsetMinutes.key: number(
+        values.minutesToSunset,
+      ),
+      AnnouncementPlaceholder.sender.key:
+          values.chatSender.trim().isEmpty ? unknown : values.chatSender,
+      AnnouncementPlaceholder.message.key:
+          values.chatMessage.trim().isEmpty ? unknown : values.chatMessage,
     };
 
     return template.replaceAllMapped(

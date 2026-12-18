@@ -94,7 +94,8 @@ const Set<String> _layersTabKeys = {
 /// sound, how many worked cores stay on the map and how wind feeds the core
 /// estimate.
 const Set<String> _thermalTabKeys = {
-  'thermalAssist',
+  'thermalZoom',
+  'thermalBubbles',
   'thermalDetect',
   'thermalActionSound',
   'latestThermals',
@@ -185,13 +186,12 @@ class _ControlSettingsSheetState extends State<_ControlSettingsSheet>
         () => legacyVisibility,
       );
     }
-    // The old "show thermal assistant" toggle folded into the mode setting;
-    // "on" keeps the full assistant (zoom + bubbles) the pilot had before.
+    // Layouts saved before the assistant split only carry the old mode (or
+    // the even older on/off flag); map them onto the two toggles.
     if (control.type.id == 'map' &&
-        !control.settings.containsKey('thermalAssist') &&
-        control.settings.containsKey('showThermal')) {
-      final enabled = control.boolSetting('showThermal', fallback: true);
-      control.settings['thermalAssist'] = enabled ? 'bubbles' : 'off';
+        !control.settings.containsKey('thermalZoom') &&
+        !control.settings.containsKey('thermalBubbles')) {
+      migrateLegacyThermalSettings(control.settings);
     }
     if (_groups.length > 1) {
       _tabs = TabController(length: _groups.length, vsync: this);

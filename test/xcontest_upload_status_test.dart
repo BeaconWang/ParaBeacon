@@ -4,10 +4,19 @@ import 'package:parabeacon/data/flight_store.dart';
 import 'package:parabeacon/data/xcontest_flight_upload_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/flight_store_dir.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  late TempFlightStoreDirectory store;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    store = await TempFlightStoreDirectory.install();
+  });
+
+  tearDown(() => store.dispose());
 
   test('XContest upload status and pending task survive persistence', () async {
     final start = DateTime.utc(2026, 11, 18, 9, 30);

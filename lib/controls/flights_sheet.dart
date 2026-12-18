@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import '../data/aircraft_settings.dart';
 import '../data/flight_aircraft_editor.dart';
 import '../data/flight_derived_stats.dart';
+import '../data/flight_details_settings.dart';
 import '../data/flight_export_service.dart';
 import '../data/flight_library_io.dart';
 import '../data/flight_log_sync_service.dart';
 import '../data/flight_merge.dart';
+import '../data/flight_name_suggestions.dart';
 import '../data/flight_recorder.dart';
 import '../data/landing_point_flight_import.dart';
 import '../data/flight_report_service.dart';
@@ -18,6 +20,7 @@ import '../data/flight_share_card_service.dart';
 import '../data/flight_store.dart';
 import '../data/geo_name_settings.dart';
 import '../data/igc_import_service.dart';
+import '../data/parabeacon_account_service.dart';
 import '../data/xcontest_auth_service.dart';
 import '../data/xcontest_flight_upload_service.dart';
 import '../data/reverse_geocoder_service.dart';
@@ -202,9 +205,15 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   bool _selectionMode = false;
   bool _syncInFlight = false;
   bool _statusCheckInFlight = false;
+  bool _statusRefreshStarted = false;
 
   FlightLogSyncService get _syncService =>
       widget.syncService ?? FlightLogSyncService.instance;
+
+  /// Every exchange with ParaBeacon Server is tied to the signed-in account, so
+  /// the transfer entries stay disabled (and the actions re-check) while no
+  /// account is signed in, instead of failing with an authorization error.
+  bool get _serverSignedIn => ParaBeaconAccountService.instance.isSignedIn;
 
   @override
   void initState() {
@@ -232,7 +241,13 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // The log is restored after the first frame, so the status check queued on
+    // entry may have found an empty list. Retry once the flights are in.
+    if (!_statusRefreshStarted && _recorder.tracks.isNotEmpty) {
+      _refreshServerStatuses();
+    }
   }
 
   @override
@@ -259,7 +274,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               _buildHeader(theme, tracks),
               const Divider(height: 1),
               Expanded(
-                child: tracks.isEmpty
+                child: tracks.isEmpty && !_recorder.tracksLoaded
+                    ? _loading(theme)
+                    : tracks.isEmpty
                     ? _empty(theme)
                     : ListView.separated(
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -417,6 +434,31 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     ];
   }
 
+  /// Shown while the persisted flight log is still being read, so a cold start
+  /// doesn't claim that no flights were recorded.
+  Widget _loading(ThemeData theme) {
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.flightsLoading,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _empty(ThemeData theme) {
     final l10n = AppLocalizations.of(context);
     return Center(
@@ -476,7 +518,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   Widget _trackTile(ThemeData theme, FlightTrack track) {
     final l10n = AppLocalizations.of(context);
-    final canReplay = track.samples.length >= 2;
+    // The list restores summaries only, so the point count - not the loaded
+    // sample list - decides what the record can do.
+    final canReplay = track.pointCount >= 2;
     final selected = _selectedTracks.contains(track);
     final takeoffSite = track.takeoffSite?.trim() ?? '';
     final landingSite = track.landingSite?.trim() ?? '';
@@ -712,9 +756,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   /// reports each upload into the recorder, so a single check settles the
   /// whole list.
   Future<void> _refreshServerStatuses() async {
-    if (_statusCheckInFlight || _syncInFlight) return;
+    if (_statusRefreshStarted || _statusCheckInFlight || _syncInFlight) return;
     final tracks = _recorder.tracks;
     if (tracks.isEmpty) return;
+    _statusRefreshStarted = true;
     _statusCheckInFlight = true;
     try {
       final statuses = await _syncService.resolveStatuses(tracks);
@@ -748,6 +793,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   /// the rest of the server library.
   Future<void> _uploadToParaBeaconServer(FlightTrack track) async {
     final l10n = AppLocalizations.of(context);
+    if (!_serverSignedIn) {
+      _snack(l10n.flightsParaBeaconServerSignInRequired);
+      return;
+    }
     if (_syncInFlight ||
         track.paraBeaconSyncStatus == ParaBeaconFlightSyncStatus.syncing) {
       return;
@@ -777,17 +826,59 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     }
   }
 
-  void _replay(FlightTrack track) {
+  Future<void> _replay(
+    FlightTrack track, {
+    bool keepAltitudeSource = false,
+  }) async {
+    // A different flight starts from its pressure altitude; only a replay
+    // opened from the details page inherits the source chosen there.
+    if (!keepAltitudeSource) {
+      FlightDetailsSettings.instance.resetForceGpsAltitude();
+    }
+    if (!await _ensureSamples(track)) return;
+    if (!mounted) return;
     showFlightReplaySheet(context, track);
   }
 
-  void _replay3D(FlightTrack track) {
+  Future<void> _replay3D(
+    FlightTrack track, {
+    bool keepAltitudeSource = false,
+  }) async {
+    if (!keepAltitudeSource) {
+      FlightDetailsSettings.instance.resetForceGpsAltitude();
+    }
+    if (!await _ensureSamples(track)) return;
+    if (!mounted) return;
     showTrack3DSheet(context, track);
   }
 
-  void _showStatistics(List<FlightTrack> tracks, {required bool selected}) {
+  Future<void> _showStatistics(
+    List<FlightTrack> tracks, {
+    required bool selected,
+  }) async {
     if (tracks.isEmpty) return;
+    for (final track in tracks) {
+      await _recorder.ensureSamples(track);
+    }
+    if (!mounted) return;
     showFlightStatisticsSheet(context, tracks: tracks, selected: selected);
+  }
+
+  /// Loads [track]'s stored samples (the list restores summaries only) and
+  /// reports whether there is anything to show for it.
+  Future<bool> _ensureSamples(FlightTrack track) async {
+    if (track.hasSamples) return true;
+    if (await _recorder.ensureSamples(track)) return true;
+    if (mounted) _snack(AppLocalizations.of(context).flightsNoPointsToReplay);
+    return false;
+  }
+
+  /// Reads every stored payload back into memory, for whole-library actions
+  /// (file export, server sync) that must carry the full records.
+  Future<void> _ensureAllSamples() async {
+    for (final track in _recorder.tracks) {
+      await _recorder.ensureSamples(track);
+    }
   }
 
   // ── Share card ─────────────────────────────────────────────────────────
@@ -879,82 +970,26 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   }
 
   Future<void> _editFlightNames(FlightTrack track) async {
-    final l10n = AppLocalizations.of(context);
-    final pilotController = TextEditingController(text: track.pilotName ?? '');
-    final takeoffController = TextEditingController(
-      text: track.takeoffSite ?? '',
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => FlightNamesDialog(
+        track: track,
+        initialPilot: track.pilotName ?? '',
+        initialTakeoff: track.takeoffSite ?? '',
+        initialLanding: track.landingSite ?? '',
+      ),
     );
-    final landingController = TextEditingController(
-      text: track.landingSite ?? '',
-    );
-    try {
-      final values = await showDialog<List<String>>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.flightNamesDialogTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: pilotController,
-                  maxLength: 120,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.flightDetailPilot,
-                  ),
-                ),
-                TextField(
-                  controller: takeoffController,
-                  maxLength: 120,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.flightDetailTakeoffSite,
-                  ),
-                ),
-                TextField(
-                  controller: landingController,
-                  maxLength: 120,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.flightDetailLandingSite,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop([
-                pilotController.text,
-                takeoffController.text,
-                landingController.text,
-              ]),
-              child: Text(l10n.save),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || values == null) return;
-      String? normalize(String value) {
-        final trimmed = value.trim();
-        return trimmed.isEmpty ? null : trimmed;
-      }
-
-      track
-        ..pilotName = normalize(values[0])
-        ..takeoffSite = normalize(values[1])
-        ..landingSite = normalize(values[2]);
-      _recorder.persistTrackMeta(track);
-    } finally {
-      pilotController.dispose();
-      takeoffController.dispose();
-      landingController.dispose();
+    if (!mounted || values == null) return;
+    String? normalize(String value) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
     }
+
+    track
+      ..pilotName = normalize(values[0])
+      ..takeoffSite = normalize(values[1])
+      ..landingSite = normalize(values[2]);
+    _recorder.persistTrackMeta(track);
   }
 
   Future<void> _editAircraft(FlightTrack track) async {
@@ -1263,32 +1298,44 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     // The note explains the Android-only tracklog location / copy-to-Download
     // workaround, so only surface it on Android.
     final showNote = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final serverSignedIn = _serverSignedIn;
     final choice = await showModalBottomSheet<_ImportSource>(
       context: context,
+      // The XCTrack note and the signed-out hint make this list taller than the
+      // sheet's height cap on small screens, so it scrolls instead of clipping.
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.cloud_download_outlined),
-              title: Text(l10n.flightsImportParaBeaconServer),
-              onTap: () =>
-                  Navigator.of(context).pop(_ImportSource.paraBeaconServer),
-            ),
-            ListTile(
-              leading: const Icon(Icons.folder_zip_outlined),
-              title: Text(l10n.flightsImportLibrary),
-              onTap: () => Navigator.of(context).pop(_ImportSource.library),
-            ),
-            ListTile(
-              leading: const Icon(Icons.folder_open_outlined),
-              title: Text(l10n.flightsImportXcTrack),
-              subtitle: showNote ? Text(l10n.flightsImportXcTrackNote) : null,
-              isThreeLine: showNote,
-              onTap: () =>
-                  Navigator.of(context).pop(_ImportSource.xcTrackFolder),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.cloud_download_outlined),
+                title: Text(l10n.flightsImportParaBeaconServer),
+                subtitle: serverSignedIn
+                    ? null
+                    : Text(l10n.flightsParaBeaconServerSignInRequired),
+                enabled: serverSignedIn,
+                onTap: serverSignedIn
+                    ? () => Navigator.of(
+                        context,
+                      ).pop(_ImportSource.paraBeaconServer)
+                    : null,
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder_zip_outlined),
+                title: Text(l10n.flightsImportLibrary),
+                onTap: () => Navigator.of(context).pop(_ImportSource.library),
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder_open_outlined),
+                title: Text(l10n.flightsImportXcTrack),
+                subtitle: showNote ? Text(l10n.flightsImportXcTrackNote) : null,
+                isThreeLine: showNote,
+                onTap: () =>
+                    Navigator.of(context).pop(_ImportSource.xcTrackFolder),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1440,6 +1487,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   Future<void> _syncWithServer() async {
     final l10n = AppLocalizations.of(context);
+    if (!_serverSignedIn) {
+      _snack(l10n.flightsParaBeaconServerSignInRequired);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1462,6 +1513,9 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
     _syncInFlight = true;
     _snack(l10n.flightsSyncingParaBeaconServer);
+    // The server holds full flights, so read every stored payload back first.
+    await _ensureAllSamples();
+    if (!mounted) return;
     // Tracks already confirmed on the server keep their status; everything else
     // shows as in-flight until the transfer settles.
     final attempted = <FlightTrack>[
@@ -1512,6 +1566,7 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     final title = _selectionMode
         ? l10n.flightsExportSelected
         : l10n.flightsExportLibrary;
+    final serverSignedIn = _serverSignedIn;
     final choice = await showModalBottomSheet<_LibraryExportChoice>(
       context: context,
       builder: (context) => SafeArea(
@@ -1532,9 +1587,15 @@ class _FlightsSheetState extends State<_FlightsSheet> {
               ListTile(
                 leading: const Icon(Icons.cloud_sync_outlined),
                 title: Text(l10n.flightsSyncParaBeaconServer),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(_LibraryExportChoice.paraBeaconServer),
+                subtitle: serverSignedIn
+                    ? null
+                    : Text(l10n.flightsParaBeaconServerSignInRequired),
+                enabled: serverSignedIn,
+                onTap: serverSignedIn
+                    ? () => Navigator.of(
+                        context,
+                      ).pop(_LibraryExportChoice.paraBeaconServer)
+                    : null,
               ),
             if (tracks.isNotEmpty)
               ListTile(
@@ -1556,6 +1617,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     try {
       final destination = await _chooseExportDestination(l10n);
       if (destination == null || !mounted) return;
+      // The archive carries every sample, so read the stored payloads back.
+      for (final track in tracks) {
+        await _recorder.ensureSamples(track);
+      }
+      if (!mounted) return;
       final result = await FlightLibraryIO.instance.exportAndShare(
         tracks,
         shareDirectly: destination == _ExportDestination.share,
@@ -1678,6 +1744,10 @@ class _FlightsSheetState extends State<_FlightsSheet> {
 
   Future<void> _importFromServer() async {
     final l10n = AppLocalizations.of(context);
+    if (!_serverSignedIn) {
+      _snack(l10n.flightsParaBeaconServerSignInRequired);
+      return;
+    }
     _snack(l10n.flightsImportingParaBeaconServer);
     try {
       final result = await _syncService.importTracks();
@@ -1736,7 +1806,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
     AppNotice.show(message);
   }
 
-  void _showDetail(FlightTrack track) {
+  Future<void> _showDetail(FlightTrack track) async {
+    // The page works from the summary alone, but its replay/export actions need
+    // the samples, so load them once here instead of on the first tap inside.
+    await _recorder.ensureSamples(track);
+    if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog.fullscreen(
@@ -1758,17 +1832,21 @@ class _FlightsSheetState extends State<_FlightsSheet> {
           onReplay: track.samples.length >= 2
               ? () {
                   Navigator.of(dialogContext).pop();
-                  _replay(track);
+                  _replay(track, keepAltitudeSource: true);
                 }
               : null,
           onReplay3D: track.hasSamples
               ? () {
                   Navigator.of(dialogContext).pop();
-                  _replay3D(track);
+                  _replay3D(track, keepAltitudeSource: true);
                 }
               : null,
           onUploadToXContest: () => _uploadToXContest(track),
-          onUploadToParaBeaconServer: () => _uploadToParaBeaconServer(track),
+          // A signed-out pilot has no server library to add to, so the action
+          // is left out of the page instead of failing when pressed.
+          onUploadToParaBeaconServer: _serverSignedIn
+              ? () => _uploadToParaBeaconServer(track)
+              : null,
         ),
       ),
     );
@@ -1884,6 +1962,11 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   /// asks for confirmation and merges.
   Future<void> _mergeSelectedTracks() async {
     final l10n = AppLocalizations.of(context);
+    // Merging needs the samples of every selected flight.
+    for (final track in _selectedTracks.toList()) {
+      await _recorder.ensureSamples(track);
+    }
+    if (!mounted) return;
     final check = _recorder.checkMerge(_selectedTracks);
     if (!check.canMerge) {
       await _showMergeIssues(check);
@@ -2159,4 +2242,141 @@ class _FlightsSheetState extends State<_FlightsSheet> {
   }
 }
 
+/// Edits the pilot and site names of one flight, with a helper that fills them
+/// from the signed-in accounts and the landing points saved in Preferences.
+class FlightNamesDialog extends StatefulWidget {
+  const FlightNamesDialog({
+    super.key,
+    required this.track,
+    required this.initialPilot,
+    required this.initialTakeoff,
+    required this.initialLanding,
+  });
 
+  final FlightTrack track;
+  final String initialPilot;
+  final String initialTakeoff;
+  final String initialLanding;
+
+  @override
+  State<FlightNamesDialog> createState() => _FlightNamesDialogState();
+}
+
+class _FlightNamesDialogState extends State<FlightNamesDialog> {
+  late final TextEditingController _pilot = TextEditingController(
+    text: widget.initialPilot,
+  );
+  late final TextEditingController _takeoff = TextEditingController(
+    text: widget.initialTakeoff,
+  );
+  late final TextEditingController _landing = TextEditingController(
+    text: widget.initialLanding,
+  );
+  bool _filling = false;
+  bool _nothingFound = false;
+
+  @override
+  void dispose() {
+    _pilot.dispose();
+    _takeoff.dispose();
+    _landing.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fillFromSources() async {
+    if (_filling) return;
+    setState(() {
+      _filling = true;
+      _nothingFound = false;
+    });
+    final suggestions = await FlightNameSuggestions.resolve(widget.track);
+    if (!mounted) return;
+    setState(() {
+      _filling = false;
+      _nothingFound = suggestions.isEmpty;
+      _replaceText(_pilot, suggestions.pilotName);
+      _replaceText(_takeoff, suggestions.takeoffSite);
+      _replaceText(_landing, suggestions.landingSite);
+    });
+  }
+
+  void _replaceText(TextEditingController controller, String? value) {
+    if (value == null || value == controller.text) return;
+    controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(l10n.flightNamesDialogTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _pilot,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(labelText: l10n.flightDetailPilot),
+            ),
+            TextField(
+              controller: _takeoff,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: l10n.flightDetailTakeoffSite,
+              ),
+            ),
+            TextField(
+              controller: _landing,
+              maxLength: 120,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: l10n.flightDetailLandingSite,
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _filling ? null : _fillFromSources,
+                icon: _filling
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_fix_high),
+                label: Text(l10n.flightNamesFillFromSources),
+              ),
+            ),
+            if (_nothingFound)
+              Text(
+                l10n.flightNamesFillNothingFound,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(
+            context,
+          ).pop([_pilot.text, _takeoff.text, _landing.text]),
+          child: Text(l10n.save),
+        ),
+      ],
+    );
+  }
+}

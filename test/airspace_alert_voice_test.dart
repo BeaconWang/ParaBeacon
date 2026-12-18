@@ -162,6 +162,23 @@ void main() {
       expect(phrase, contains('airspace'));
       expect(phrase, isNotEmpty);
     });
+
+    test('exiting a volume uses the dedicated exit phrase', () {
+      expect(
+        AirspaceVoiceTemplate.renderDefault(
+          AirspaceVoiceTemplate.sampleFor(AirspaceVoiceKind.exited),
+          AnnouncementLanguage.english,
+        ),
+        'Exited CTR Zone A.',
+      );
+      expect(
+        AirspaceVoiceTemplate.renderDefault(
+          AirspaceVoiceTemplate.sampleFor(AirspaceVoiceKind.exited),
+          AnnouncementLanguage.chinese,
+        ),
+        '已离开空域，CTR Zone A。',
+      );
+    });
   });
 
   group('AirspaceAlertVoiceAnnouncer', () {
@@ -250,16 +267,38 @@ void main() {
       await _settle();
       expect(recorder.phrases, hasLength(2));
 
-      // Exiting stops the reminder and the loop.
+      // Exiting stops the reminder and speaks the exit phrase once.
       announcer.handle(
         _state(tier: AirspaceAlertTier.clear, zone: null),
         _settings,
       );
       await _settle();
       expect(announcer.repeatInterval, isNull);
+      expect(recorder.phrases, hasLength(3));
+      expect(recorder.phrases.last, 'Exited CTR Zone A.');
       announcer.repeatTick();
       await _settle();
-      expect(recorder.phrases, hasLength(2));
+      expect(recorder.phrases, hasLength(3));
+    });
+
+    test('exit phrase can be disabled without affecting intrusion alerts', () async {
+      final recorder = _Recorder();
+      final announcer = _announcer(recorder);
+      const settings = AirspaceAlertSettings(voiceExited: false);
+
+      announcer.handle(
+        _state(tier: AirspaceAlertTier.inside, zone: _zone()),
+        settings,
+      );
+      await _settle();
+      expect(recorder.phrases, hasLength(1));
+
+      announcer.handle(
+        _state(tier: AirspaceAlertTier.clear, zone: null),
+        settings,
+      );
+      await _settle();
+      expect(recorder.phrases, hasLength(1));
     });
 
     test('a snoozed/dismissed volume is never spoken', () async {

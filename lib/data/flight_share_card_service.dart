@@ -17,6 +17,7 @@ import 'flight_recorder.dart';
 import 'gcj02.dart';
 import 'map_source.dart';
 import 'map_tile_cache.dart';
+import 'picture_png.dart';
 import 'share_card_settings.dart';
 import 'xc_scoring.dart';
 
@@ -53,12 +54,14 @@ class FlightShareCardService {
     required ColorScheme colorScheme,
   }) async {
     final settings = FlightDetailsSettings.instance;
-    final stats = FlightDerivedStats.compute(
-      track,
-      filterVarioOutliers: settings.filterVarioOutliers,
-      madMultiplier: settings.madMultiplier,
-      windowSeconds: settings.windowSeconds,
-      maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+    final stats = await computeFlightDerivedStatsInBackground(
+      FlightDetailsStatsRequest(
+        track: track,
+        filterVarioOutliers: settings.filterVarioOutliers,
+        madMultiplier: settings.madMultiplier,
+        windowSeconds: settings.windowSeconds,
+        maximumVerticalSpeedMs: settings.maximumVerticalSpeedMs,
+      ),
     );
     // Pass 1: measure the content so the poster is exactly as tall as needed.
     final contentBottom = await _paintCard(
@@ -88,10 +91,15 @@ class FlightShareCardService {
     );
 
     final picture = recorder.endRecording();
-    final image = await picture.toImage(_w.round(), cardHeight);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return bytes!.buffer.asUint8List();
+    try {
+      return await rasterizePictureToPng(
+        picture,
+        width: _w.round(),
+        height: cardHeight,
+      );
+    } finally {
+      picture.dispose();
+    }
   }
 
   /// Renders the card and saves it to the gallery. Returns true on success.

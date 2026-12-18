@@ -84,7 +84,7 @@ class DashboardLayoutTemplateSource extends ChangeNotifier {
   TemplateLayoutRef? _cachedFor;
 
   /// The layout whose pages are offered as page templates, or null when none
-  /// has been picked (the built-in templates are used then).
+  /// has been picked.
   TemplateLayoutRef? get selection => _selection;
 
   bool get isLoaded => _loaded;
@@ -103,7 +103,7 @@ class DashboardLayoutTemplateSource extends ChangeNotifier {
           ? null
           : TemplateLayoutRef.tryParse(jsonDecode(raw));
     } catch (_) {
-      // Corrupt or unreadable storage: fall back to the built-in templates.
+      // Corrupt or unreadable storage: no selection.
       _selection = null;
     } finally {
       _loaded = true;
@@ -131,17 +131,26 @@ class DashboardLayoutTemplateSource extends ChangeNotifier {
     }
   }
 
-  /// Selects the layout that has the most likes, used as the default until the
-  /// pilot picks one explicitly. An existing selection that is still offered is
+  /// The highest-scoring layout in [layouts] (`apply_count + like_count * 10`),
+  /// or null when empty.
+  static RemoteDashboardLayout? mostLiked(
+    Iterable<RemoteDashboardLayout> layouts,
+  ) {
+    RemoteDashboardLayout? best;
+    for (final layout in layouts) {
+      if (best == null || layout.score > best.score) best = layout;
+    }
+    return best;
+  }
+
+  /// Selects the highest-scoring layout, used as the default until the pilot
+  /// picks one explicitly. An existing selection that is still offered is
   /// kept.
   Future<void> selectMostLiked(Iterable<RemoteDashboardLayout> layouts) async {
     await ensureLoaded();
     final current = _selection;
     if (current != null && isOfferedBy(current, layouts)) return;
-    RemoteDashboardLayout? best;
-    for (final layout in layouts) {
-      if (best == null || layout.likeCount > best.likeCount) best = layout;
-    }
+    final best = mostLiked(layouts);
     if (best == null) return;
     await select(
       TemplateLayoutRef(id: best.id, owner: best.owner, name: best.name),

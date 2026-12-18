@@ -1,21 +1,39 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../data/flight_data_provider.dart';
+import '../data/gcj02.dart';
 import '../data/geocoding_service.dart';
+import '../data/map_tile_cache.dart';
+import '../data/offline_tiles_service.dart';
+import '../data/chat_notification_service.dart';
+import '../data/weather_alert_service.dart';
+import '../data/weather_overlay_service.dart';
 import '../data/weather_service.dart';
 import '../data/weather_service_manager.dart';
+import '../data/sensors/metar_observation.dart';
+import '../data/sensors/metar_observation_service.dart';
 import '../data/weather_favorites.dart';
-import '../data/weather_providers.dart' show WeatherModel;
+import '../data/weather_providers.dart'
+    show OpenMeteoProvider, WeatherFetchRequest, WeatherModel;
 import '../data/weather_units.dart';
+import '../data/windy_weather/windy_adapter.dart';
+import '../data/windy_weather/windy_data.dart';
+import '../data/windy_weather/windy_display.dart';
+import '../data/windy_weather/windy_metrics.dart';
+import '../data/windy_weather/windy_table.dart';
 import '../l10n/app_localizations.dart';
 import 'app_notice.dart';
 import 'desktop_scrolling.dart';
 import 'favorite_rename_dialog.dart';
+import 'map_control.dart' show MapTileSource, MapTileSources;
 import 'map_picker_sheet.dart';
 import 'sheet_notice_host.dart';
 
@@ -44,13 +62,14 @@ enum _Phase { loading, ready, error }
 
 enum _ErrorKind { noFix, network }
 
-enum _BottomTab { hourly, daily }
+enum _BottomTab { hourly, daily, profile }
 
 /// Sentinel values for the favorites popup menu (the other entries carry a
 /// [FavoritePlace]).
 const String _kToggleFavorite = 'toggle-favorite';
 const String _kRenameFavorite = 'rename-favorite';
 const String _kManageFavorites = 'manage-favorites';
+const String _kWeatherAlert = 'weather-alert';
 
 class _WeatherSheet extends StatefulWidget {
   const _WeatherSheet();
@@ -69,6 +88,14 @@ class _WeatherSheetState extends State<_WeatherSheet> {
 
   // View / interaction state.
   int? _selectedHour; // null = "now" (current conditions)
+  String _mapSourceId = MapPickerDefaults.tileSourceId;
+  WeatherOverlayLayer _overlayLayer = WeatherOverlayLayer.none;
+  WeatherOverlayGrid? _overlayGrid;
+  bool _overlayLoading = false;
+  String? _overlayKey;
+  bool _showMetars = false;
+  bool _metarsLoading = false;
+  List<MetarObservation> _metars = const [];
   _BottomTab _bottomTab = _BottomTab.hourly;
   WeatherModel _model = WeatherModel.bestMatch;
   int _pastDays = 0;
@@ -81,6 +108,8 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   Timer? _searchDebounce;
+  int _searchSeq = 0;
+  bool _searchExpanded = false;
   bool _searching = false;
   bool _searchFailed = false;
   List<GeocodedPlace> _searchResults = const [];
@@ -99,6 +128,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(_onSearchFocusChanged);
     _favorites.addListener(_onFavoritesChanged);
     _favorites.load();
     _load();
@@ -107,6 +137,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchFocus.removeListener(_onSearchFocusChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     _dailyGlanceScroll.dispose();
@@ -116,6 +147,101 @@ class _WeatherSheetState extends State<_WeatherSheet> {
 
   void _onFavoritesChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onSearchFocusChanged() {
+    if (!mounted) return;
+    if (_searchFocus.hasFocus) {
+      if (!_searchExpanded) setState(() => _searchExpanded = true);
+      return;
+    }
+    _searchDebounce?.cancel();
+    _searchSeq++;
+    setState(() {
+      _searchExpanded = false;
+      _searchResults = const [];
+      _searchFailed = false;
+      _searching = false;
+    });
+  }
+
+  void _scheduleOverlayFetch(WeatherData? data) {
+    final lat = _lat;
+    final lon = _lon;
+    if (_overlayLayer == WeatherOverlayLayer.none ||
+        data == null ||
+        lat == null ||
+        lon == null) {
+      return;
+    }
+    final slot = _selectedSlot ?? _nowSlot;
+    if (slot == null) return;
+    final key =
+        '${_overlayLayer.name}|${_model.apiValue}|'
+        '${lat.toStringAsFixed(4)}|${lon.toStringAsFixed(4)}|'
+        '${slot.time.toIso8601String()}';
+    if (key == _overlayKey) return;
+    _overlayKey = key;
+    final offset = data.utcOffsetSeconds ?? 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _overlayKey != key) return;
+      _fetchOverlay(key, lat, lon, slot.time, offset);
+    });
+  }
+
+  Future<void> _fetchOverlay(
+    String key,
+    double lat,
+    double lon,
+    DateTime time,
+    int utcOffsetSeconds,
+  ) async {
+    setState(() => _overlayLoading = true);
+    try {
+      final grid = await WeatherOverlayService.instance.fetchGrid(
+        lat: lat,
+        lon: lon,
+        localTime: time,
+        utcOffsetSeconds: utcOffsetSeconds,
+        layer: _overlayLayer,
+        model: _model,
+      );
+      if (!mounted || _overlayKey != key) return;
+      setState(() {
+        _overlayGrid = grid;
+        _overlayLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || _overlayKey != key) return;
+      setState(() {
+        _overlayGrid = null;
+        _overlayLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadMetars() async {
+    final lat = _lat;
+    final lon = _lon;
+    if (lat == null || lon == null) return;
+    setState(() => _metarsLoading = true);
+    final list = await MetarObservationService.instance.fetchNearby(
+      lat: lat,
+      lon: lon,
+    );
+    if (!mounted) return;
+    setState(() {
+      _metars = list;
+      _metarsLoading = false;
+    });
+  }
+
+  /// Expands the top bar into a full-width search line and focuses it.
+  void _openSearch() {
+    setState(() => _searchExpanded = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
   }
 
   // ── Data loading ─────────────────────────────────────────────────────────
@@ -169,6 +295,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
         _selectedHour = null;
         _refetching = false;
       });
+      if (_showMetars) unawaited(_loadMetars());
     } on WeatherException {
       if (!mounted) return;
       setState(() {
@@ -253,6 +380,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
     if (value.trim().isEmpty) {
+      _searchSeq++;
       setState(() {
         _searchResults = const [];
         _searchFailed = false;
@@ -265,7 +393,18 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     });
   }
 
+  /// Keyboard "search" action: skip the debounce and query right away while
+  /// keeping the field focused so the results stay visible and selectable.
+  void _onSearchSubmitted(String value) {
+    _searchDebounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) return;
+    _runSearch(query);
+  }
+
   Future<void> _runSearch(String query) async {
+    if (!_searchExpanded) return;
+    final seq = ++_searchSeq;
     setState(() {
       _searching = true;
       _searchFailed = false;
@@ -274,14 +413,16 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       final results = await GeocodingService.instance.search(
         query,
         language: _languageCode(),
+        lat: _lat ?? 0,
+        lon: _lon ?? 0,
       );
-      if (!mounted) return;
+      if (!mounted || !_searchExpanded || seq != _searchSeq) return;
       setState(() {
         _searching = false;
         _searchResults = results;
       });
     } on WeatherException {
-      if (!mounted) return;
+      if (!mounted || !_searchExpanded || seq != _searchSeq) return;
       setState(() {
         _searching = false;
         _searchFailed = true;
@@ -291,6 +432,8 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   }
 
   void _selectPlace(GeocodedPlace place) {
+    _searchDebounce?.cancel();
+    _searchSeq++;
     _searchFocus.unfocus();
     setState(() {
       _searchResults = const [];
@@ -298,6 +441,11 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       _placeName = place.name;
       _lat = place.lat;
       _lon = place.lon;
+      _overlayGrid = null;
+      _overlayKey = null;
+      _overlayLoading = false;
+      _metars = const [];
+      _metarsLoading = false;
     });
     _load(keepLocation: true);
   }
@@ -313,7 +461,11 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       initialTileSourceId: MapPickerDefaults.tileSourceId,
       resolveCurrentLocation: _resolveCurrentFix,
     );
-    if (!mounted || picked == null) return;
+    if (!mounted) return;
+    // The picker may have changed the basemap; mirror it behind the forecast.
+    final sourceId = MapPickerDefaults.tileSourceId;
+    if (sourceId != _mapSourceId) setState(() => _mapSourceId = sourceId);
+    if (picked == null) return;
     _applyLocation(picked.$1, picked.$2);
     await _load(keepLocation: true);
   }
@@ -328,6 +480,11 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       _lat = lat;
       _lon = lon;
       _placeName = name;
+      _overlayGrid = null;
+      _overlayKey = null;
+      _overlayLoading = false;
+      _metars = const [];
+      _metarsLoading = false;
     });
     if (name == null) _reverseName(lat, lon);
   }
@@ -536,34 +693,72 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     return AnimatedBuilder(
       animation: WeatherUnitSettings.instance,
       builder: (context, _) {
-        // Static deep-sky backdrop (replaces the old animated background);
-        // keeps the white foreground chrome readable.
-        return DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0C1B3A), Color(0xFF040917)],
-            ),
-          ),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTopBar(l10n),
-                if (_searchResults.isNotEmpty || _searchFailed)
-                  _buildSearchResults(l10n),
-                Expanded(
-                  child: switch (_phase) {
-                    _Phase.loading => _buildLoading(l10n),
-                    _Phase.error => _buildError(l10n),
-                    _Phase.ready => _buildReady(l10n),
-                  },
+        final lat = _lat;
+        final lon = _lon;
+        final sourceId = _mapSourceId;
+        final showMap =
+            lat != null && lon != null && !MapTileSources.byId(sourceId).isNone;
+        // Map backdrop centred on the forecast location, darkened by a scrim
+        // so the white foreground chrome stays readable.
+        _scheduleOverlayFetch(_data);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF0C1B3A), Color(0xFF040917)],
                 ),
-                _buildBottomPanel(l10n),
-              ],
+              ),
             ),
-          ),
+            if (showMap)
+              _WeatherMapBackground(
+                lat: lat,
+                lon: lon,
+                sourceId: sourceId,
+                overlayLayer: _overlayLayer,
+                overlayGrid: _overlayGrid,
+                metars: _showMetars ? _metars : const [],
+              ),
+            if (showMap)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x99101F3F),
+                      Color(0xB30C1B3A),
+                      Color(0xE6040917),
+                    ],
+                    stops: [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+            SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildTopBar(l10n),
+                  if (_searchResults.isNotEmpty || _searchFailed)
+                    TapRegion(
+                      groupId: EditableText,
+                      child: _buildSearchResults(l10n),
+                    ),
+                  Expanded(
+                    child: switch (_phase) {
+                      _Phase.loading => _buildLoading(l10n),
+                      _Phase.error => _buildError(l10n),
+                      _Phase.ready => _buildReady(l10n),
+                    },
+                  ),
+                  _buildBottomPanel(l10n),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );
@@ -574,45 +769,53 @@ class _WeatherSheetState extends State<_WeatherSheet> {
   Widget _buildTopBar(AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
-      child: Row(
-        children: [
-          Expanded(child: _buildSearchField(l10n)),
-          _actionButton(
-            icon: _locating ? null : Icons.my_location,
-            busy: _locating,
-            tooltip: l10n.mapPickerMyLocation,
-            onPressed: _locating ? null : _useCurrentLocation,
-          ),
-          _actionButton(
-            icon: Icons.pin_drop_outlined,
-            tooltip: l10n.weatherPickOnMap,
-            onPressed: _pickOnMap,
-          ),
-          _buildFavoritesButton(l10n),
-          _actionButton(
-            icon: Icons.straighten,
-            color: _refetching ? Colors.orangeAccent : Colors.white70,
-            tooltip: l10n.weatherUnits,
-            onPressed: _showUnitsSheet,
-          ),
-          _actionButton(
-            icon: Icons.refresh,
-            tooltip: l10n.weatherRefresh,
-            onPressed: _phase == _Phase.loading
-                ? null
-                : () => _load(keepLocation: true),
-          ),
-          _actionButton(
-            icon: Icons.close,
-            tooltip: l10n.close,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
+      child: _searchExpanded
+          ? Row(children: [Expanded(child: _buildSearchField(l10n))])
+          : Row(
+              children: [
+                _actionButton(
+                  icon: Icons.search,
+                  tooltip: l10n.weatherSearchHint,
+                  onPressed: _openSearch,
+                ),
+                const Spacer(),
+                _actionButton(
+                  icon: _locating ? null : Icons.my_location,
+                  busy: _locating,
+                  tooltip: l10n.mapPickerMyLocation,
+                  onPressed: _locating ? null : _useCurrentLocation,
+                ),
+                _actionButton(
+                  icon: Icons.pin_drop_outlined,
+                  tooltip: l10n.weatherPickOnMap,
+                  onPressed: _pickOnMap,
+                ),
+                _buildMapSourceButton(l10n),
+                _buildFavoritesButton(l10n),
+                _actionButton(
+                  icon: Icons.straighten,
+                  color: _refetching ? Colors.orangeAccent : Colors.white70,
+                  tooltip: l10n.weatherUnits,
+                  onPressed: _showUnitsSheet,
+                ),
+                _actionButton(
+                  icon: Icons.refresh,
+                  tooltip: l10n.weatherRefresh,
+                  onPressed: _phase == _Phase.loading
+                      ? null
+                      : () => _load(keepLocation: true),
+                ),
+                _actionButton(
+                  icon: Icons.close,
+                  tooltip: l10n.close,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
     );
   }
 
-  /// Compact top-bar action: the bar carries six actions next to the search
+  /// Compact top-bar action: the bar carries seven actions next to the search
   /// field, so the default IconButton padding would overflow narrow screens.
   Widget _actionButton({
     required IconData? icon,
@@ -641,6 +844,302 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     );
   }
 
+  /// Map-layer button: basemap, weather overlay and METAR toggle.
+  Widget _buildMapSourceButton(AppLocalizations l10n) {
+    return IconButton(
+      tooltip: l10n.settingMapSource,
+      padding: EdgeInsets.zero,
+      iconSize: 22,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      icon: Icon(
+        Icons.layers_outlined,
+        color: _overlayLayer != WeatherOverlayLayer.none || _showMetars
+            ? Colors.orangeAccent
+            : Colors.white70,
+      ),
+      onPressed: _showMapLayersSheet,
+    );
+  }
+
+  Future<void> _showMapLayersSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxHeight: 560),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          void refreshSheet() => setSheetState(() {});
+          final l10n = AppLocalizations.of(sheetContext);
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              children: [
+                Text(
+                  'Weather overlay',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final layer in WeatherOverlayLayer.values)
+                      ChoiceChip(
+                        label: Text(layer.label),
+                        selected: _overlayLayer == layer,
+                        onSelected: (_) {
+                          setState(() {
+                            _overlayLayer = layer;
+                            _overlayKey = null;
+                            _overlayGrid = null;
+                            _overlayLoading = false;
+                          });
+                          refreshSheet();
+                        },
+                      ),
+                  ],
+                ),
+                if (_overlayLoading)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  )
+                else if (_overlayLayer != WeatherOverlayLayer.none)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      '${_overlayLayer.label} · ${_overlayLayer.unit} · '
+                      'Open-Meteo grid, synced with the selected hour',
+                      style: Theme.of(sheetContext).textTheme.bodySmall,
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.cloud_outlined),
+                  title: const Text('Nearby METAR observations'),
+                  subtitle: const Text(
+                    'Decoded winds, clouds, visibility, QNH',
+                  ),
+                  value: _showMetars,
+                  onChanged: (v) {
+                    setState(() => _showMetars = v);
+                    refreshSheet();
+                    if (v) _loadMetars();
+                  },
+                ),
+                const Divider(),
+                Text(
+                  l10n.settingMapSource,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                for (final s in MapTileSources.all)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      s.id == _mapSourceId
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: 20,
+                    ),
+                    title: Text(_sourceLabel(l10n, s.id)),
+                    onTap: () {
+                      if (s.id == _mapSourceId) return;
+                      MapPickerDefaults.rememberSource(s.id);
+                      setState(() => _mapSourceId = s.id);
+                      refreshSheet();
+                    },
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Edits the saved-spot flyable-window alert rule for the active location.
+  Future<void> _editWeatherAlert() async {
+    final lat = _lat;
+    final lon = _lon;
+    if (lat == null || lon == null) return;
+    await WeatherAlertStore.instance.load();
+    if (!mounted) return;
+    final existing = WeatherAlertStore.instance.ruleFor(lat, lon);
+    var draft =
+        existing ??
+        WeatherAlertRule(
+          name: _placeName ?? _coordsLabel(),
+          lat: lat,
+          lon: lon,
+        );
+    final saved = await showDialog<WeatherAlertRule>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Weather alert'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  draft.name,
+                  style: Theme.of(dialogContext).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Notify once a day when a daylight hour in the next 48 h '
+                  'stays within all limits below.',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Enabled'),
+                  value: draft.enabled,
+                  onChanged: (v) =>
+                      setDialogState(() => draft = draft.copyWith(enabled: v)),
+                ),
+                _alertSlider(
+                  dialogContext,
+                  setDialogState,
+                  'Max wind (km/h)',
+                  draft.maxWindKmh,
+                  5,
+                  60,
+                  (v) => draft = draft.copyWith(maxWindKmh: v),
+                ),
+                _alertSlider(
+                  dialogContext,
+                  setDialogState,
+                  'Max gust (km/h)',
+                  draft.maxGustKmh,
+                  10,
+                  90,
+                  (v) => draft = draft.copyWith(maxGustKmh: v),
+                ),
+                _alertSlider(
+                  dialogContext,
+                  setDialogState,
+                  'Max rain chance (%)',
+                  draft.maxPrecipProb,
+                  0,
+                  100,
+                  (v) => draft = draft.copyWith(maxPrecipProb: v),
+                ),
+                _alertSlider(
+                  dialogContext,
+                  setDialogState,
+                  'Min CAPE (J/kg)',
+                  draft.minCape,
+                  0,
+                  2000,
+                  (v) => draft = draft.copyWith(minCape: v),
+                ),
+                if (existing != null)
+                  TextButton.icon(
+                    onPressed: () async {
+                      await WeatherAlertStore.instance.removeRule(lat, lon);
+                      if (dialogContext.mounted) {
+                        Navigator.of(dialogContext).pop();
+                      }
+                    },
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Delete alert'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(draft),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    await WeatherAlertStore.instance.setRule(saved);
+    if (saved.enabled) {
+      await ChatNotificationService.instance.requestPermission();
+      unawaited(WeatherAlertService.instance.checkNow());
+    }
+    if (mounted) AppNotice.show('Weather alert saved for ${saved.name}');
+  }
+
+  Widget _alertSlider(
+    BuildContext context,
+    StateSetter setDialogState,
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(label)),
+            Text('${value.round()}'),
+          ],
+        ),
+        Slider(
+          value: value.clamp(min, max).toDouble(),
+          min: min,
+          max: max,
+          divisions: (max - min).round().clamp(1, 200),
+          onChanged: (v) => setDialogState(() => onChanged(v)),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showModelComparison() async {
+    final lat = _lat;
+    final lon = _lon;
+    if (lat == null || lon == null) return;
+    final slot = _selectedSlot ?? _nowSlot;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => _ModelComparisonSheet(
+        lat: lat,
+        lon: lon,
+        units: _units,
+        referenceTime: slot?.time,
+      ),
+    );
+  }
+
+  String _sourceLabel(AppLocalizations l10n, String id) => switch (id) {
+    'none' => l10n.settingMapSourceNone,
+    'osm' => l10n.settingMapSourceOsm,
+    'osmfr' => l10n.settingMapSourceOsmFr,
+    'carto-dark' => l10n.settingMapSourceCartoDark,
+    'carto-voyager' => l10n.settingMapSourceCartoVoyager,
+    'google' => l10n.settingMapSourceGoogle,
+    'google-sat' => l10n.settingMapSourceGoogleSat,
+    'amap' => l10n.settingMapSourceAmap,
+    'amap-sat' => l10n.settingMapSourceAmapSat,
+    _ => MapTileSources.byId(id).label,
+  };
+
   /// Favorites menu: save/un-save the active location, plus the saved list
   /// (tap an entry to load its forecast).
   Widget _buildFavoritesButton(AppLocalizations l10n) {
@@ -668,6 +1167,8 @@ class _WeatherSheetState extends State<_WeatherSheet> {
           if (lat == null || lon == null) return;
           final index = _favorites.indexOfSpot(lat, lon);
           if (index >= 0) _renameFavorite(_favorites.places[index]);
+        } else if (value == _kWeatherAlert) {
+          _editWeatherAlert();
         } else if (value == _kManageFavorites) {
           _showFavoritesSheet();
         }
@@ -693,6 +1194,16 @@ class _WeatherSheetState extends State<_WeatherSheet> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.drive_file_rename_outline, size: 20),
               title: Text(l10n.weatherFavoriteRename),
+            ),
+          ),
+        if (hasLocation)
+          PopupMenuItem<Object>(
+            value: _kWeatherAlert,
+            child: const ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.notifications_active_outlined, size: 20),
+              title: Text('Weather alert for this spot'),
             ),
           ),
         if (places.isEmpty)
@@ -739,9 +1250,14 @@ class _WeatherSheetState extends State<_WeatherSheet> {
             child: TextField(
               controller: _searchController,
               focusNode: _searchFocus,
+              groupId: EditableText,
               style: const TextStyle(color: Colors.white, fontSize: 14),
               textInputAction: TextInputAction.search,
-              onSubmitted: _runSearch,
+              onTapOutside: (_) => _searchFocus.unfocus(),
+              // Keep focus: the default submit behavior unfocuses on search,
+              // which would collapse the bar and hide the results.
+              onEditingComplete: () {},
+              onSubmitted: _onSearchSubmitted,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
                 isDense: true,
@@ -902,6 +1418,18 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_showMetars) ...[
+            _MetarObservationCard(
+              loading: _metarsLoading,
+              observations: _metars,
+              onRefresh: _loadMetars,
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (_overlayLayer != WeatherOverlayLayer.none) ...[
+            _buildOverlayBanner(),
+            const SizedBox(height: 8),
+          ],
           _NowcastPanel(
             data: data,
             slot: _selectedSlot,
@@ -938,6 +1466,55 @@ class _WeatherSheetState extends State<_WeatherSheet> {
               onSelectHour: (i) => setState(() => _selectedHour = i),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOverlayBanner() {
+    final layer = _overlayLayer;
+    final grid = _overlayGrid;
+    final values =
+        grid?.values.whereType<double>().toList() ?? const <double>[];
+    final min = values.isEmpty ? null : values.reduce(math.min);
+    final max = values.isEmpty ? null : values.reduce(math.max);
+    final text = _overlayLoading
+        ? '${layer.label}: loading…'
+        : grid == null || min == null || max == null
+        ? '${layer.label}: overlay unavailable'
+        : '${layer.label} (${layer.unit}) · '
+              '${min.round()}–${max.round()} · synced with selected hour';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withAlpha(120),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.layers, size: 14, color: Colors.orangeAccent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
+            ),
+          ),
+          GestureDetector(
+            onTap: () => setState(() {
+              _overlayLayer = WeatherOverlayLayer.none;
+              _overlayGrid = null;
+              _overlayLoading = false;
+              _overlayKey = null;
+            }),
+            child: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(Icons.close, size: 14, color: Colors.white54),
+            ),
+          ),
         ],
       ),
     );
@@ -1017,9 +1594,47 @@ class _WeatherSheetState extends State<_WeatherSheet> {
                 selected: _bottomTab == _BottomTab.daily,
                 onTap: () => setState(() => _bottomTab = _BottomTab.daily),
               ),
+              const SizedBox(width: 4),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => _bottomTab = _BottomTab.profile),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: _bottomTab == _BottomTab.profile
+                        ? Colors.white.withAlpha(50)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _bottomTab == _BottomTab.profile
+                          ? Colors.white54
+                          : Colors.white24,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.show_chart,
+                    size: 14,
+                    color: Colors.white70,
+                  ),
+                ),
+              ),
               const Spacer(),
+              IconButton(
+                tooltip: 'Compare forecast models',
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 28,
+                  height: 28,
+                ),
+                iconSize: 16,
+                color: Colors.white70,
+                icon: const Icon(Icons.compare_arrows),
+                onPressed: _showModelComparison,
+              ),
+              const SizedBox(width: 2),
               _modelChip(l10n),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               _pastDaysChip(l10n),
             ],
           ),
@@ -1035,23 +1650,31 @@ class _WeatherSheetState extends State<_WeatherSheet> {
           if (data != null) ...[
             const SizedBox(height: 2),
             SizedBox(
-              height: _bottomTab == _BottomTab.hourly
-                  ? _HourlyDetailTable.tableHeight
-                  : 118,
-              child: _bottomTab == _BottomTab.hourly
-                  ? _HourlyDetailTable(
-                      hours: data.hourly,
-                      currentTime: data.currentTime,
-                      selectedIndex: _hourlySelection,
-                      onSelect: (i) => setState(() => _selectedHour = i),
-                    )
-                  : MouseWheelHScroll(
-                      controller: _dailyGlanceScroll,
-                      child: ScrollConfiguration(
-                        behavior: const MouseDragScrollBehavior(),
-                        child: _buildDailyGlance(data, l10n),
-                      ),
-                    ),
+              height: switch (_bottomTab) {
+                _BottomTab.hourly => _HourlyDetailTable.tableHeight,
+                _BottomTab.daily => 118,
+                _BottomTab.profile => 210,
+              },
+              child: switch (_bottomTab) {
+                _BottomTab.hourly => _HourlyDetailTable(
+                  hours: data.hourly,
+                  currentTime: data.currentTime,
+                  selectedIndex: _hourlySelection,
+                  onSelect: (i) => setState(() => _selectedHour = i),
+                ),
+                _BottomTab.daily => MouseWheelHScroll(
+                  controller: _dailyGlanceScroll,
+                  child: ScrollConfiguration(
+                    behavior: const MouseDragScrollBehavior(),
+                    child: _buildDailyGlance(data, l10n),
+                  ),
+                ),
+                _BottomTab.profile => _VerticalProfileChart(
+                  data: data,
+                  hour: _selectedSlot ?? _nowSlot,
+                  units: _units,
+                ),
+              },
             ),
           ] else ...[
             const SizedBox(height: 12),
@@ -1314,6 +1937,10 @@ class _WeatherSheetState extends State<_WeatherSheet> {
     final parts = <String>[];
     if (data != null) {
       parts.add(l10n.weatherSourceBy(data.source ?? 'Open-Meteo'));
+    }
+    final mapSource = MapTileSources.byId(_mapSourceId);
+    if (!mapSource.isNone && mapSource.attribution.isNotEmpty) {
+      parts.add(mapSource.attribution);
     }
     final coords = _coordsLabel();
     if (coords.isNotEmpty) parts.add(coords);
@@ -2401,12 +3028,11 @@ class _WindAloftGrid extends StatelessWidget {
 
 // ── Hourly detail table ──────────────────────────────────────────────────────
 
-/// Windy-style hourly detail table for the bottom panel: a fixed label
-/// gutter plus one scrollable column per hour (hourly interval). Rows are
-/// the day header, hour + condition icon, temperature (tinted by the
-/// temperature palette), rain amount, wind speed, wind gusts (tinted by a
-/// Beaufort-like heat scale) and wind-direction arrows. Tapping a column
-/// selects that hour; the selected column gets the rounded selection box.
+/// Windy-style hourly detail table for the bottom panel. Rows, row heights,
+/// cell formatting, unit conversions and colour gradients are produced by the
+/// ported Windy forecast-table logic (`windyRowsFor`, `WindyRowDef`,
+/// `WindyRowRenderer`, `windySlicePayload`), driven by an adapter that maps
+/// ParaBeacon's unified hourly model into Windy's canonical columns.
 class _HourlyDetailTable extends StatefulWidget {
   const _HourlyDetailTable({
     required this.hours,
@@ -2415,41 +3041,32 @@ class _HourlyDetailTable extends StatefulWidget {
     this.currentTime,
   });
 
-  /// The full hourly series (may include `past_days` history, rendered
-  /// dimmed before [currentTime]).
+  /// The full hourly series (may include past days; the Windy day-slicing
+  /// logic trims it to the current/forecast days).
   final List<WeatherHour> hours;
 
-  /// The provider's current time (location-local): the table auto-scrolls
-  /// here and dims earlier hours.
+  /// The provider's current time (location-local): used to place the initial
+  /// scroll position via Windy's timestamp→px mapping.
   final DateTime? currentTime;
 
-  /// Selected hour index.
+  /// Selected hour index (into [hours]).
   final int selectedIndex;
 
-  /// Reports the tapped hour index.
+  /// Reports the tapped hour index (into [hours]).
   final ValueChanged<int> onSelect;
 
-  // Row heights (mirrored by the gutter). Kept tight so the panel steals as
-  // little map as possible while still showing every row.
-  static const double _headerH = 15;
-  static const double _hourH = 14;
-  static const double _iconH = 20;
-  static const double _tempH = 20;
-  static const double _rainH = 19;
-  static const double _windH = 18;
-  static const double _gustH = 18;
-  static const double _dirH = 18;
-
-  /// Total table height (gutter and columns share the same rows).
-  static const double tableHeight =
-      _headerH + _hourH + _iconH + _tempH + _rainH + _windH + _gustH + _dirH;
+  /// Windy day-header row height (`tr--days`).
+  static const double _headerH = 28;
 
   /// Fixed label gutter width.
   static const double _gutterWidth = 80;
 
-  /// Per-hour column width. Narrow enough that a 3-digit wind value and a
-  /// negative temperature still fit on one line (see the cell text styles).
-  static const double _colWidth = 32;
+  /// Windy td width for mobile/tablet (`Tt = isMobileOrTablet ? 34 : 30`).
+  static const double _colWidth = 34;
+
+  /// Day header (28) + Windy "table" row heights:
+  /// hour 23 + icon 30 + temp 22 + rain 22 + wind 20 + gust 16 + windDir 20.
+  static const double tableHeight = 181;
 
   @override
   State<_HourlyDetailTable> createState() => _HourlyDetailTableState();
@@ -2459,43 +3076,35 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
   final ScrollController _scroll = ScrollController();
   bool _autoScrolled = false;
 
-  /// Index of the first hour at-or-after the provider's current time.
-  int get _nowIndex {
-    final t = widget.currentTime;
-    if (t == null) return -1;
-    return widget.hours.indexWhere((h) => !h.time.isBefore(t));
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _scheduleAutoScroll();
-  }
-
   @override
   void didUpdateWidget(_HourlyDetailTable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.hours != widget.hours) {
+    if (oldWidget.hours != widget.hours ||
+        oldWidget.currentTime != widget.currentTime) {
       _autoScrolled = false;
-      _scheduleAutoScroll();
     }
   }
 
-  /// Centers "now" in the viewport on first layout (and after a reload).
-  void _scheduleAutoScroll() {
+  void _scheduleAutoScroll(WindyTablePayload payload) {
+    if (_autoScrolled) return;
+    _autoScrolled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _autoScrolled || !_scroll.hasClients) return;
-      final now = _nowIndex;
-      if (now < 0) return;
-      final target =
-          (now * _HourlyDetailTable._colWidth -
-                  _scroll.position.viewportDimension / 2)
-              .clamp(
-                0.0,
-                math.max(0, _scroll.position.maxScrollExtent).toDouble(),
-              );
+      if (!mounted || !_scroll.hasClients) {
+        _autoScrolled = false;
+        return;
+      }
+      final now = widget.currentTime;
+      double target = 0;
+      if (now != null) {
+        final nowTs = windyHourTs(now);
+        final px = windyTimestampToPx(payload, nowTs);
+        target = px - _scroll.position.viewportDimension / 2;
+      }
+      target = target.clamp(
+        0.0,
+        math.max(0, _scroll.position.maxScrollExtent).toDouble(),
+      );
       _scroll.jumpTo(target);
-      _autoScrolled = true;
     });
   }
 
@@ -2507,11 +3116,76 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.hours.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final units = WeatherUnitSettings.instance.units;
-    final now = _nowIndex;
+    if (widget.hours.isEmpty) return const SizedBox.shrink();
+
+    final is12h = !(MediaQuery.maybeOf(context)?.alwaysUse24HourFormat ?? true);
+    final forecast = windyFromWeatherHours(
+      widget.hours,
+      units,
+      currentTime: widget.currentTime,
+    );
+    final metrics = WindyMetricSet.fromUnits(units);
+    final options = WindyTableOptions(
+      display: windyDisplayTable,
+      step: 1,
+      days: 6,
+      tdWidth: _HourlyDetailTable._colWidth,
+      is12hFormat: is12h,
+      isMobileOrTablet: true,
+    );
+    final payload = windySlicePayload(
+      forecast,
+      options,
+      'forecast',
+      now: windyNowForHours(widget.currentTime),
+    );
+    if (payload.dataLength <= 0) return const SizedBox.shrink();
+    final dataLength = payload.dataLength;
+
+    final rows = windyRowsFor('ecmwf', windyDisplayTable);
+    final sliced = WindyForecastData(
+      header: forecast.header,
+      summary: payload.summary,
+      data: payload.data,
+      celestial: forecast.celestial,
+      type: 'forecast',
+    );
+    final rendered = <String, WindyRenderedRow>{};
+    for (final row in rows) {
+      final def = windyRowDefFor(row);
+      final renderer = WindyRowRenderer(
+        def: def,
+        metrics: metrics,
+        options: options,
+      );
+      rendered[row] = renderer.renderTableRow(sliced, forecast.header);
+    }
+
+    // Map sliced columns back to indices in the caller's hours list.
+    final tsCol = payload.data['ts'] ?? const <dynamic>[];
+    final tsToOrig = <int, int>{};
+    for (var i = 0; i < widget.hours.length; i++) {
+      tsToOrig[windyHourTs(widget.hours[i].time)] = i;
+    }
+    final origIndices = <int>[
+      for (final t in tsCol) tsToOrig[(t as num).toInt()] ?? -1,
+    ];
+    final selectedColumn = origIndices.indexOf(widget.selectedIndex);
+
+    _scheduleAutoScroll(payload);
+
+    final dayCol = payload.data['day'] ?? const <dynamic>[];
+    final dayStartFlags = <bool>[
+      for (var i = 0; i < dataLength; i++)
+        i == 0 || dayCol[i] != dayCol[math.max(i - 1, 0)],
+    ];
+    final daySegments = <String, int>{};
+    for (final key in payload.usedDays) {
+      daySegments[key] = payload.summary[key]?.segments ?? 0;
+    }
 
     return MouseWheelHScroll(
       controller: _scroll,
@@ -2522,15 +3196,24 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildGutter(l10n, units),
+              _buildGutter(l10n, units, rows),
               Expanded(
                 child: ListView.builder(
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
                   itemExtent: _HourlyDetailTable._colWidth,
-                  itemCount: widget.hours.length,
-                  itemBuilder: (context, i) =>
-                      _buildColumn(i, locale, units, now),
+                  itemCount: dataLength,
+                  itemBuilder: (context, i) => _buildColumn(
+                    i,
+                    rows,
+                    rendered,
+                    payload,
+                    origIndices,
+                    selectedColumn,
+                    locale,
+                    dayStartFlags[i],
+                    daySegments,
+                  ),
                 ),
               ),
             ],
@@ -2540,7 +3223,7 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
     );
   }
 
-  // ── Gutter (fixed row labels) ─────────────────────────────────────────────
+  // ── Gutter (fixed row labels, heights from Windy row definitions) ─────────
 
   Widget _gutterLabel(double height, String label, String? unit) {
     return SizedBox(
@@ -2549,14 +3232,15 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
         padding: const EdgeInsets.only(left: 6, right: 3),
         child: Row(
           children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white54, fontSize: 10),
+            if (label.isNotEmpty)
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white54, fontSize: 10),
+                ),
               ),
-            ),
             if (unit != null) ...[
               const SizedBox(width: 2),
               Text(
@@ -2570,74 +3254,97 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
     );
   }
 
-  Widget _buildGutter(AppLocalizations l10n, WeatherUnits units) {
+  Widget _buildGutter(
+    AppLocalizations l10n,
+    WeatherUnits units,
+    List<String> rows,
+  ) {
+    Widget rowLabel(String row) {
+      final height = windyRowDefFor(row).height;
+      if (row == rowIcon || row == rowIconSmall) {
+        return SizedBox(height: height);
+      }
+      final String label;
+      String? unit;
+      switch (row) {
+        case rowHour:
+        case rowHourNoSeparator:
+        case rowHourZulu:
+          label = l10n.weatherRowHours;
+          break;
+        case rowTemp:
+        case rowTempCombined:
+          label = l10n.weatherRowTemperature;
+          unit = units.temperature.symbol;
+          break;
+        case rowRain:
+          label = l10n.weatherRowRain;
+          unit = units.precipitation.symbol;
+          break;
+        case rowWind:
+          label = l10n.weatherRowWind;
+          unit = units.wind.symbol;
+          break;
+        case rowGust:
+          label = l10n.weatherRowGusts;
+          unit = units.wind.symbol;
+          break;
+        case rowWindDir:
+          label = l10n.weatherRowWindDir;
+          break;
+        default:
+          label = row;
+          break;
+      }
+      return _gutterLabel(height, label, unit);
+    }
+
     return SizedBox(
       width: _HourlyDetailTable._gutterWidth,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: _HourlyDetailTable._headerH),
-          // "Hours" spans the hour-label + icon rows.
-          SizedBox(
-            height: _HourlyDetailTable._hourH + _HourlyDetailTable._iconH,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6, right: 3),
-              child: Row(
-                children: [
-                  const Icon(Icons.schedule, size: 11, color: Colors.white54),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      l10n.weatherRowHours,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._tempH,
-            l10n.weatherRowTemperature,
-            units.temperature.symbol,
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._rainH,
-            l10n.weatherRowRain,
-            units.precipitation.symbol,
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._windH,
-            l10n.weatherRowWind,
-            units.wind.symbol,
-          ),
-          _gutterLabel(
-            _HourlyDetailTable._gustH,
-            l10n.weatherRowGusts,
-            units.wind.symbol,
-          ),
-          _gutterLabel(_HourlyDetailTable._dirH, l10n.weatherRowWindDir, null),
+          for (final row in rows) rowLabel(row),
         ],
       ),
     );
   }
 
-  // ── Hour columns ──────────────────────────────────────────────────────────
+  // ── Columns ───────────────────────────────────────────────────────────────
 
-  Widget _buildColumn(int i, String locale, WeatherUnits units, int now) {
-    final h = widget.hours[i];
-    final sel = i == widget.selectedIndex;
-    final dayStart = i == 0 || widget.hours[i - 1].time.day != h.time.day;
-    final past = now >= 0 && i < now;
+  WindyRenderedCell? _cellFor(WindyRenderedRow? row, int column) {
+    if (row == null) return null;
+    for (final c in row.cells) {
+      if (c.column == column) return c;
+    }
+    if (column >= 0 && column < row.cells.length) return row.cells[column];
+    return null;
+  }
+
+  Widget _buildColumn(
+    int col,
+    List<String> rows,
+    Map<String, WindyRenderedRow> rendered,
+    WindyTablePayload payload,
+    List<int> origIndices,
+    int selectedColumn,
+    String locale,
+    bool dayStart,
+    Map<String, int> daySegments,
+  ) {
+    final selected = col == selectedColumn;
+    final dayKey = (payload.data['day']?[col] ?? '').toString();
+    final segments = daySegments[dayKey] ?? 0;
+    final dayEnd = _cellFor(rendered[rowHour], col)?.dayEnd ?? false;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => widget.onSelect(i),
+      onTap: () {
+        if (col < origIndices.length && origIndices[col] >= 0) {
+          widget.onSelect(origIndices[col]);
+        }
+      },
       child: SizedBox(
         width: _HourlyDetailTable._colWidth,
         child: Stack(
@@ -2645,86 +3352,19 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
           children: [
             Column(
               children: [
-                _headerCell(i, dayStart, locale),
-                _cell(
-                  _HourlyDetailTable._hourH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: Text(
-                    DateFormat('HH', locale).format(h.time),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
-                      color: sel ? Colors.orangeAccent : Colors.white70,
-                    ),
+                _headerCell(col, dayStart, dayEnd, dayKey, segments, locale),
+                for (final row in rows)
+                  _buildCell(
+                    row,
+                    col,
+                    _cellFor(rendered[row], col),
+                    payload,
+                    dayStart,
+                    dayEnd,
                   ),
-                ),
-                _cell(
-                  _HourlyDetailTable._iconH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: Icon(
-                    kindIcon(h.kind, isDay: h.isDay ?? true),
-                    size: 15,
-                    color: Colors.orangeAccent,
-                  ),
-                ),
-                _cell(
-                  _HourlyDetailTable._tempH,
-                  dayStart: dayStart,
-                  past: past,
-                  band: _tempPaletteColor(
-                    WeatherUnits.temperatureToCelsius(
-                      h.temperature,
-                      units.temperature,
-                    ),
-                  ).withAlpha(44),
-                  child: Text(
-                    '${h.temperature.round()}°',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                _buildRainCell(h, units, dayStart, past),
-                _cell(
-                  _HourlyDetailTable._windH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: Text(
-                    '${h.windSpeed.round()}',
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                ),
-                _cell(
-                  _HourlyDetailTable._gustH,
-                  dayStart: dayStart,
-                  past: past,
-                  band: _gustHeatColor(
-                    WeatherUnits.windToKmh(h.windGusts, units.wind),
-                  ).withAlpha(190),
-                  child: Text(
-                    '${h.windGusts.round()}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                _cell(
-                  _HourlyDetailTable._dirH,
-                  dayStart: dayStart,
-                  past: past,
-                  child: _WindArrow(direction: h.windDirection, size: 11),
-                ),
               ],
             ),
-            // Rounded selection box around the column body (below the day
-            // header), like Windy's hour cursor.
-            if (sel)
+            if (selected)
               Positioned(
                 top: _HourlyDetailTable._headerH,
                 left: 0,
@@ -2751,100 +3391,91 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
     );
   }
 
-  Widget _buildRainCell(
-    WeatherHour h,
-    WeatherUnits units,
+  Widget _headerCell(
+    int col,
     bool dayStart,
-    bool past,
+    bool dayEnd,
+    String dayKey,
+    int segments,
+    String locale,
   ) {
-    final v = h.precipitation;
-    final hasRain = v >= 0.05;
-    return _cell(
-      _HourlyDetailTable._rainH,
-      dayStart: dayStart,
-      past: past,
-      child: hasRain
-          ? Text(
-              v.toStringAsFixed(
-                units.precipitation == PrecipitationUnit.inch ? 2 : 1,
-              ),
-              style: const TextStyle(
-                color: Colors.lightBlueAccent,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-              ),
-            )
-          : null,
-      rainBar: hasRain
-          ? Colors.lightBlueAccent.withAlpha(
-              ((v / 4).clamp(0.12, 1.0) * 255).round(),
-            )
-          : null,
-    );
-  }
-
-  Widget _headerCell(int i, bool dayStart, String locale) {
-    if (!dayStart) return const SizedBox(height: _HourlyDetailTable._headerH);
-    final t = widget.hours[i].time;
+    Widget? title;
+    if (dayStart && segments > 3) {
+      final date = DateTime.tryParse(dayKey);
+      final label = date == null
+          ? dayKey
+          : '${DateFormat('EEE', locale).format(date).toUpperCase()} '
+                '${date.day}';
+      title = Positioned(
+        left: 4,
+        top: 0,
+        bottom: 0,
+        width: segments * _HourlyDetailTable._colWidth - 4,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       height: _HourlyDetailTable._headerH,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          const Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 1,
-            child: ColoredBox(color: Color(0x2EFFFFFF)),
-          ),
-          Positioned(
-            left: 4,
-            top: 0,
-            bottom: 0,
-            // Clip.none lets the label span the whole day's columns.
-            child: Center(
-              child: Text(
-                DateFormat('EEE d', locale).format(t).toUpperCase(),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                ),
-              ),
+          if (dayStart)
+            const Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              child: ColoredBox(color: Color(0x2EFFFFFF)),
             ),
-          ),
+          if (dayEnd)
+            const Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              child: ColoredBox(color: Color(0x2EFFFFFF)),
+            ),
+          ?title,
         ],
       ),
     );
   }
 
-  Widget _cell(
-    double height, {
-    Widget? child,
-    Color? band,
-    Color? rainBar,
-    required bool dayStart,
-    required bool past,
-  }) {
+  Widget _buildCell(
+    String row,
+    int col,
+    WindyRenderedCell? cell,
+    WindyTablePayload payload,
+    bool dayStart,
+    bool dayEnd,
+  ) {
+    final height = windyRowDefFor(row).height;
+    if (cell == null) {
+      return SizedBox(height: height, width: _HourlyDetailTable._colWidth);
+    }
+    final gradient = _gradientFromCss(cell.gradient);
+    final content = _contentForCell(row, col, cell, payload);
     return SizedBox(
       height: height,
+      width: _HourlyDetailTable._colWidth,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (band != null) Positioned.fill(child: ColoredBox(color: band)),
-          if (rainBar != null)
-            Positioned(
-              left: 3,
-              right: 3,
-              bottom: 1,
-              child: Container(
-                height: 2.5,
-                decoration: BoxDecoration(
-                  color: rainBar,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+          if (gradient != null)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: gradient),
               ),
             ),
           if (dayStart)
@@ -2855,60 +3486,206 @@ class _HourlyDetailTableState extends State<_HourlyDetailTable> {
               width: 1,
               child: ColoredBox(color: Color(0x2EFFFFFF)),
             ),
-          if (child != null)
+          if (dayEnd)
+            const Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              child: ColoredBox(color: Color(0x2EFFFFFF)),
+            ),
+          if (cell.secondaryModel)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 1,
+              child: const ColoredBox(color: Colors.white38),
+            ),
+          if (content != null)
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                // Narrow columns: scale rare wide values (3-digit gusts,
-                // negative temperatures) down instead of overflowing.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Opacity(opacity: past ? 0.45 : 1, child: child),
-                ),
+                child: FittedBox(fit: BoxFit.scaleDown, child: content),
               ),
             ),
         ],
       ),
     );
   }
-}
 
-/// Maps a °C value onto the classic weather-map temperature ramp; tints the
-/// temperature row of the hourly detail table.
-Color _tempPaletteColor(double celsius) {
-  // Non-const: double map keys have no primitive equality.
-  final stops = <double, Color>{
-    -25: const Color(0xFF6A3DE8),
-    -12: const Color(0xFF3D5AFE),
-    -2: const Color(0xFF00BCD4),
-    6: const Color(0xFF4CAF50),
-    14: const Color(0xFFFFC107),
-    22: const Color(0xFFFF9800),
-    30: const Color(0xFFF4511E),
-    40: const Color(0xFFD50000),
-  };
-  if (celsius <= stops.keys.first) return stops.values.first;
-  double? prevT;
-  Color? prevC;
-  for (final entry in stops.entries) {
-    if (celsius <= entry.key) {
-      final t = (celsius - prevT!) / (entry.key - prevT);
-      return Color.lerp(prevC, entry.value, t.clamp(0.0, 1.0))!;
+  // ── Cell rendering ────────────────────────────────────────────────────────
+
+  Widget? _contentForCell(
+    String row,
+    int col,
+    WindyRenderedCell cell,
+    WindyTablePayload payload,
+  ) {
+    if (cell.empty) return null;
+    final html = cell.contentHtml;
+    if (html.isEmpty) return null;
+
+    if (row == rowIcon || row == rowIconSmall) {
+      final kinds = payload.data['_kind'];
+      final kindName = kinds != null && col < kinds.length
+          ? kinds[col]?.toString()
+          : null;
+      var kind = WeatherKind.unknown;
+      for (final k in WeatherKind.values) {
+        if (k.name == kindName) {
+          kind = k;
+          break;
+        }
+      }
+      final isDays = payload.data['isDay'];
+      final isDay = isDays == null || col >= isDays.length
+          ? true
+          : (isDays[col] is num ? (isDays[col] as num) > 0 : true);
+      return Icon(
+        kindIcon(kind, isDay: isDay),
+        size: row == rowIconSmall ? 15 : 18,
+        color: Colors.orangeAccent,
+      );
     }
-    prevT = entry.key;
-    prevC = entry.value;
-  }
-  return stops.values.last;
-}
 
-/// Beaufort-like heat scale for the gust row (green → cyan → yellow →
-/// orange → red as gusts strengthen). Values are in canonical km/h.
-Color _gustHeatColor(double kmh) {
-  if (kmh < 15) return const Color(0xFF43A047);
-  if (kmh < 30) return const Color(0xFF26C6DA);
-  if (kmh < 45) return const Color(0xFFFFCA28);
-  if (kmh < 60) return const Color(0xFFFF9800);
-  return const Color(0xFFEF5350);
+    if (row == rowWindDir) {
+      final m = RegExp(r'rotate\(([-\d.]+)deg\)').firstMatch(html);
+      final deg = m != null ? double.tryParse(m.group(1)!) ?? 0 : 0.0;
+      return _WindArrow(direction: deg, size: 11);
+    }
+
+    if (row == rowWindAndDirection ||
+        row == rowWindCombined ||
+        row.startsWith(rowModelAndWindPrefix)) {
+      final m = RegExp(r'rotate\(([-\d.]+)deg\)').firstMatch(html);
+      final deg = m != null ? double.tryParse(m.group(1)!) ?? 0 : 0.0;
+      final rest = html.replaceFirst(
+        RegExp(r'<div style="transform: rotate\([-\d.]+deg\);.*?</div>'),
+        '',
+      );
+      final textColor = _textColorForGradient(cell.gradient);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _WindArrow(direction: deg, size: 10),
+          Flexible(child: _htmlContent(rest, 10, textColor)),
+        ],
+      );
+    }
+
+    final textColor = _textColorForGradient(cell.gradient);
+    final fontSize = switch (row) {
+      rowTemp => 11.5,
+      rowTempCombined => 11.5,
+      rowHour || rowHourNoSeparator || rowHourZulu => 10.0,
+      rowGust => 10.0,
+      _ => 10.5,
+    };
+    return _htmlContent(html, fontSize, textColor);
+  }
+
+  Widget _htmlContent(String html, double fontSize, Color color) {
+    final spans = <InlineSpan>[];
+    final re = RegExp(
+      r'<small>(.*?)</small>|<div class="([^"]+)">(.*?)</div>|([^<]+)',
+    );
+    for (final m in re.allMatches(html)) {
+      if (m.group(1) != null) {
+        spans.add(
+          TextSpan(
+            text: m.group(1),
+            style: TextStyle(
+              fontSize: fontSize * 0.7,
+              color: color.withAlpha(190),
+            ),
+          ),
+        );
+      } else if (m.group(2) != null) {
+        final cls = m.group(2)!;
+        final txt = m.group(3) ?? '';
+        Color c = color;
+        if (cls == 'snow') {
+          c = const Color(0xFF8FD8FF);
+        } else if (cls == 'td-m-snow') {
+          c = const Color(0xFF8FD8E8);
+        } else if (cls == 'td-m-rain') {
+          c = const Color(0xFF9AC8FF);
+        } else if (cls == 'td-m-conv') {
+          c = const Color(0xFFD0B0FF);
+        }
+        spans.add(
+          TextSpan(
+            text: txt,
+            style: TextStyle(fontSize: fontSize, color: c),
+          ),
+        );
+      } else if (m.group(4) != null) {
+        final txt = m.group(4)!;
+        if (txt.isEmpty) continue;
+        spans.add(
+          TextSpan(
+            text: txt,
+            style: TextStyle(
+              fontSize: fontSize,
+              color: color,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        );
+      }
+    }
+    if (spans.isEmpty) return const SizedBox.shrink();
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(fontSize: fontSize),
+        children: spans,
+      ),
+      textAlign: TextAlign.center,
+    );
+  }
+
+  static Color _textColorForGradient(String? gradientCss) {
+    final colors = _parseGradientColors(gradientCss);
+    if (colors.isEmpty) return Colors.white;
+    var lumSum = 0.0;
+    for (final c in colors) {
+      lumSum += 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+    }
+    return lumSum / colors.length > 0.55 ? Colors.black87 : Colors.white;
+  }
+
+  static List<Color> _parseGradientColors(String? css) {
+    if (css == null) return const [];
+    final out = <Color>[];
+    for (final m in RegExp(r'rgba?\(([^)]+)\)').allMatches(css)) {
+      final parts = m.group(1)!.split(',').map((s) => s.trim()).toList();
+      if (parts.length < 3) continue;
+      final r = int.tryParse(parts[0]) ?? 0;
+      final g = int.tryParse(parts[1]) ?? 0;
+      final b = int.tryParse(parts[2]) ?? 0;
+      var a = 1.0;
+      if (parts.length >= 4) {
+        final av = double.tryParse(parts[3]) ?? 1.0;
+        a = av > 1 ? av / 255 : av;
+      }
+      out.add(Color.fromRGBO(r, g, b, a));
+    }
+    return out;
+  }
+
+  static LinearGradient? _gradientFromCss(String? css) {
+    final colors = _parseGradientColors(css);
+    if (colors.isEmpty) return null;
+    if (colors.length == 1) {
+      return LinearGradient(colors: [colors[0], colors[0]]);
+    }
+    return LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: colors,
+    );
+  }
 }
 
 // ── Small widgets ────────────────────────────────────────────────────────────
@@ -3081,4 +3858,1139 @@ String kindLabel(AppLocalizations l10n, WeatherKind kind) {
 /// the daily glance offers the full 16-day outlook.
 class OpenMeteoHorizon {
   static const int days = 16;
+}
+
+Color _gustHeatColor(double kmh) {
+  if (kmh < 15) return const Color(0xFF43A047);
+  if (kmh < 30) return const Color(0xFF26C6DA);
+  if (kmh < 45) return const Color(0xFFFFCA28);
+  if (kmh < 60) return const Color(0xFFFF9800);
+  return const Color(0xFFEF5350);
+}
+
+/// Paints the weather overlay grid in screen space on top of the tiles.
+class _WeatherOverlayLayer extends StatelessWidget {
+  const _WeatherOverlayLayer({required this.grid, required this.gcjShift});
+
+  final WeatherOverlayGrid grid;
+  final bool gcjShift;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    return IgnorePointer(
+      child: SizedBox.expand(
+        child: CustomPaint(
+          painter: _WeatherOverlayPainter(
+            camera: camera,
+            grid: grid,
+            gcjShift: gcjShift,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeatherOverlayPainter extends CustomPainter {
+  _WeatherOverlayPainter({
+    required this.camera,
+    required this.grid,
+    required this.gcjShift,
+  });
+
+  final MapCamera camera;
+  final WeatherOverlayGrid grid;
+  final bool gcjShift;
+
+  Offset _screen(double lat, double lon) {
+    if (!gcjShift) {
+      return camera.getOffsetFromOrigin(LatLng(lat, lon));
+    }
+    final p = Gcj02.wgsToGcj(lat, lon);
+    return camera.getOffsetFromOrigin(LatLng(p[0], p[1]));
+  }
+
+  ({double? value, double? direction}) _sample(double lat, double lon) {
+    if (grid.cols < 2 || grid.rows < 2) {
+      return (value: null, direction: null);
+    }
+    final fx = (lon - grid.west) / (grid.east - grid.west) * (grid.cols - 1);
+    final fy = (lat - grid.south) / (grid.north - grid.south) * (grid.rows - 1);
+    final x0 = fx.floor().clamp(0, grid.cols - 1);
+    final y0 = fy.floor().clamp(0, grid.rows - 1);
+    final x1 = (x0 + 1).clamp(0, grid.cols - 1);
+    final y1 = (y0 + 1).clamp(0, grid.rows - 1);
+    final tx = (fx - x0).clamp(0.0, 1.0);
+    final ty = (fy - y0).clamp(0.0, 1.0);
+
+    double? blend(double? Function(int ix, int iy) read) {
+      var sum = 0.0;
+      var weight = 0.0;
+      void add(int ix, int iy, double w) {
+        if (w <= 0) return;
+        final v = read(ix, iy);
+        if (v == null || !v.isFinite) return;
+        sum += v * w;
+        weight += w;
+      }
+
+      add(x0, y0, (1 - tx) * (1 - ty));
+      add(x1, y0, tx * (1 - ty));
+      add(x0, y1, (1 - tx) * ty);
+      add(x1, y1, tx * ty);
+      return weight <= 0 ? null : sum / weight;
+    }
+
+    return (value: blend(grid.valueAt), direction: blend(grid.directionAt));
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const divisions = 4;
+    final cellsY = (grid.rows - 1) * divisions;
+    final cellsX = (grid.cols - 1) * divisions;
+    if (cellsX <= 0 || cellsY <= 0) return;
+    final latStep = (grid.north - grid.south) / cellsY;
+    final lonStep = (grid.east - grid.west) / cellsX;
+    final fill = Paint()..style = PaintingStyle.fill;
+    for (var iy = 0; iy < cellsY; iy++) {
+      final south = grid.south + iy * latStep;
+      final north = south + latStep;
+      for (var ix = 0; ix < cellsX; ix++) {
+        final west = grid.west + ix * lonStep;
+        final east = west + lonStep;
+        final value = _sample((south + north) / 2, (west + east) / 2).value;
+        if (value == null) continue;
+        final color = weatherOverlayColor(grid.layer, value);
+        if (color.a <= 0) continue;
+        fill.color = color;
+        final sw = _screen(south, west);
+        final se = _screen(south, east);
+        final ne = _screen(north, east);
+        final nw = _screen(north, west);
+        final path = Path()
+          ..moveTo(sw.dx, sw.dy)
+          ..lineTo(se.dx, se.dy)
+          ..lineTo(ne.dx, ne.dy)
+          ..lineTo(nw.dx, nw.dy)
+          ..close();
+        canvas.drawPath(path, fill);
+      }
+    }
+
+    if (grid.layer != WeatherOverlayLayer.wind &&
+        grid.layer != WeatherOverlayLayer.gust) {
+      return;
+    }
+    final arrowPaint = Paint()
+      ..color = const Color(0xE6FFFFFF)
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    for (var iy = 0; iy < grid.rows; iy++) {
+      final lat = grid.south + (grid.north - grid.south) * iy / (grid.rows - 1);
+      for (var ix = 0; ix < grid.cols; ix++) {
+        final lon = grid.west + (grid.east - grid.west) * ix / (grid.cols - 1);
+        final value = grid.valueAt(ix, iy);
+        final dir = grid.directionAt(ix, iy);
+        if (value == null || dir == null) continue;
+        final centre = _screen(lat, lon);
+        final len = 8 + (value.clamp(0, 60) / 60) * 8;
+        // Meteorological direction is where the wind comes FROM; the arrow
+        // points downwind.
+        final rad = (dir + 180) * math.pi / 180;
+        final delta = Offset(math.sin(rad), -math.cos(rad));
+        final tip = centre + delta * len;
+        final tail = centre - delta * len;
+        canvas.drawLine(tail, tip, arrowPaint);
+        final perp = Offset(-delta.dy, delta.dx);
+        canvas.drawLine(tip, tip - delta * 4 + perp * 3, arrowPaint);
+        canvas.drawLine(tip, tip - delta * 4 - perp * 3, arrowPaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WeatherOverlayPainter oldDelegate) =>
+      oldDelegate.grid != grid ||
+      oldDelegate.camera != camera ||
+      oldDelegate.gcjShift != gcjShift;
+}
+
+Color _metarCategoryColor(MetarFlightCategory category) => switch (category) {
+  MetarFlightCategory.vfr => const Color(0xFF43A047),
+  MetarFlightCategory.mvfr => const Color(0xFF1E88E5),
+  MetarFlightCategory.ifr => const Color(0xFFE53935),
+  MetarFlightCategory.lifr => const Color(0xFFAB47BC),
+};
+
+class _MetarMapBadge extends StatelessWidget {
+  const _MetarMapBadge({required this.observation});
+
+  final MetarObservation observation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: _metarCategoryColor(observation.flightCategory).withAlpha(225),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: Colors.white70, width: 1),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          observation.stationCode,
+          style: const TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Vertical airgram for the selected hour: pressure-level temperature,
+/// dew point, wind, freezing level and terrain elevation.
+class _VerticalProfileChart extends StatelessWidget {
+  const _VerticalProfileChart({
+    required this.data,
+    required this.hour,
+    required this.units,
+  });
+
+  final WeatherData data;
+  final WeatherHour? hour;
+  final WeatherUnits units;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = hour;
+    if (h == null) {
+      return const Center(
+        child: Text(
+          'Select an hour to see its vertical profile.',
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+      );
+    }
+    final terrain = (data.elevation ?? 0).clamp(0.0, 9000.0).toDouble();
+    final points = <_ProfilePoint>[
+      _ProfilePoint(
+        altMeters: terrain,
+        temperature: h.temperature,
+        dewPoint: _surfaceDewPoint(h, units),
+        windSpeed: h.windSpeed,
+        windDirection: h.windDirection,
+      ),
+    ];
+    for (final hPa in kWindAloftPressureLevels) {
+      final alt =
+          h.geopotentialHeightByLevel?[hPa] ??
+          pressureAltitudeMeters(hPa).toDouble();
+      if (alt < terrain) continue;
+      final temp = h.temperatureByLevel?[hPa];
+      final dew = h.dewPointByLevel?[hPa];
+      final ws = h.windSpeedByLevel?[hPa];
+      final wd = h.windDirectionByLevel?[hPa];
+      if (temp == null && ws == null) continue;
+      points.add(
+        _ProfilePoint(
+          altMeters: alt,
+          pressureHpa: hPa,
+          temperature: temp,
+          dewPoint: dew,
+          windSpeed: ws,
+          windDirection: wd,
+        ),
+      );
+    }
+    if (!points.any((p) => p.pressureHpa != null)) {
+      return const Center(
+        child: Text(
+          'Upper-air profile is only available from Open-Meteo.',
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+      );
+    }
+    points.sort((a, b) => a.altMeters.compareTo(b.altMeters));
+    final freezing = h.freezingLevel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _profileLegend(const Color(0xFFFFB74D), 'T'),
+            const SizedBox(width: 6),
+            _profileLegend(const Color(0xFF4FC3F7), 'Td'),
+            const SizedBox(width: 8),
+            _profileLegend(Colors.white70, 'Wind ${units.wind.symbol}'),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '0°C ${freezing == null ? '--' : '${freezing.round()} m'} · '
+                'Terrain ${terrain.round()} m',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontSize: 10, color: Colors.white60),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) => CustomPaint(
+              size: Size(constraints.maxWidth, constraints.maxHeight),
+              painter: _VerticalProfilePainter(
+                points: points,
+                terrainMeters: terrain,
+                freezingMeters: freezing,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static Widget _profileLegend(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 10, color: Colors.white60),
+        ),
+      ],
+    );
+  }
+
+  static double? _surfaceDewPoint(WeatherHour h, WeatherUnits units) {
+    if (h.dewPoint != null) return h.dewPoint;
+    final rh = h.relativeHumidity;
+    if (rh == null || rh <= 0) return null;
+    final tC = WeatherUnits.temperatureToCelsius(
+      h.temperature,
+      units.temperature,
+    );
+    final clampedRh = rh.clamp(1.0, 100.0);
+    const a = 17.62;
+    const b = 243.12;
+    final alpha = math.log(clampedRh / 100) + a * tC / (b + tC);
+    final dpC = b * alpha / (a - alpha);
+    return WeatherUnits.convertTemperature(
+      dpC,
+      TemperatureUnit.celsius,
+      units.temperature,
+    );
+  }
+}
+
+class _ProfilePoint {
+  const _ProfilePoint({
+    required this.altMeters,
+    this.pressureHpa,
+    this.temperature,
+    this.dewPoint,
+    this.windSpeed,
+    this.windDirection,
+  });
+
+  final double altMeters;
+  final int? pressureHpa;
+  final double? temperature;
+  final double? dewPoint;
+  final double? windSpeed;
+  final double? windDirection;
+}
+
+class _VerticalProfilePainter extends CustomPainter {
+  _VerticalProfilePainter({
+    required this.points,
+    required this.terrainMeters,
+    required this.freezingMeters,
+  });
+
+  final List<_ProfilePoint> points;
+  final double terrainMeters;
+  final double? freezingMeters;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 38.0;
+    const right = 44.0;
+    const top = 6.0;
+    const bottom = 18.0;
+    final chart = Rect.fromLTRB(
+      left,
+      top,
+      size.width - right,
+      size.height - bottom,
+    );
+    if (chart.width <= 20 || chart.height <= 20) return;
+
+    var maxAlt = terrainMeters;
+    for (final p in points) {
+      if (p.altMeters > maxAlt) maxAlt = p.altMeters;
+    }
+    maxAlt = math.max(maxAlt, terrainMeters + 500);
+    final fz = freezingMeters;
+    if (fz != null && fz > terrainMeters && fz < maxAlt * 1.3) {
+      maxAlt = math.max(maxAlt, fz);
+    }
+    final altSpan = maxAlt - terrainMeters;
+
+    double? lo;
+    double? hi;
+    for (final p in points) {
+      for (final t in [p.temperature, p.dewPoint]) {
+        if (t == null || !t.isFinite) continue;
+        lo = lo == null ? t : math.min(lo, t);
+        hi = hi == null ? t : math.max(hi, t);
+      }
+    }
+    var rawLo = lo ?? -10;
+    var rawHi = hi ?? 30;
+    var span = rawHi - rawLo;
+    if (span < 12) {
+      final mid = (rawLo + rawHi) / 2;
+      rawLo = mid - 6;
+      rawHi = mid + 6;
+      span = 12;
+    }
+    final tMin = rawLo - span * 0.08;
+    final tMax = rawHi + span * 0.08;
+
+    double xFor(double t) =>
+        chart.left + (t - tMin) / (tMax - tMin) * chart.width;
+    double yFor(double alt) =>
+        chart.bottom - (alt - terrainMeters) / altSpan * chart.height;
+
+    final gridPaint = Paint()
+      ..color = Colors.white.withAlpha(28)
+      ..strokeWidth = 0.7;
+    for (var i = 1; i <= 2; i++) {
+      final y = chart.top + chart.height * i / 3;
+      canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), gridPaint);
+      final x = chart.left + chart.width * i / 3;
+      canvas.drawLine(Offset(x, chart.top), Offset(x, chart.bottom), gridPaint);
+    }
+    canvas.drawRect(
+      chart,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.7
+        ..color = Colors.white.withAlpha(45),
+    );
+
+    for (var i = 0; i <= 2; i++) {
+      final alt = terrainMeters + altSpan * i / 2;
+      _text(
+        canvas,
+        '${alt.round()}',
+        Offset(chart.left - 4, yFor(alt)),
+        alignRight: true,
+        alignCenterV: true,
+        fontSize: 9,
+        color: Colors.white54,
+      );
+      final t = tMin + (tMax - tMin) * i / 2;
+      _text(
+        canvas,
+        '${t.round()}°',
+        Offset(xFor(t), chart.bottom + 3),
+        alignCenterH: true,
+        fontSize: 9,
+        color: Colors.white54,
+      );
+    }
+
+    if (fz != null && fz > terrainMeters && fz <= maxAlt) {
+      final y = yFor(fz);
+      final dashPaint = Paint()
+        ..color = const Color(0xFF81D4FA)
+        ..strokeWidth = 1;
+      const dashLen = 4.0;
+      for (var x = chart.left; x < chart.right; x += dashLen * 2) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(x + dashLen, chart.right), y),
+          dashPaint,
+        );
+      }
+      _text(
+        canvas,
+        '0°',
+        Offset(chart.right - 3, y - 2),
+        alignRight: true,
+        fontSize: 9,
+        color: const Color(0xFF81D4FA),
+      );
+    }
+
+    void drawSeries(
+      double? Function(_ProfilePoint) read,
+      Color color,
+      double width,
+    ) {
+      final path = Path();
+      var started = false;
+      final dot = Paint()..color = color;
+      for (final p in points) {
+        final v = read(p);
+        if (v == null || !v.isFinite) continue;
+        final o = Offset(xFor(v), yFor(p.altMeters));
+        if (!started) {
+          path.moveTo(o.dx, o.dy);
+          started = true;
+        } else {
+          path.lineTo(o.dx, o.dy);
+        }
+        canvas.drawCircle(o, 2.2, dot);
+      }
+      if (!started) return;
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color,
+      );
+    }
+
+    drawSeries((p) => p.temperature, const Color(0xFFFFB74D), 2);
+    drawSeries((p) => p.dewPoint, const Color(0xFF4FC3F7), 1.6);
+
+    final arrowPaint = Paint()
+      ..color = Colors.white70
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    for (final p in points) {
+      final ws = p.windSpeed;
+      if (ws == null || !ws.isFinite) continue;
+      final y = yFor(p.altMeters);
+      final cx = chart.right + 12;
+      _text(
+        canvas,
+        '${ws.round()}',
+        Offset(chart.right + 20, y),
+        alignCenterV: true,
+        fontSize: 9,
+        color: Colors.white70,
+        maxWidth: right - 20,
+      );
+      final wd = p.windDirection;
+      if (wd == null) {
+        canvas.drawCircle(Offset(cx, y), 1.8, Paint()..color = Colors.white54);
+        continue;
+      }
+      // Arrow points downwind (direction is where the wind comes FROM).
+      final rad = (wd + 180) * math.pi / 180;
+      final delta = Offset(math.sin(rad), -math.cos(rad));
+      final tip = Offset(cx, y) + delta * 6;
+      final tail = Offset(cx, y) - delta * 6;
+      canvas.drawLine(tail, tip, arrowPaint);
+      final perp = Offset(-delta.dy, delta.dx);
+      canvas.drawLine(tip, tip - delta * 3 + perp * 2.5, arrowPaint);
+      canvas.drawLine(tip, tip - delta * 3 - perp * 2.5, arrowPaint);
+    }
+  }
+
+  void _text(
+    Canvas canvas,
+    String text,
+    Offset anchor, {
+    bool alignRight = false,
+    bool alignCenterH = false,
+    bool alignCenterV = false,
+    double fontSize = 10,
+    Color color = Colors.white70,
+    double? maxWidth,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(fontSize: fontSize, color: color),
+      ),
+      textDirection: ui.TextDirection.ltr,
+      maxLines: 1,
+    )..layout(maxWidth: maxWidth ?? double.infinity);
+    var dx = anchor.dx;
+    if (alignRight) dx -= tp.width;
+    if (alignCenterH) dx -= tp.width / 2;
+    var dy = anchor.dy;
+    if (alignCenterV) dy -= tp.height / 2;
+    tp.paint(canvas, Offset(dx, dy));
+  }
+
+  @override
+  bool shouldRepaint(covariant _VerticalProfilePainter oldDelegate) =>
+      oldDelegate.points != points ||
+      oldDelegate.terrainMeters != terrainMeters ||
+      oldDelegate.freezingMeters != freezingMeters;
+}
+
+/// Side-by-side comparison of the Open-Meteo forecast models at one spot.
+class _ModelComparisonSheet extends StatefulWidget {
+  const _ModelComparisonSheet({
+    required this.lat,
+    required this.lon,
+    required this.units,
+    this.referenceTime,
+  });
+
+  final double lat;
+  final double lon;
+  final WeatherUnits units;
+  final DateTime? referenceTime;
+
+  @override
+  State<_ModelComparisonSheet> createState() => _ModelComparisonSheetState();
+}
+
+class _ModelComparisonSheetState extends State<_ModelComparisonSheet> {
+  static const List<WeatherModel> _models = [
+    WeatherModel.bestMatch,
+    WeatherModel.ecmwfIfs025,
+    WeatherModel.gfsSeamless,
+    WeatherModel.cmaRaeForecast,
+  ];
+
+  bool _loading = true;
+  final Map<WeatherModel, WeatherData?> _data = {};
+  final Set<WeatherModel> _failed = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed.clear();
+    });
+    final provider = OpenMeteoProvider();
+    Future<(WeatherModel, WeatherData?)> loadModel(WeatherModel model) async {
+      try {
+        final data = await provider.fetch(
+          WeatherFetchRequest(
+            lat: widget.lat,
+            lon: widget.lon,
+            units: widget.units,
+            forecastDays: 3,
+            model: model,
+          ),
+        );
+        return (model, data);
+      } catch (_) {
+        return (model, null);
+      }
+    }
+
+    final results = await Future.wait(_models.map(loadModel));
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _data.clear();
+      for (final (model, data) in results) {
+        if (data == null) {
+          _failed.add(model);
+        } else {
+          _data[model] = data;
+        }
+      }
+    });
+  }
+
+  WeatherHour? _hourFor(WeatherData data) {
+    if (data.hourly.isEmpty) return null;
+    final ref = widget.referenceTime ?? data.currentTime;
+    if (ref == null) return data.hourly.first;
+    WeatherHour? best;
+    var bestDelta = 1 << 60;
+    for (final h in data.hourly) {
+      final delta = h.time.difference(ref).inMinutes.abs();
+      if (delta < bestDelta) {
+        bestDelta = delta;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  String _timeLabel(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:'
+      '${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ref = widget.referenceTime;
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.68,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      builder: (context, controller) => ListView(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Compare forecast models',
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Refresh',
+                onPressed: _loading ? null : _load,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              '${widget.lat.toStringAsFixed(3)}, ${widget.lon.toStringAsFixed(3)}'
+              '${ref == null ? '' : ' · ${_timeLabel(ref)}'}'
+              ' · Open-Meteo models',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else
+            for (final model in _models) _buildCard(context, model),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, WeatherModel model) {
+    final theme = Theme.of(context);
+    final hour = _data[model] == null ? null : _hourFor(_data[model]!);
+    final windUnit = widget.units.wind.symbol;
+    final tempUnit = widget.units.temperature.symbol;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(model.label, style: theme.textTheme.titleSmall),
+                ),
+                if (hour != null)
+                  Text(_timeLabel(hour.time), style: theme.textTheme.bodySmall),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_failed.contains(model) || hour == null)
+              Text(
+                'Unavailable for this location.',
+                style: theme.textTheme.bodySmall,
+              )
+            else
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  _metric(
+                    Icons.air,
+                    'Wind ${hour.windSpeed.round()} $windUnit',
+                  ),
+                  _metric(Icons.speed, 'Gust ${hour.windGusts.round()}'),
+                  _metric(
+                    Icons.thermostat,
+                    '${hour.temperature.round()}$tempUnit',
+                  ),
+                  _metric(
+                    Icons.water_drop_outlined,
+                    'Rain ${hour.precipProbability.round()}%',
+                  ),
+                  _metric(
+                    Icons.whatshot_outlined,
+                    'CAPE ${hour.cape == null ? '--' : hour.cape!.round()}',
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _metric(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(fontSize: 12)),
+      ],
+    );
+  }
+}
+
+/// Decoded nearby METAR observations shown above the nowcast panel.
+class _MetarObservationCard extends StatelessWidget {
+  const _MetarObservationCard({
+    required this.loading,
+    required this.observations,
+    required this.onRefresh,
+  });
+
+  final bool loading;
+  final List<MetarObservation> observations;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      decoration: BoxDecoration(
+        color: Colors.black.withAlpha(120),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.cloud_outlined, size: 16, color: Colors.white70),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Nearby METAR observations',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withAlpha(220),
+                  ),
+                ),
+              ),
+              if (loading)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white70,
+                  ),
+                )
+              else
+                GestureDetector(
+                  onTap: onRefresh,
+                  child: const Padding(
+                    padding: EdgeInsets.all(2),
+                    child: Icon(Icons.refresh, size: 16, color: Colors.white70),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (loading && observations.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'Loading observations…',
+                style: TextStyle(fontSize: 11, color: Colors.white54),
+              ),
+            )
+          else if (observations.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'No METAR stations found nearby.',
+                style: TextStyle(fontSize: 11, color: Colors.white54),
+              ),
+            )
+          else
+            for (var i = 0; i < observations.length; i++) ...[
+              if (i > 0) Divider(height: 14, color: Colors.white.withAlpha(24)),
+              _MetarObservationTile(observation: observations[i]),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MetarObservationTile extends StatelessWidget {
+  const _MetarObservationTile({required this.observation});
+
+  final MetarObservation observation;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = observation;
+    final metrics = <String>[];
+    if (o.windSpeedKmh != null) {
+      final dir = o.windVariable
+          ? 'VRB '
+          : o.windDirectionDeg == null
+          ? ''
+          : '${o.windDirectionDeg!.round().toString().padLeft(3, '0')}° ';
+      final gust = o.windGustKmh == null ? '' : ' G ${o.windGustKmh!.round()}';
+      metrics.add('Wind $dir${o.windSpeedKmh!.round()} km/h$gust');
+    }
+    if (o.visibilityMeters != null) {
+      final km = o.visibilityMeters! / 1000;
+      metrics.add('Vis ${km >= 10 ? '10+' : km.toStringAsFixed(1)} km');
+    }
+    if (o.temperatureC != null) {
+      final dew = o.dewPointC == null ? '' : ' / ${o.dewPointC!.round()}';
+      metrics.add('${o.temperatureC!.round()}$dew°C');
+    }
+    if (o.qnhHpa != null) metrics.add('QNH ${o.qnhHpa!.round()}');
+    if (o.clouds.isNotEmpty) {
+      metrics.add(o.clouds.map((c) => c.label).join(', '));
+    }
+    if (o.weather.isNotEmpty) metrics.add(o.weather.join(' '));
+    final time = o.observedAt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              o.stationCode,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: _metarCategoryColor(o.flightCategory).withAlpha(220),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                o.flightCategory.label,
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            if (time != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                '${time.hour.toString().padLeft(2, '0')}:'
+                '${time.minute.toString().padLeft(2, '0')}',
+                style: const TextStyle(fontSize: 10, color: Colors.white54),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          metrics.isEmpty ? 'No decoded details.' : metrics.join(' · '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, color: Colors.white70),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          o.raw,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 9,
+            color: Colors.white38,
+            fontFamily: 'monospace',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Decorative basemap behind the weather sheet, centred on the forecast
+/// location. Purely ambient: it ignores pointers so the forecast panels keep
+/// receiving every gesture.
+class _WeatherMapBackground extends StatefulWidget {
+  const _WeatherMapBackground({
+    required this.lat,
+    required this.lon,
+    required this.sourceId,
+    required this.overlayLayer,
+    required this.overlayGrid,
+    required this.metars,
+  });
+
+  final double lat;
+  final double lon;
+  final String sourceId;
+  final WeatherOverlayLayer overlayLayer;
+  final WeatherOverlayGrid? overlayGrid;
+  final List<MetarObservation> metars;
+
+  @override
+  State<_WeatherMapBackground> createState() => _WeatherMapBackgroundState();
+}
+
+class _WeatherMapBackgroundState extends State<_WeatherMapBackground> {
+  static const double _zoom = 10;
+
+  final MapController _map = MapController();
+  MapTileCacheProvider? _onlineTileProvider;
+  OfflineFirstTileProvider? _offlineFirstTileProvider;
+  bool _ready = false;
+
+  MapTileCacheProvider get _cachedTileProvider =>
+      _onlineTileProvider ??= MapTileCacheProvider();
+
+  OfflineFirstTileProvider get _tileProvider => _offlineFirstTileProvider ??=
+      OfflineFirstTileProvider(onlineProvider: _cachedTileProvider);
+
+  MapTileSource get _src => MapTileSources.byId(widget.sourceId);
+
+  bool get _offlineActive => OfflineTilesService.instance.isActive;
+
+  /// Forecast position in the basemap's coordinate system (GCJ-02 for the
+  /// Chinese providers unless offline tiles are active).
+  LatLng _displayPoint(
+    double lat,
+    double lon, {
+    required bool offlineActive,
+    required MapTileSource src,
+  }) {
+    if (offlineActive || !src.requiresGcjShift) {
+      return LatLng(lat, lon);
+    }
+    final p = Gcj02.wgsToGcj(lat, lon);
+    return LatLng(p[0], p[1]);
+  }
+
+  LatLng get _displayCenter => _displayPoint(
+    widget.lat,
+    widget.lon,
+    offlineActive: _offlineActive,
+    src: _src,
+  );
+
+  @override
+  void didUpdateWidget(covariant _WeatherMapBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lat != widget.lat ||
+        oldWidget.lon != widget.lon ||
+        oldWidget.sourceId != widget.sourceId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_ready) return;
+        _map.move(_displayCenter, _zoom);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: OfflineTilesService.instance.revision,
+      builder: (context, _, _) {
+        final offlineActive = _offlineActive;
+        final src = _src;
+        final displayCenter = _displayCenter;
+        return IgnorePointer(
+          child: FlutterMap(
+            mapController: _map,
+            options: MapOptions(
+              initialCenter: displayCenter,
+              initialZoom: _zoom,
+              minZoom: 2,
+              maxZoom: src.maxZoom,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.none,
+              ),
+              onMapReady: () {
+                _ready = true;
+                _map.move(_displayCenter, _zoom);
+              },
+            ),
+            children: [
+              TileLayer(
+                key: ValueKey<String>(
+                  'weather-tiles-${src.id}-${offlineActive ? OfflineTilesService.instance.activeFileName : 'online'}-r${OfflineTilesService.instance.revision.value}',
+                ),
+                tileProvider: _tileProvider,
+                urlTemplate: src.isNone ? null : src.urlTemplate,
+                maxNativeZoom: offlineActive ? 19 : src.maxZoom.round(),
+                userAgentPackageName: 'com.beacon.parabeacon',
+              ),
+              if (widget.overlayLayer != WeatherOverlayLayer.none &&
+                  widget.overlayGrid != null &&
+                  widget.overlayGrid!.layer == widget.overlayLayer)
+                _WeatherOverlayLayer(
+                  grid: widget.overlayGrid!,
+                  gcjShift: !offlineActive && src.requiresGcjShift,
+                ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: displayCenter,
+                    width: 18,
+                    height: 18,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF7CC4FF),
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black54, blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                  ),
+                  for (final m in widget.metars)
+                    if (m.latitude != null && m.longitude != null)
+                      Marker(
+                        point: _displayPoint(
+                          m.latitude!,
+                          m.longitude!,
+                          offlineActive: offlineActive,
+                          src: src,
+                        ),
+                        width: 44,
+                        height: 20,
+                        child: _MetarMapBadge(observation: m),
+                      ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

@@ -25,6 +25,7 @@ import 'competition_task_qr_sheet.dart';
 import 'map_picker_sheet.dart';
 import 'qr_scanner_screen.dart';
 import 'sheet_notice_host.dart';
+import 'task_weather_sheet.dart';
 
 /// Opens the full-screen competition task editor / manager.
 Future<void> showCompetitionTaskSheet(BuildContext context) {
@@ -590,6 +591,13 @@ class _CompetitionTaskSheetState extends State<_CompetitionTaskSheet> {
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
+                    if (task.turnpoints.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.cloud_outlined, size: 18),
+                        tooltip: 'Task weather',
+                        onPressed: () =>
+                            showTaskWeatherSheet(context, task: task),
+                      ),
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       tooltip: l10n.competitionRenameTask,

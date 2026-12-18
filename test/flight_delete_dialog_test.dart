@@ -7,17 +7,23 @@ import 'package:parabeacon/data/flight_store.dart';
 import 'package:parabeacon/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/flight_store_dir.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late TempFlightStoreDirectory store;
+
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    store = await TempFlightStoreDirectory.install();
     FlightRecorder.instance.clearTracks();
   });
 
   tearDown(() async {
     FlightRecorder.instance.clearTracks();
     await FlightStore.instance.flush(FlightRecorder.instance.tracks);
+    await store.dispose();
   });
 
   testWidgets('single delete dialog names the flight record', (tester) async {
@@ -50,7 +56,9 @@ void main() {
     );
 
     // Cancelling keeps the record.
-    await tester.tap(find.descendant(of: dialog, matching: find.text('Cancel')));
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('Cancel')),
+    );
     await tester.pumpAndSettle();
     expect(FlightRecorder.instance.tracks, contains(target));
 

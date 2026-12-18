@@ -7,10 +7,19 @@ import 'package:parabeacon/data/flight_recorder.dart';
 import 'package:parabeacon/data/flight_store.dart';
 import 'package:parabeacon/data/flight_timestamp.dart';
 
+import 'support/flight_store_dir.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  late TempFlightStoreDirectory store;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    store = await TempFlightStoreDirectory.install();
+  });
+
+  tearDown(() => store.dispose());
 
   group('flight timestamp serialization', () {
     final start = DateTime.utc(2026, 10, 21, 9, 30, 12, 345);
@@ -148,23 +157,26 @@ void main() {
         await FlightStore.instance.flush([track]);
 
         final preferences = await SharedPreferences.getInstance();
-        final saved =
-            jsonDecode(preferences.getString('pb.tracks.v1')!)
-                as Map<String, dynamic>;
-        final savedTrack =
-            (saved['tracks'] as List).single as Map<String, dynamic>;
+        final savedTrack = _payloadOf(store, track.localId);
         final firstSample =
             (savedTrack['samples'] as List).first as Map<String, dynamic>;
         final savedData = firstSample['d'] as Map<String, dynamic>;
         final loaded = await FlightStore.instance.load();
 
-        expect(saved['version'], 4);
-        expect(savedTrack['startTime'], start.millisecondsSinceEpoch);
+        final indexJson =
+            jsonDecode(preferences.getString('pb.tracks.index.v1')!)
+                as Map<String, dynamic>;
+        final summary =
+            (indexJson['summaries'] as List).single as Map<String, dynamic>;
+        expect(indexJson['version'], 2);
+        expect(indexJson['ids'], [track.localId]);
+        expect(summary['startTime'], start.millisecondsSinceEpoch);
         expect(firstSample['t'], start.millisecondsSinceEpoch);
         expect(savedData['ts'], start.millisecondsSinceEpoch + 12);
         expect(savedData['gpsTs'], start.millisecondsSinceEpoch + 34);
         expect(loaded.single.startTime, start);
         expect(loaded.single.endTime, end);
+        expect(await FlightStore.instance.loadSamples(loaded.single), isTrue);
         expect(
           loaded.single.samples.first.data.gpsTimestamp,
           start.add(const Duration(milliseconds: 34)),
@@ -201,18 +213,19 @@ void main() {
 
         final loaded = await FlightStore.instance.load();
         final preferences = await SharedPreferences.getInstance();
-        final saved =
-            jsonDecode(preferences.getString('pb.tracks.v1')!)
-                as Map<String, dynamic>;
-        final savedTrack =
-            (saved['tracks'] as List).single as Map<String, dynamic>;
+        final savedTrack = _payloadOf(store, loaded.single.localId);
         final savedSample =
             (savedTrack['samples'] as List).single as Map<String, dynamic>;
         final savedData = savedSample['d'] as Map<String, dynamic>;
+        final indexJson =
+            jsonDecode(preferences.getString('pb.tracks.index.v1')!)
+                as Map<String, dynamic>;
+        final summary =
+            (indexJson['summaries'] as List).single as Map<String, dynamic>;
 
         expect(loaded, hasLength(1));
-        expect(saved['version'], 4);
-        expect(savedTrack['startTime'], start.millisecondsSinceEpoch);
+        expect(preferences.getString('pb.tracks.v1'), isNull);
+        expect(summary['startTime'], start.millisecondsSinceEpoch);
         expect(savedSample['t'], start.millisecondsSinceEpoch);
         expect(savedData['ts'], start.millisecondsSinceEpoch);
         expect(savedData['gpsTs'], end.millisecondsSinceEpoch);
@@ -244,22 +257,23 @@ void main() {
 
         final loaded = await FlightStore.instance.load();
         final preferences = await SharedPreferences.getInstance();
-        final saved =
-            jsonDecode(preferences.getString('pb.tracks.v1')!)
-                as Map<String, dynamic>;
-        final savedTrack =
-            (saved['tracks'] as List).single as Map<String, dynamic>;
+        final savedTrack = _payloadOf(store, loaded.single.localId);
         final savedSample =
             (savedTrack['samples'] as List).single as Map<String, dynamic>;
         final savedData = savedSample['d'] as Map<String, dynamic>;
+        final indexJson =
+            jsonDecode(preferences.getString('pb.tracks.index.v1')!)
+                as Map<String, dynamic>;
+        final summary =
+            (indexJson['summaries'] as List).single as Map<String, dynamic>;
 
         expect(loaded, hasLength(1));
         expect(
           loaded.single.startTime.millisecondsSinceEpoch,
           startSeconds * 1000,
         );
-        expect(saved['version'], 4);
-        expect(savedTrack['startTime'], startSeconds * 1000);
+        expect(preferences.getString('pb.tracks.v1'), isNull);
+        expect(summary['startTime'], startSeconds * 1000);
         expect(savedSample['t'], startSeconds * 1000);
         expect(savedData['ts'], startSeconds * 1000);
         expect(savedData['gpsTs'], endSeconds * 1000);
@@ -267,3 +281,10 @@ void main() {
     );
   });
 }
+
+Map<String, dynamic> _payloadOf(
+  TempFlightStoreDirectory store,
+  String localId,
+) =>
+    jsonDecode(store.payloadFile(localId).readAsStringSync())
+        as Map<String, dynamic>;

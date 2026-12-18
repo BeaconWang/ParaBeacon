@@ -195,7 +195,7 @@ class _MapPickerSheetState extends State<_MapPickerSheet> {
   /// True while a favorite is being saved (reverse geocode in flight).
   bool _savingFavorite = false;
 
-  // ── Search state (place name -> coordinates, via Nominatim) ──────────────
+  // ── Search state (place name -> coordinates, via Windy search server) ────
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   Timer? _searchDebounce;
@@ -405,6 +405,8 @@ class _MapPickerSheetState extends State<_MapPickerSheet> {
       final results = await GeocodingService.instance.search(
         query,
         language: language,
+        lat: _wgs.latitude,
+        lon: _wgs.longitude,
       );
       if (!mounted || seq != _searchSeq) return;
       setState(() {

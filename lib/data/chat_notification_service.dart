@@ -70,6 +70,27 @@ class ChatNotificationService {
     }
   }
 
+  /// Posts a local notification for a matching weather alert window (Android).
+  Future<bool> showWeatherAlert({
+    required String spotKey,
+    required String title,
+    required String body,
+  }) async {
+    if (!isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('showWeatherAlert', {
+            'id': spotKey,
+            'title': title,
+            'body': body,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   static Future<bool> _requestAndroidPermission() async {
     var status = await Permission.notification.status;
     if (!status.isGranted) status = await Permission.notification.request();

@@ -14,7 +14,8 @@ import 'announcement_template.dart' show AnnouncementTemplate;
 enum AirspaceVoiceKind {
   approaching,
   imminent,
-  inside;
+  inside,
+  exited;
 
   /// Maps an alert tier onto its spoken situation, or `null` when the tier is
   /// silent.
@@ -29,6 +30,7 @@ enum AirspaceVoiceKind {
     AirspaceVoiceKind.approaching => AirspaceAlertTier.approaching,
     AirspaceVoiceKind.imminent => AirspaceAlertTier.imminent,
     AirspaceVoiceKind.inside => AirspaceAlertTier.inside,
+    AirspaceVoiceKind.exited => AirspaceAlertTier.clear,
   };
 }
 
@@ -47,6 +49,7 @@ class AirspaceVoiceValues {
     this.classCode = '',
     this.floorM,
     this.ceilingM,
+    this.voiceKindOverride,
   });
 
   factory AirspaceVoiceValues.fromState(AirspaceAlertState state) {
@@ -81,8 +84,13 @@ class AirspaceVoiceValues {
   final double? floorM;
   final double? ceilingM;
 
+  /// Explicit spoken situation for situations that are not derived from a
+  /// [tier] (e.g. leaving an airspace), or null to derive it from [tier].
+  final AirspaceVoiceKind? voiceKindOverride;
+
   /// Speakable situation, or null for [AirspaceAlertTier.clear].
-  AirspaceVoiceKind? get kind => AirspaceVoiceKind.fromTier(tier);
+  AirspaceVoiceKind? get kind =>
+      voiceKindOverride ?? AirspaceVoiceKind.fromTier(tier);
 }
 
 /// Placeholders usable in a customised airspace phrase.
@@ -159,6 +167,8 @@ abstract final class AirspaceVoiceTemplate {
             : 'Airspace warning. {name} in {seconds} seconds, {vertical}.',
       AirspaceVoiceKind.inside =>
         zh ? '警告，已进入{name}，请立即离开。' : 'Alert. Inside {name}. Exit immediately.',
+      AirspaceVoiceKind.exited =>
+        zh ? '已离开空域，{name}。' : 'Exited {name}.',
     };
   }
 
@@ -199,6 +209,17 @@ abstract final class AirspaceVoiceTemplate {
       classCode: classCode,
       floorM: 600,
       ceilingM: 1200,
+    ),
+    AirspaceVoiceKind.exited => AirspaceVoiceValues(
+      tier: AirspaceAlertTier.clear,
+      zoneName: zoneName,
+      horizontalM: 0,
+      verticalM: 0,
+      verticalRelation: AirspaceVerticalRelation.within,
+      classCode: classCode,
+      floorM: 600,
+      ceilingM: 1200,
+      voiceKindOverride: AirspaceVoiceKind.exited,
     ),
   };
 

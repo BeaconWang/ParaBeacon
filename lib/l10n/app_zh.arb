@@ -164,6 +164,11 @@
   "accountProfileImageRemoved": "个人资料图片已移除。",
   "accountInvalidProfileImage": "请选择受支持的图片，文件需小于 32 MB 且不超过 1200 万像素。",
   "accountSignOut": "退出登录",
+  "accountSignOutOtherDevices": "退出其他设备",
+  "accountSignOutOtherDevicesConfirmTitle": "退出其他设备？",
+  "accountSignOutOtherDevicesConfirmBody": "其他登录此账户的设备都将退出登录，当前设备保持登录。",
+  "accountOtherDevicesSignedOut": "其他设备已退出登录。",
+  "accountNoOtherDevicesSignedIn": "没有其他设备处于登录状态。",
   "accountPleaseWait": "请稍候……",
   "accountSecureSession": "登录令牌仅安全保存在本设备上。",
   "accountErrorInvalidCredentials": "用户名/电子邮箱或密码错误。",
@@ -624,25 +629,14 @@
 
   "clearAllControlsTitle": "清除所有控件？",
   "clearAllControlsMessage": "这将从仪表盘中移除所有控件，且无法撤销。",
-  "blankInterfacePrompt": "仪表盘为空。是否加载全部三个预设页面：Default、Land 和 Competition spectator？",
+  "blankInterfacePrompt": "仪表盘为空。是否加载 ParaBeacon 服务器上获赞最多的布局？",
   "yes": "是",
   "no": "否",
 
-  "defaultDashboardFlight": "飞行仪表",
-  "defaultDashboardNavigation": "导航与降落",
-  "defaultDashboardConditions": "风况与环境",
-  "dashboardTemplateFlightDescription": "升降音、航向、高度、速度和飞行时间",
-  "dashboardTemplateNavigationDescription": "地图、最近降落点和起飞点参考",
-  "dashboardTemplateConditionsDescription": "风向、气象读数和爬升曲线",
-  "dashboardTemplateLanding": "降落点选择",
-  "dashboardTemplateLandingDescription": "地图、最近降落点、已保存降落点和起飞点参考",
-  "dashboardTemplateInstrumentConsole": "仪表与传感器",
-  "dashboardTemplateInstrumentConsoleDescription": "飞行控制、实时传感器监视和飞行员读数",
-  "dashboardTemplateTakeoffCheck": "起飞检查",
-  "dashboardTemplateTakeoffCheckDescription": "风况、起飞点参考、GPS 状态和地图",
   "pageTemplate": "页面布局模板",
   "pageTemplateSubtitle": "用现成布局替换当前页面",
   "pageTemplateChoose": "选择模板",
+  "pageTemplateUnavailable": "没有可用的页面模板。请在“仪表盘布局”中选择一个布局。",
   "pageTemplateReplaceTitle": "替换当前页面布局？",
   "pageTemplateReplaceMessage": "应用“{template}”将替换当前页面上的所有控件。其他页面以及本页标题和图标不会更改。此操作无法撤销。",
   "@pageTemplateReplaceMessage": {
@@ -1335,10 +1329,8 @@
   "settingLatestThermals": "显示最近 N 个热气流",
   "settingBubbleGrowDuration": "气泡生长时长（0 = 立即）",
   "settingShowTrack": "显示飞行航迹",
-  "settingThermalAssist": "热气流助手",
-  "settingThermalAssistOff": "禁用",
-  "settingThermalAssistZoom": "仅缩放",
-  "settingThermalAssistBubbles": "气泡",
+  "settingThermalZoom": "缩放",
+  "settingThermalBubbles": "气泡",
   "settingThermalDetect": "热气流探测",
   "settingThermalActionSound": "热气流动作声音",
   "mapThermalStrongLift": "强上升气流",
@@ -1531,6 +1523,7 @@
   "paraBeaconSyncStatusFailed": "同步失败",
   "flightsParaBeaconServerFailed": "ParaBeacon Server 传输失败：{error}",
   "@flightsParaBeaconServerFailed": { "placeholders": { "error": { "type": "String" } } },
+  "flightsParaBeaconServerSignInRequired": "登录 ParaBeacon 账户后才能同步飞行记录。",
   "flightsImportXcTrack": "导入 XCTrack 飞行（.igc）",
   "flightsImportFileUnreadable": "无法读取所选文件。",
   "flightsExportDestinationTitle": "请选择导出方式",
@@ -1553,6 +1546,7 @@
   "flightsPlaceNameSettings": "地名查询设置",
   "flightsNoneRecorded": "尚无飞行记录",
   "flightsStartToRecord": "开始一次飞行以记录航迹。",
+  "flightsLoading": "正在加载飞行记录…",
   "flightsListSubtitle": "{duration} · {km} km · {points} 点",
   "flightsReplay": "回放",
   "flightsNoPointsToReplay": "没有可回放的航迹点",
@@ -1625,6 +1619,8 @@
   "flightDetailDistance": "距离",
   "flightDetailMaxAltitude": "最高海拔",
   "flightDetailMinAltitude": "最低海拔",
+  "flightDetailGpsAltitude": "使用 GPS 海拔",
+  "flightDetailGpsAltitudeHint": "用 GPS 定位海拔代替气压海拔显示本次飞行",
   "flightDetailMaxClimb": "最大爬升",
   "flightDetailMaxSink": "最大下沉",
   "flightDetailSamples": "采样点",
@@ -1635,6 +1631,8 @@
   "flightDetailPilot": "飞行员",
   "flightDetailEditNames": "编辑名称",
   "flightNamesDialogTitle": "编辑飞行名称",
+  "flightNamesFillFromSources": "从账户和降落点填充",
+  "flightNamesFillNothingFound": "没有找到此飞行的账户名称或附近的降落点。",
   "flightDetailTakeoffSite": "起飞地点",
   "flightDetailLandingSite": "降落地点",
   "flightDetailShowOnMap": "在地图中显示",
@@ -1958,7 +1956,7 @@
   "sensorUnsupported": "蓝牙传感器仅在 iOS 和 Android 上可用。",
 
   "altitudeAnnouncementTitle": "语音播报",
-  "altitudeAnnouncementSubtitle": "起飞降落、滑翔死区及刷新高度播报",
+  "altitudeAnnouncementSubtitle": "安全状态、导航航线、定时提醒与消息播报",
   "altitudeAnnouncementDescription": "选择需要语音播报的飞行事件，每条播报内容均可自定义并预览。",
   "altitudeAnnouncementVoiceEnabled": "语音播报",
   "altitudeAnnouncementVoiceEnabledDescription": "开启或关闭所有自动语音播报。",
@@ -2097,6 +2095,124 @@
       "percent": { "type": "String" }
     }
   },
+  "altitudeAnnouncementSectionSafety": "安全与状态",
+  "altitudeAnnouncementSectionNavigation": "导航与航线",
+  "altitudeAnnouncementSectionTimed": "定时与提醒",
+  "altitudeAnnouncementSectionChatThermal": "消息与热气流",
+  "altitudeAnnouncementPhoneBatteryEnabled": "设备电量播报",
+  "altitudeAnnouncementPhoneBatteryEnabledDescription": "手机电量低或严重不足时播报。",
+  "altitudeAnnouncementSensorBatteryEnabled": "传感器电量低播报",
+  "altitudeAnnouncementSensorBatteryEnabledDescription": "蓝牙传感器电量低于阈值时播报。",
+  "altitudeAnnouncementSensorBatteryThreshold": "传感器电量阈值：{percent}%",
+  "@altitudeAnnouncementSensorBatteryThreshold": {
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementGpsEnabled": "GPS 状态播报",
+  "altitudeAnnouncementGpsEnabledDescription": "飞行中 GPS 信号丢失或恢复时播报。",
+  "altitudeAnnouncementLowAglEnabled": "低高度警告",
+  "altitudeAnnouncementLowAglEnabledDescription": "飞行中离地高度低于阈值时播报。",
+  "altitudeAnnouncementLowAglThreshold": "低高度阈值：{altitude} m",
+  "@altitudeAnnouncementLowAglThreshold": {
+    "placeholders": {
+      "altitude": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementStrongSinkEnabled": "强下沉警告",
+  "altitudeAnnouncementStrongSinkEnabledDescription": "下降速度超过阈值时播报。",
+  "altitudeAnnouncementStrongSinkThreshold": "强下沉阈值：{threshold} m/s",
+  "@altitudeAnnouncementStrongSinkThreshold": {
+    "placeholders": {
+      "threshold": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementLandingPointEnabled": "降落点播报",
+  "altitudeAnnouncementLandingPointEnabledDescription": "接近或到达默认或最近降落点时播报。",
+  "altitudeAnnouncementLandingPointDistance": "接近距离：{distance} m",
+  "@altitudeAnnouncementLandingPointDistance": {
+    "placeholders": {
+      "distance": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementTaskEnabled": "航线转弯点播报",
+  "altitudeAnnouncementTaskEnabledDescription": "播报下一转弯点、到达转弯点及航线完成。",
+  "altitudeAnnouncementTakeoffDistanceEnabled": "远离起飞点提醒",
+  "altitudeAnnouncementTakeoffDistanceEnabledDescription": "飞行中距离起飞点超过阈值时播报。",
+  "altitudeAnnouncementTakeoffDistanceThreshold": "距起飞点阈值：{distance} m",
+  "@altitudeAnnouncementTakeoffDistanceThreshold": {
+    "placeholders": {
+      "distance": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementPeriodicSummaryEnabled": "定时摘要播报",
+  "altitudeAnnouncementPeriodicSummaryEnabledDescription": "飞行中按固定间隔播报时间、高度、离地高度和速度。",
+  "altitudeAnnouncementPeriodicSummaryInterval": "摘要间隔：{minutes} 分钟",
+  "@altitudeAnnouncementPeriodicSummaryInterval": {
+    "placeholders": {
+      "minutes": { "type": "String" }
+    }
+  },
+  "altitudeAnnouncementMilestoneEnabled": "里程碑播报",
+  "altitudeAnnouncementMilestoneEnabledDescription": "每飞行 30 分钟或 10 公里播报一次。",
+  "altitudeAnnouncementSunsetReminderEnabled": "日落时间提醒",
+  "altitudeAnnouncementSunsetReminderEnabledDescription": "距离日落 30 分钟和 15 分钟时提醒。",
+  "altitudeAnnouncementChatEnabled": "聊天消息播报",
+  "altitudeAnnouncementChatEnabledDescription": "收到新的聊天消息时播报发送者和内容。",
+  "altitudeAnnouncementChatDirectOnly": "仅播报私聊",
+  "altitudeAnnouncementChatDirectOnlyDescription": "关闭时也会播报公共频道和频道消息。",
+  "altitudeAnnouncementThermalEnabled": "热气流播报",
+  "altitudeAnnouncementThermalEnabledDescription": "检测到热气流时播报平均上升速度。",
+  "altitudeAnnouncementEventPhoneBatteryLow": "设备电量低",
+  "altitudeAnnouncementEventPhoneBatteryCritical": "设备电量严重不足",
+  "altitudeAnnouncementEventSensorBatteryLow": "传感器电量低",
+  "altitudeAnnouncementEventGpsLost": "GPS 信号丢失",
+  "altitudeAnnouncementEventGpsRestored": "GPS 信号恢复",
+  "altitudeAnnouncementEventLowAgl": "低高度",
+  "altitudeAnnouncementEventStrongSink": "强下沉",
+  "altitudeAnnouncementEventLandingPointApproach": "接近降落点",
+  "altitudeAnnouncementEventLandingPointReached": "到达降落点",
+  "altitudeAnnouncementEventTaskNextTurnpoint": "下一转弯点",
+  "altitudeAnnouncementEventTaskTurnpointReached": "到达转弯点",
+  "altitudeAnnouncementEventTaskFinished": "航线完成",
+  "altitudeAnnouncementEventTakeoffPointFar": "远离起飞点",
+  "altitudeAnnouncementEventPeriodicSummary": "定时飞行摘要",
+  "altitudeAnnouncementEventFlightTimeMilestone": "飞行时间里程碑",
+  "altitudeAnnouncementEventDistanceMilestone": "飞行距离里程碑",
+  "altitudeAnnouncementEventSunsetReminder": "日落提醒",
+  "altitudeAnnouncementEventChatMessage": "聊天消息",
+  "altitudeAnnouncementEventThermalDetected": "检测到热气流",
+  "altitudeAnnouncementPlaceholderBattery": "电量",
+  "altitudeAnnouncementPlaceholderSatellites": "卫星数",
+  "altitudeAnnouncementPlaceholderGpsAccuracy": "GPS 精度",
+  "altitudeAnnouncementPlaceholderHeading": "航向",
+  "altitudeAnnouncementPlaceholderWindDirection": "风向",
+  "altitudeAnnouncementPlaceholderTakeoffDistance": "距起飞点距离",
+  "altitudeAnnouncementPlaceholderLandingName": "降落点名称",
+  "altitudeAnnouncementPlaceholderLandingDistance": "距降落点距离",
+  "altitudeAnnouncementPlaceholderArrivalHeight": "相对降落点高度",
+  "altitudeAnnouncementPlaceholderRequiredGlideRatio": "所需滑翔比",
+  "altitudeAnnouncementPlaceholderLandingEta": "到达降落点预计时间",
+  "altitudeAnnouncementPlaceholderTurnpointName": "转弯点名称",
+  "altitudeAnnouncementPlaceholderNextTurnpointName": "下一转弯点名称",
+  "altitudeAnnouncementPlaceholderNextTurnpointDistance": "距下一转弯点距离",
+  "altitudeAnnouncementPlaceholderTaskRemaining": "剩余航线距离",
+  "altitudeAnnouncementPlaceholderTaskEta": "航线预计完成时间",
+  "altitudeAnnouncementPlaceholderSunsetMinutes": "距日落分钟数",
+  "altitudeAnnouncementPlaceholderSender": "发送者",
+  "altitudeAnnouncementPlaceholderMessage": "消息内容",
+  "altitudeAnnouncementMetricHeightAboveGround": "离地高度",
+  "altitudeAnnouncementMetricHeightAboveTakeoff": "相对起飞点高度",
+  "altitudeAnnouncementMetricFlightTime": "飞行时间",
+  "altitudeAnnouncementMetricFlightDistance": "飞行距离",
+  "altitudeAnnouncementMetricDistanceFromTakeoff": "距起飞点距离",
+  "altitudeAnnouncementMetricDistanceToNextTurnpoint": "距下一转弯点距离",
+  "altitudeAnnouncementMetricDistanceToLandingPoint": "距降落点距离",
+  "altitudeAnnouncementMetricMinutesToSunset": "距日落时间",
+  "altitudeAnnouncementMetricSatellites": "卫星数",
+  "altitudeAnnouncementMetricGpsAccuracy": "GPS 精度",
+  "altitudeAnnouncementMetricPhoneBattery": "设备电量",
+  "altitudeAnnouncementMetricWindDirection": "风向",
 
   "varioSoundTitle": "升降音设置",
   "varioSoundResetTooltip": "恢复默认",
@@ -2262,6 +2378,19 @@
   "dashboardLayoutLikeFailed": "无法更新点赞。",
   "dashboardLayoutUseAsTemplate": "用作页面模板",
   "dashboardLayoutUsingAsTemplate": "已用作页面模板",
+  "dashboardLayoutApplyCountTooltip": "已应用 {count} 次",
+  "@dashboardLayoutApplyCountTooltip": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardLayoutRemoteSnapshotConfirm": "用当前仪表盘更新 ParaBeacon 服务器上的“{name}”？",
+  "@dashboardLayoutRemoteSnapshotConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dashboardLayoutRemoteUpdated": "布局已更新到 ParaBeacon 服务器。",
   "airspaceEditor": "空域编辑",
   "airspaceEditorSubtitle": "绘制、编辑、导入与导出空域",
   "airspaceEditorSummary": "共 {total} 个 · 启用 {active} 个",
@@ -2440,6 +2569,8 @@
   "airspaceAlertSettingsVoiceSubtitle": "使用设备语音播报接近与入侵告警，无需低头看屏幕。",
   "airspaceAlertSettingsVoiceApproaching": "播报接近空域",
   "airspaceAlertSettingsVoiceApproachingSubtitle": "边界进入远距离接近范围时播报一次。",
+  "airspaceAlertSettingsVoiceExited": "播报离开空域",
+  "airspaceAlertSettingsVoiceExitedSubtitle": "离开已进入的空域时播报一次。",
   "airspaceAlertSettingsVoiceRepeat": "入侵提醒间隔",
   "airspaceAlertSettingsVoiceRepeatSubtitle": "已进入空域警告的重复间隔。",
   "airspaceAlertVoicePhrases": "语音文案",
@@ -2447,6 +2578,7 @@
   "airspaceAlertVoicePhraseApproaching": "接近空域",
   "airspaceAlertVoicePhraseImminent": "即将进入",
   "airspaceAlertVoicePhraseInside": "已进入空域",
+  "airspaceAlertVoicePhraseExited": "离开空域",
   "airspaceAlertVoicePreview": "预览：{text}",
   "airspaceAlertVoiceEdit": "编辑文案",
   "airspaceAlertVoiceReset": "恢复默认",

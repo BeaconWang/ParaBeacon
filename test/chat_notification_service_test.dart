@@ -105,5 +105,49 @@ void main() {
       ),
       isFalse,
     );
+    expect(
+      await service.showWeatherAlert(
+        spotKey: '46.0000,7.0000',
+        title: 'Flyable window',
+        body: '15:00 wind 12 km/h',
+      ),
+      isFalse,
+    );
   });
+
+  test(
+    'posts weather alerts through the Android notification channel',
+    () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return true;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      final service = ChatNotificationService(
+        isAndroid: true,
+        channel: channel,
+      );
+
+      expect(
+        await service.showWeatherAlert(
+          spotKey: '46.0000,7.0000',
+          title: 'Flyable window: Test ridge',
+          body: '15:00 wind 12 km/h, gust 20, rain 10%',
+        ),
+        isTrue,
+      );
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'showWeatherAlert');
+      expect(calls.single.arguments, {
+        'id': '46.0000,7.0000',
+        'title': 'Flyable window: Test ridge',
+        'body': '15:00 wind 12 km/h, gust 20, rain 10%',
+      });
+    },
+  );
 }

@@ -153,6 +153,17 @@ class FlightData {
   /// then the effective altitude retained for older or source-agnostic records.
   double get preferredAltitude => baroAltitude ?? gpsAltitude ?? altitude;
 
+  /// Altitude for views that read the flight through its GPS fixes instead of
+  /// the pressure sensor, falling back to the pressure altitude - and then to
+  /// the effective altitude - for samples without a 3D fix.
+  double get gpsFirstAltitude => gpsAltitude ?? baroAltitude ?? altitude;
+
+  /// Altitude for a view that can be switched between the altitude it was
+  /// recorded with ([altitude]) and the GPS-only source; mirrors the "use GPS
+  /// altitude" option on the flight details.
+  double altitudeFor({required bool useGpsAltitude}) =>
+      useGpsAltitude ? gpsFirstAltitude : altitude;
+
   FlightData copyWith({
     double? verticalSpeed,
     double? groundSpeed,

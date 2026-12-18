@@ -6,6 +6,12 @@ project(parabeacon LANGUAGES CXX)
 # the on-disk name of your application.
 set(BINARY_NAME "parabeacon")
 
+# flutter_tts (Windows) shells out to nuget.exe at configure time to pull
+# Microsoft.Windows.CppWinRT, and aborts with "nuget.exe not found" otherwise.
+# The binary is vendored under ../tool so the build does not depend on nuget
+# being installed globally / on PATH.
+list(PREPEND CMAKE_PROGRAM_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../tool")
+
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
@@ -41,6 +47,10 @@ function(APPLY_STANDARD_SETTINGS TARGET)
   target_compile_features(${TARGET} PUBLIC cxx_std_17)
   target_compile_options(${TARGET} PRIVATE /W4 /WX /wd"4100")
   target_compile_options(${TARGET} PRIVATE /EHsc)
+  # MSBuild compiles a project's sources in parallel; without /FS every cl.exe
+  # writes the same vc143.pdb and the build dies with C1041 ("cannot open
+  # program database"). /FS serializes PDB access through mspdbsrv.
+  target_compile_options(${TARGET} PRIVATE /FS)
   target_compile_definitions(${TARGET} PRIVATE "_HAS_EXCEPTIONS=0")
   target_compile_definitions(${TARGET} PRIVATE "$<$<CONFIG:Debug>:_DEBUG>")
 endfunction()

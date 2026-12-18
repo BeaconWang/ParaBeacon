@@ -91,6 +91,10 @@ class AirspaceAlertVoiceAnnouncer {
   String? _announcedImminent;
   String? _announcedInside;
 
+  /// Values of the intrusion currently being announced, kept so leaving the
+  /// volume can speak the exit phrase with the same zone details.
+  AirspaceVoiceValues? _insideValues;
+
   Timer? _repeatTimer;
   bool _inProgress = false;
   bool _attached = false;
@@ -143,6 +147,8 @@ class AirspaceAlertVoiceAnnouncer {
   /// Applies one published state. Public so tests can drive the transitions
   /// without a store, timers or a live TTS engine.
   void handle(AirspaceAlertState state, AirspaceAlertSettings settings) {
+    final previousTier = _state.tier;
+    final previousInsideValues = _insideValues;
     _state = state;
     final previousInterval = _settings.voiceRepeatInterval;
     _settings = settings;
@@ -164,6 +170,7 @@ class AirspaceAlertVoiceAnnouncer {
       _announcedApproaching = null;
       _announcedImminent = null;
       _announcedInside = null;
+      _insideValues = null;
       return;
     }
 
@@ -182,7 +189,11 @@ class AirspaceAlertVoiceAnnouncer {
         _announcedImminent = zoneId;
         _announce(state);
       case AirspaceAlertTier.inside:
-        if (zoneId == null) return;
+        if (zoneId == null) {
+          _insideValues = null;
+          return;
+        }
+        _insideValues = AirspaceVoiceValues.fromState(state);
         final alreadyAnnounced = _announcedInside == zoneId;
         _announcedInside = zoneId;
         if (!alreadyAnnounced) {
@@ -193,7 +204,26 @@ class AirspaceAlertVoiceAnnouncer {
           _startRepeat();
         }
       case AirspaceAlertTier.clear:
-        return;
+        _insideValues = null;
+        if (settings.enabled &&
+            settings.voiceExited &&
+            previousTier == AirspaceAlertTier.inside &&
+            previousInsideValues != null &&
+            state.suppressedCount == 0) {
+          _announceValues(
+            AirspaceVoiceValues(
+              tier: AirspaceAlertTier.clear,
+              zoneName: previousInsideValues.zoneName,
+              horizontalM: 0,
+              verticalM: 0,
+              verticalRelation: previousInsideValues.verticalRelation,
+              classCode: previousInsideValues.classCode,
+              floorM: previousInsideValues.floorM,
+              ceilingM: previousInsideValues.ceilingM,
+              voiceKindOverride: AirspaceVoiceKind.exited,
+            ),
+          );
+        }
     }
   }
 
@@ -230,11 +260,14 @@ class AirspaceAlertVoiceAnnouncer {
     return _muted();
   }
 
-  void _announce(AirspaceAlertState state) {
+  void _announce(AirspaceAlertState state) =>
+      _announceValues(AirspaceVoiceValues.fromState(state));
+
+  void _announceValues(AirspaceVoiceValues values) {
     if (_inProgress) return; // never overlap itself
     if (_isSpeaking()) return; // or an unrelated announcement
     if (_isMutedNow) return;
-    unawaited(_speakValues(AirspaceVoiceValues.fromState(state)));
+    unawaited(_speakValues(values));
   }
 
   Future<void> _speakValues(AirspaceVoiceValues values) async {
@@ -294,6 +327,7 @@ class AirspaceAlertVoiceAnnouncer {
     _announcedApproaching = null;
     _announcedImminent = null;
     _announcedInside = null;
+    _insideValues = null;
     unawaited(AltitudeAnnouncementSpeaker.instance.stop());
   }
 

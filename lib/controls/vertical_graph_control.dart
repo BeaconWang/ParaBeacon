@@ -13,7 +13,7 @@ import 'decimal_places.dart';
 /// It shows the most recent [intervalSeconds] of recorded altitude samples and
 /// overlays vertical acceleration derived from the change in vertical speed.
 /// While a flight is active it follows the current track and appends the latest
-/// live data snapshot, so the right edge updates even between recorder samples.
+/// live snapshot on each recorder update.
 /// After landing it keeps showing the last completed track until another flight
 /// starts.
 class VerticalGraphControl extends StatelessWidget {
@@ -37,21 +37,20 @@ class VerticalGraphControl extends StatelessWidget {
     return ListenableBuilder(
       listenable: FlightRecorder.instance,
       builder: (context, _) {
-        // Depend on the transformer as well as the recorder. The recorder is
-        // deliberately throttled, while the transformed data stream updates on
-        // every sensor tick; using both keeps the graph genuinely live without
-        // changing recording/storage cadence.
-        final liveData = FlightDataProvider.of(context);
+        // Read the transformed data without subscribing to it: the recorder
+        // already rebuilds this graph once per stored sample, so a 10-50 Hz
+        // sensor feed cannot rebuild it (and re-slice the track) on every tick.
+        final liveData = FlightDataProvider.transformerOf(context).data;
         final recorder = FlightRecorder.instance;
         final currentTrack = recorder.currentTrack;
         final track = currentTrack ?? recorder.lastCompletedTrack;
-        final samples = _samplesWithLiveData(
-          track,
-          currentTrack == null ? null : liveData,
-        );
         return CustomPaint(
           painter: _VerticalGraphPainter(
-            samples: _recentSamples(samples, intervalSeconds),
+            samples: _visibleSamples(
+              track,
+              currentTrack == null ? null : liveData,
+              intervalSeconds,
+            ),
             intervalSeconds: intervalSeconds,
             verticalStep: verticalStep,
             dotSize: dotSize,
@@ -74,40 +73,80 @@ class VerticalGraphControl extends StatelessWidget {
     );
   }
 
-  static List<FlightSample> _samplesWithLiveData(
+  /// Long intervals can cover thousands of samples; cap the painted points
+  /// while always keeping the newest one.
+  static const int _maxGraphSamples = 900;
+
+  /// The visible tail of [track] plus, while recording, the newest live
+  /// snapshot. Only the windowed slice is copied, so the cost is bounded by the
+  /// graph interval instead of the whole flight.
+  static List<FlightSample> _visibleSamples(
     FlightTrack? track,
     FlightData? liveData,
-  ) {
-    final samples = List<FlightSample>.of(
-      track?.samples ?? const <FlightSample>[],
-    );
-    if (liveData == null) return samples;
-
-    final liveSample = FlightSample(
-      time: liveData.timestamp ?? DateTime.now(),
-      data: liveData,
-    );
-    if (samples.isEmpty || liveSample.time.isAfter(samples.last.time)) {
-      samples.add(liveSample);
-    }
-    return samples;
-  }
-
-  static List<FlightSample> _recentSamples(
-    List<FlightSample> samples,
     double intervalSeconds,
   ) {
-    if (samples.length < 2) return List<FlightSample>.of(samples);
-    final cutoff = samples.last.time.subtract(
+    final all = track?.samples;
+    if (all == null || all.isEmpty) {
+      if (liveData == null) return const [];
+      return [
+        FlightSample(
+          time: liveData.timestamp ?? DateTime.now(),
+          data: liveData,
+        ),
+      ];
+    }
+
+    final liveSample = liveData == null
+        ? null
+        : FlightSample(
+            time: liveData.timestamp ?? DateTime.now(),
+            data: liveData,
+          );
+    final includeLive =
+        liveSample != null && liveSample.time.isAfter(all.last.time);
+    final windowEnd = includeLive ? liveSample.time : all.last.time;
+    final cutoff = windowEnd.subtract(
       Duration(
         milliseconds: (intervalSeconds.clamp(1.0, 3600.0) * 1000).round(),
       ),
     );
-    var first = 0;
-    while (first < samples.length - 2 && samples[first].time.isBefore(cutoff)) {
-      first++;
+
+    final start = _firstSampleAtOrAfter(all, cutoff);
+    // Keep one sample of lead-in so the line reaches the window edge.
+    final first = start > 0 ? start - 1 : 0;
+    final visible = [...all.sublist(first)];
+    if (includeLive) visible.add(liveSample);
+    return _thin(visible);
+  }
+
+  /// Index of the first sample at or after [cutoff]. Samples are time-ordered,
+  /// so this is a binary search rather than a full scan.
+  static int _firstSampleAtOrAfter(
+    List<FlightSample> samples,
+    DateTime cutoff,
+  ) {
+    var low = 0;
+    var high = samples.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (samples[mid].time.isBefore(cutoff)) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
     }
-    return samples.sublist(first);
+    return low;
+  }
+
+  /// Thins an over-long window by even stride, preserving the newest sample.
+  static List<FlightSample> _thin(List<FlightSample> samples) {
+    if (samples.length <= _maxGraphSamples) return samples;
+    final step = (samples.length - 1) / (_maxGraphSamples - 1);
+    return [
+      for (var i = 0; i < _maxGraphSamples - 1; i++)
+        samples[(i * step).floor()],
+      samples.last,
+    ];
   }
 }
 
@@ -233,11 +272,7 @@ class _VerticalGraphPainter extends CustomPainter {
           fontSize: 10,
           fontWeight: FontWeight.w600,
         ) ??
-        TextStyle(
-          color: labelColor,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-        );
+        TextStyle(color: labelColor, fontSize: 10, fontWeight: FontWeight.w600);
     final accelerationLabelStyle = labelStyle.copyWith(
       color: accelerationColor,
     );
